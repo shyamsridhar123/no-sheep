@@ -1,0 +1,2237 @@
+{
+  "title": "Anti-slop field guide",
+  "date": "2026-12-13",
+  "scope": "Preventing, recognizing and removing unnecessary complexity in AI-assisted software changes.",
+  "method": {
+    "observationWindow": {
+      "start": "2026-12-13T20:52:30-06:00",
+      "end": "2026-12-13T20:52:31-06:00",
+      "timeZone": "America/Chicago",
+      "appliesTo": "24-repository GitHub star snapshot. Commit pins were retrieved separately."
+    },
+    "selection": "Purposive public GitHub sample of projects that target generated-code quality directly or provide a specific check for a cataloged failure. Popular means 1,000 or more stars in this survey. Lower-star specialist projects are included for coverage. Upstream migrations are retained and labeled. These selections and counts do not estimate defect prevalence or tool efficacy. Projects are assigned to a single group by their principal use in this guide. A tool can support multiple patterns.",
+    "matrix": "Each pattern has one suggested first check. Several checks may be needed for the same change; assigning a first check is editorial.",
+    "catalogOrigin": "Techniques and tool-to-pattern mappings are editorial synthesis. Research results and their limits are attributed individually."
+  },
+  "families": [
+    {
+      "id": "intent",
+      "label": "Intent and scope",
+      "short": "Intent"
+    },
+    {
+      "id": "structure",
+      "label": "Structure and reuse",
+      "short": "Structure"
+    },
+    {
+      "id": "runtime",
+      "label": "Runtime behavior",
+      "short": "Runtime"
+    },
+    {
+      "id": "dependencies",
+      "label": "Dependencies and trust",
+      "short": "Dependencies"
+    },
+    {
+      "id": "tests",
+      "label": "Test integrity",
+      "short": "Tests"
+    },
+    {
+      "id": "writing",
+      "label": "Writing and evidence",
+      "short": "Writing"
+    },
+    {
+      "id": "ui",
+      "label": "UI and accessibility",
+      "short": "Interface"
+    },
+    {
+      "id": "release",
+      "label": "Review and release",
+      "short": "Release"
+    }
+  ],
+  "checks": [
+    {
+      "id": "source",
+      "label": "Source lookup",
+      "short": "Source",
+      "meaning": "Open the original artifact, versioned reference, decision, or run log."
+    },
+    {
+      "id": "inspect",
+      "label": "Code inspection",
+      "short": "Inspect",
+      "meaning": "Trace callers, imports, rules, or the actual diff."
+    },
+    {
+      "id": "test",
+      "label": "Behavioral test",
+      "short": "Test",
+      "meaning": "Exercise the contract with a concrete input, failure, or interaction."
+    },
+    {
+      "id": "review",
+      "label": "Human review",
+      "short": "Review",
+      "meaning": "Ask a user, maintainer, or domain owner to judge meaning or intent."
+    },
+    {
+      "id": "measure",
+      "label": "Measurement",
+      "short": "Measure",
+      "meaning": "Compare a count, rate, or distribution against a stated baseline."
+    }
+  ],
+  "patterns": [
+    {
+      "id": "I01",
+      "family": "intent",
+      "firstCheck": "review",
+      "title": "Turn a request into an observable outcome",
+      "symptom": "The request says “make retries robust.” Everyone can agree while picturing a different result.",
+      "intervention": "Ask the owner for a failure example and an acceptance condition at the public entry point. Record what the user sees and what must be persisted.",
+      "evidence": "The owner can judge one concrete before-and-after example, including what happens on a repeated request.",
+      "sourceIds": [
+        "review",
+        "needs",
+        "eval"
+      ],
+      "relatedRepositories": [
+        {
+          "id": "karpathy",
+          "use": "Surface assumptions and write a verifiable goal."
+        },
+        {
+          "id": "superpowers",
+          "use": "Keep the acceptance example with the change plan."
+        }
+      ]
+    },
+    {
+      "id": "I02",
+      "family": "intent",
+      "firstCheck": "inspect",
+      "title": "Trace the entry point a user actually reaches",
+      "symptom": "A helper passes its tests, but the live route still calls the previous implementation.",
+      "intervention": "Follow one representative request through routing, configuration, adapters and storage. Exercise that same route after the edit.",
+      "evidence": "An entry-point test fails on the previous revision and passes on the proposed revision.",
+      "sourceIds": [
+        "review",
+        "mocks"
+      ],
+      "relatedRepositories": []
+    },
+    {
+      "id": "I03",
+      "family": "intent",
+      "firstCheck": "inspect",
+      "title": "Keep the patch tied to one purpose",
+      "symptom": "A bug fix also renames files, reformats unrelated modules and introduces a new extension point.",
+      "intervention": "Assign each changed hunk to the requested behavior, its verification or a necessary prerequisite. Split independently useful work into a separate change.",
+      "evidence": "A reviewer can trace every changed file to the acceptance example or an explicit prerequisite.",
+      "sourceIds": [
+        "small",
+        "review"
+      ],
+      "relatedRepositories": [
+        {
+          "id": "karpathy",
+          "use": "Prompt for surgical changes."
+        },
+        {
+          "id": "superpowers",
+          "use": "Break work into small, verifiable steps."
+        }
+      ]
+    },
+    {
+      "id": "I04",
+      "family": "intent",
+      "firstCheck": "measure",
+      "title": "Evaluate repository instructions on real tasks",
+      "symptom": "The instruction file grows after each incident. Its claims of saving time have never been tested.",
+      "intervention": "Compare the same representative tasks with and without a specific instruction change. Keep model, tools and budget fixed. Repeat paired runs when feasible.",
+      "evidence": "Record task success, elapsed time and cost separately, including failures and variation. Keep instructions that earn their place under the chosen goal.",
+      "sourceIds": [
+        "agents",
+        "efficiency"
+      ],
+      "relatedRepositories": [
+        {
+          "id": "karpathy",
+          "use": "A candidate instruction set to evaluate, with no assumed uplift."
+        }
+      ]
+    },
+    {
+      "id": "I05",
+      "family": "intent",
+      "firstCheck": "source",
+      "title": "Trace each new requirement to a decision",
+      "symptom": "An agent quietly adds a new permission, approval step, constraint or product rule.",
+      "intervention": "Find the requirement in the issue, specification, established behavior or a recorded owner decision. Escalate a genuinely unresolved choice and remove an unsupported constraint.",
+      "evidence": "The patch links the decision or retains the existing contract. A regression example covers the previously valid workflow.",
+      "sourceIds": [
+        "review",
+        "needs"
+      ],
+      "relatedRepositories": [
+        {
+          "id": "karpathy",
+          "use": "Call out assumptions before encoding them."
+        }
+      ]
+    },
+    {
+      "id": "S01",
+      "family": "structure",
+      "firstCheck": "inspect",
+      "title": "Find duplicate implementations of one policy",
+      "symptom": "Two handlers now calculate the same eligibility rule. A later change updates only one.",
+      "intervention": "Locate both definitions and their callers. Confirm they encode the same policy and should change together before giving them a common implementation.",
+      "evidence": "A policy change reaches both routes through one owner and both public behaviors remain covered.",
+      "sourceIds": [
+        "review",
+        "erosion"
+      ],
+      "relatedRepositories": [
+        {
+          "id": "jscpd",
+          "use": "Locate repeated token sequences and compare both sites."
+        },
+        {
+          "id": "fallow",
+          "use": "Flag duplication introduced by this change."
+        },
+        {
+          "id": "coherence",
+          "use": "Check repeated definitions against project conventions."
+        }
+      ]
+    },
+    {
+      "id": "S02",
+      "family": "structure",
+      "firstCheck": "inspect",
+      "title": "Give an abstraction a concrete purpose",
+      "symptom": "A factory, adapter and interface merely forward one call and use no extension point.",
+      "intervention": "Trace the callers. Name the contract, second implementation, system boundary or isolation need. Inline pass-through layers that serve none of these.",
+      "evidence": "The supported path still works, and each remaining layer can be explained in terms of an actual caller or boundary.",
+      "sourceIds": [
+        "review"
+      ],
+      "relatedRepositories": [
+        {
+          "id": "ponytail",
+          "use": "Look for an existing primitive or a direct implementation."
+        },
+        {
+          "id": "deslop",
+          "use": "Locate shallow modules for inspection."
+        },
+        {
+          "id": "antfu",
+          "use": "Flag transparent wrappers and aliases."
+        }
+      ]
+    },
+    {
+      "id": "S03",
+      "family": "structure",
+      "firstCheck": "inspect",
+      "title": "Prove a symbol is unused before removing it",
+      "symptom": "A patch adds an export with no known caller, or a scanner proposes deleting a plugin hook.",
+      "intervention": "Check imports, framework entry points, generated access, runtime registration and any public API commitment. Configure known entry points before removal.",
+      "evidence": "After removing the candidate, supported builds, integration paths and published API checks still pass.",
+      "sourceIds": [
+        "review"
+      ],
+      "relatedRepositories": [
+        {
+          "id": "knip",
+          "use": "Find candidate unused exports, files and dependencies."
+        },
+        {
+          "id": "fallow",
+          "use": "Identify new dead code relative to a base."
+        }
+      ]
+    },
+    {
+      "id": "S04",
+      "family": "structure",
+      "firstCheck": "inspect",
+      "title": "Break an import cycle at its ownership boundary",
+      "symptom": "A domain module imports an adapter that imports the domain module again.",
+      "intervention": "Inspect the dependency path and move the shared contract to its natural owner, or invert the edge that violates the intended direction.",
+      "evidence": "The shortest offending cycle disappears and a narrow dependency rule catches a reintroduction.",
+      "sourceIds": [
+        "review"
+      ],
+      "relatedRepositories": [
+        {
+          "id": "cruiser",
+          "use": "Show the cycle path and enforce module direction."
+        },
+        {
+          "id": "deslop",
+          "use": "List candidate dependency cycles."
+        }
+      ]
+    },
+    {
+      "id": "S05",
+      "family": "structure",
+      "firstCheck": "inspect",
+      "title": "Make one component own each business rule",
+      "symptom": "UI and persistence layers both decide which state transitions are allowed.",
+      "intervention": "Trace a transition through both layers. Move the decision to its domain owner and route callers through that interface. Keep presentation and storage concerns local.",
+      "evidence": "Two public paths produce the same decision. An import or specification rule enforces the intended boundary.",
+      "sourceIds": [
+        "review"
+      ],
+      "relatedRepositories": [
+        {
+          "id": "cruiser",
+          "use": "Enforce permitted dependency directions."
+        },
+        {
+          "id": "coherence",
+          "use": "Encode the agreed rule in a project specification."
+        },
+        {
+          "id": "desloppify",
+          "use": "Identify boundaries for a human to review."
+        }
+      ]
+    },
+    {
+      "id": "S06",
+      "family": "structure",
+      "firstCheck": "measure",
+      "title": "Track structural drift across successive changes",
+      "symptom": "A feature passes each checkpoint while duplication, paths through a function or coordination between files keeps growing.",
+      "intervention": "Compare the same modules across successive accepted changes under fixed analysis settings. Inspect the changes behind an upward movement.",
+      "evidence": "The trend identifies named files and a concrete maintenance cost. A cleanup preserves earlier behavior and reduces the cited burden.",
+      "sourceIds": [
+        "erosion",
+        "review"
+      ],
+      "relatedRepositories": [
+        {
+          "id": "bench",
+          "use": "Study successive specification changes under benchmark conditions."
+        },
+        {
+          "id": "fallow",
+          "use": "Compare changes against the chosen base."
+        },
+        {
+          "id": "desloppify",
+          "use": "Track findings and rescans over time."
+        }
+      ]
+    },
+    {
+      "id": "R01",
+      "family": "runtime",
+      "firstCheck": "test",
+      "title": "Make failure visible to the caller",
+      "symptom": "A dependency fails. An empty catch returns a plausible empty list, so the caller reports success.",
+      "intervention": "Make the dependency return a controlled failure. Define which exceptions represent an expected empty result and propagate or translate the others at the boundary.",
+      "evidence": "A true empty result and a dependency failure produce distinct, contractually correct outcomes and useful diagnostic context.",
+      "sourceIds": [
+        "retry",
+        "review"
+      ],
+      "relatedRepositories": [
+        {
+          "id": "slopscan",
+          "use": "Locate hidden-error and empty-catch candidates."
+        },
+        {
+          "id": "exslop",
+          "use": "Flag swallowed failures in Elixir."
+        }
+      ]
+    },
+    {
+      "id": "R02",
+      "family": "runtime",
+      "firstCheck": "test",
+      "title": "Repeat a request after its acknowledgement is lost",
+      "symptom": "A create request succeeds, its response gets lost, and the same logical request creates a second record.",
+      "intervention": "Give the operation an explicit idempotency contract. Repeat the same key and payload across a lost response. Persist the key and local effect atomically when they share a store.",
+      "evidence": "Exactly one logical record exists and the retry returns the agreed identity. A fresh key still creates a new record. Test reusing the key with a different payload.",
+      "sourceIds": [
+        "retry",
+        "constraints",
+        "stateful"
+      ],
+      "relatedRepositories": [
+        {
+          "id": "hypothesis",
+          "use": "Generate sequences of new requests and retries against a model of recorded effects. The harness must supply any simulated lost acknowledgement."
+        }
+      ]
+    },
+    {
+      "id": "R03",
+      "family": "runtime",
+      "firstCheck": "test",
+      "title": "Force two writes to interleave",
+      "symptom": "Both workers observe an available slot before either writes. Each isolated request looks correct.",
+      "intervention": "Synchronize two callers at the read/write boundary. Enforce the business invariant in the shared store with a constraint, conditional write or suitable transaction.",
+      "evidence": "With independent connections, the invariant survives the forced overlap and each caller gets a documented success, conflict or retry outcome.",
+      "sourceIds": [
+        "constraints",
+        "retry"
+      ],
+      "relatedRepositories": []
+    },
+    {
+      "id": "R04",
+      "family": "runtime",
+      "firstCheck": "inspect",
+      "title": "Validate data where it enters the system",
+      "symptom": "A cast makes an unknown response look like a domain object. The first malformed input fails much later.",
+      "intervention": "Find the trust boundary. Parse external data into a validated shape there and pass the narrowed value onward. Keep casts only where a caller can verify the precondition.",
+      "evidence": "An invalid fixture produces a predictable boundary error. A valid fixture passes without relying on an unchecked assertion.",
+      "sourceIds": [
+        "types"
+      ],
+      "relatedRepositories": [
+        {
+          "id": "cloudflare",
+          "use": "Flag selected assertion and guard patterns."
+        },
+        {
+          "id": "original",
+          "use": "Flag unsafe assertions, including double assertions and non-null claims, for a boundary review."
+        },
+        {
+          "id": "antfu",
+          "use": "Find chained assertions worth inspecting."
+        }
+      ]
+    },
+    {
+      "id": "R05",
+      "family": "runtime",
+      "firstCheck": "test",
+      "title": "Exercise data produced by the previous version",
+      "symptom": "Tests construct only new records. A deployment cannot read old payloads or stored state.",
+      "intervention": "Keep a sanitized fixture produced by the previous released writer. Exercise the new reader and, where mixed versions are supported, the old reader with a new payload.",
+      "evidence": "All supported version pairs read the documented fields and defaults. An unsupported change has an explicit migration or compatibility boundary.",
+      "sourceIds": [
+        "wire",
+        "properties"
+      ],
+      "relatedRepositories": [
+        {
+          "id": "hypothesis",
+          "use": "Generate valid legacy records from a frozen grammar and compare with independent expected fields."
+        }
+      ]
+    },
+    {
+      "id": "R06",
+      "family": "runtime",
+      "firstCheck": "measure",
+      "title": "Count queries as input size grows",
+      "symptom": "Listing ten records issues roughly ten more queries than listing one.",
+      "intervention": "Capture actual database statements for a representative relationship at two sizes. Fix the access path with appropriate batching or loading, then rerun the same workload.",
+      "evidence": "The query count follows the intended bound for the workload, and the result set and ordering still match the contract.",
+      "sourceIds": [
+        "queries"
+      ],
+      "relatedRepositories": [
+        {
+          "id": "exslop",
+          "use": "Find common query-per-item patterns in Elixir/Ecto."
+        }
+      ]
+    },
+    {
+      "id": "R07",
+      "family": "runtime",
+      "firstCheck": "test",
+      "title": "Verify authorization at the server boundary",
+      "symptom": "The interface hides an action, but the implementation relies on the client to decide who may use it.",
+      "intervention": "Write a server-level acceptance test with two synthetic identities and owned fixture records. Encode the allowed and denied cases in the policy at the resource boundary.",
+      "evidence": "The allowed fixture succeeds. The denied fixture receives the expected response and its resource is unchanged.",
+      "sourceIds": [
+        "auth"
+      ],
+      "relatedRepositories": [
+        {
+          "id": "semgrep",
+          "use": "Enforce a project-specific route or policy convention as a secondary check."
+        }
+      ]
+    },
+    {
+      "id": "D01",
+      "family": "dependencies",
+      "firstCheck": "source",
+      "title": "Confirm a proposed package’s identity",
+      "symptom": "A proposed dependency has a plausible name or resembles an established package.",
+      "intervention": "Start from the intended project’s own install documentation. Match registry, scope, owner or repository and exact version. Where available, examine build provenance.",
+      "evidence": "A reviewer can follow the upstream-to-registry link and identify the intended artifact. Ambiguous identities have been resolved before installation.",
+      "sourceIds": [
+        "packages",
+        "npm",
+        "pkgview"
+      ],
+      "relatedRepositories": []
+    },
+    {
+      "id": "D02",
+      "family": "dependencies",
+      "firstCheck": "source",
+      "title": "Verify APIs against the installed version",
+      "symptom": "The method exists in an online example, but the application pins a version with a different signature.",
+      "intervention": "Read the lockfile or installed package metadata, then open the docs or declarations for that version. Exercise the call in the same supported environment as CI.",
+      "evidence": "A minimal call compiles or executes against the recorded version and produces the expected result.",
+      "sourceIds": [
+        "pkgview",
+        "lock"
+      ],
+      "relatedRepositories": []
+    },
+    {
+      "id": "D03",
+      "family": "dependencies",
+      "firstCheck": "inspect",
+      "title": "Justify a new dependency against existing capabilities",
+      "symptom": "A change adds a package for work already handled by a project utility or the supported runtime.",
+      "intervention": "Search the actual codebase and supported standard library. Compare the required semantics, edge cases and maintenance burden before choosing the implementation.",
+      "evidence": "The patch uses an existing capability or documents a concrete missing capability. Tests preserve the original behavior.",
+      "sourceIds": [
+        "review"
+      ],
+      "relatedRepositories": [
+        {
+          "id": "ponytail",
+          "use": "Prompt an explicit existing-code and standard-library search."
+        },
+        {
+          "id": "knip",
+          "use": "Find unused dependencies once the project graph is configured."
+        }
+      ]
+    },
+    {
+      "id": "D04",
+      "family": "dependencies",
+      "firstCheck": "source",
+      "title": "Check the resolved dependency set",
+      "symptom": "A manifest suggests a safe version, but the deployed lockfile resolves another version or CI regenerates it.",
+      "intervention": "Inspect the lockfile diff and actual resolution. Perform a clean locked install and match the resolved artifact against published advisories for its ecosystem.",
+      "evidence": "The locked install succeeds and each applicable advisory has a recorded disposition. Package identity was established separately.",
+      "sourceIds": [
+        "lock",
+        "osv"
+      ],
+      "relatedRepositories": [
+        {
+          "id": "osvscanner",
+          "use": "Match the resolved graph or supported lockfile against OSV advisories."
+        }
+      ]
+    },
+    {
+      "id": "T01",
+      "family": "tests",
+      "firstCheck": "test",
+      "title": "Use the real boundary when a mock can hide a defect",
+      "symptom": "The mock returns exactly the shape the code assumes. A real request fails on a header, serialization detail or adapter configuration.",
+      "intervention": "Retain fast unit tests and add one contract test through the production adapter against a controlled peer or disposable instance. Assert the received request and public result.",
+      "evidence": "Changing the wire field, path or response parser breaks the new test while the original mock-only test may still pass.",
+      "sourceIds": [
+        "mocks",
+        "assertions"
+      ],
+      "relatedRepositories": [
+        {
+          "id": "superpowers",
+          "use": "Red/green workflow can preserve a failing boundary example."
+        }
+      ]
+    },
+    {
+      "id": "T02",
+      "family": "tests",
+      "firstCheck": "test",
+      "title": "Check that an assertion can catch the wrong answer",
+      "symptom": "The test only asserts a truthy response, a success code or that a method was called.",
+      "intervention": "Choose a plausible wrong result. Change the implementation temporarily or run a targeted mutation and confirm the test detects the mistake.",
+      "evidence": "A meaningful, reachable mutation fails for the expected reason. Equivalent or unreachable survivors have an explanation.",
+      "sourceIds": [
+        "eval",
+        "mutants",
+        "antmut"
+      ],
+      "relatedRepositories": [
+        {
+          "id": "stryker",
+          "use": "Generate mutations and inspect surviving changes."
+        },
+        {
+          "id": "coherence",
+          "use": "Perturb behavior under project-defined specifications."
+        }
+      ]
+    },
+    {
+      "id": "T03",
+      "family": "tests",
+      "firstCheck": "inspect",
+      "title": "Build an independent expected result",
+      "symptom": "The test calculates expected totals using the same helper, formula or generated implementation it intends to check.",
+      "intervention": "Derive expected values from a reviewed specification, hand-calculated fixture, reference model or independent implementation. Trace how the oracle was produced.",
+      "evidence": "Altering the production rule leaves the expected value unchanged and breaks the test on a specific fixture.",
+      "sourceIds": [
+        "eval",
+        "review"
+      ],
+      "relatedRepositories": [
+        {
+          "id": "hypothesis",
+          "use": "Use an independent reference model as a property oracle."
+        }
+      ]
+    },
+    {
+      "id": "T04",
+      "family": "tests",
+      "firstCheck": "test",
+      "title": "Generate boundary cases from a domain property",
+      "symptom": "Examples cover a happy path and one familiar error. Inputs can combine emptiness, repeated values or unusual orderings.",
+      "intervention": "State a domain property and generate valid structured inputs around boundaries. Retain the smallest failing example and add a concrete regression if warranted.",
+      "evidence": "A counterexample is replayable and violates a meaningful invariant. Test the generator or inspect examples to confirm it reaches the cases of interest.",
+      "sourceIds": [
+        "properties",
+        "eval",
+        "pbtstudy"
+      ],
+      "relatedRepositories": [
+        {
+          "id": "hypothesis",
+          "use": "Generate and shrink examples for an explicit property."
+        }
+      ]
+    },
+    {
+      "id": "T05",
+      "family": "tests",
+      "firstCheck": "test",
+      "title": "Replace timing guesses with observable synchronization",
+      "symptom": "A test sleeps for a fixed interval or passes only when rerun after failure.",
+      "intervention": "Wait for the actual event, condition or commit under a bounded deadline. Use a controllable clock for time semantics. Capture a failing seed, ordering or trace where possible.",
+      "evidence": "The test detects a missing event and reports its absence. Repeated and reordered runs exercise the previously flaky path.",
+      "sourceIds": [
+        "flaky",
+        "assertions"
+      ],
+      "relatedRepositories": [
+        {
+          "id": "deslop",
+          "use": "Surface selected sleeps and timing patterns for inspection."
+        }
+      ]
+    },
+    {
+      "id": "W01",
+      "family": "writing",
+      "firstCheck": "source",
+      "title": "Check that each citation supports its exact claim",
+      "symptom": "The DOI or link resolves, but the study evaluated another population, comparison or outcome.",
+      "intervention": "Open the primary source and find the table, passage or experiment. Compare the sentence with its population, comparator, unit, conditions and uncertainty.",
+      "evidence": "A reviewer can point to the result that entails the sentence. Split, narrow or remove claims extending beyond that result.",
+      "sourceIds": [
+        "alce",
+        "efficiency",
+        "agents"
+      ],
+      "relatedRepositories": []
+    },
+    {
+      "id": "W02",
+      "family": "writing",
+      "firstCheck": "measure",
+      "title": "Measure a claimed improvement",
+      "symptom": "A PR promises faster runs or fewer errors without preserving a baseline, input size or environment.",
+      "intervention": "Measure the same representative workload before and after the change under the same conditions. Record repetitions, variability and the metric that matters to users.",
+      "evidence": "The claim names the workload, metric and comparison. Include the observed spread and keep claims within what the experiment measured.",
+      "sourceIds": [
+        "perf",
+        "monitor"
+      ],
+      "relatedRepositories": []
+    },
+    {
+      "id": "W03",
+      "family": "writing",
+      "firstCheck": "test",
+      "title": "Execute the example exactly as published",
+      "symptom": "A tutorial looks plausible, but its snippet needs undeclared setup or uses an obsolete call.",
+      "intervention": "Run the published commands in a clean, supported environment with only the documented prerequisites. Where practical, execute the example in CI.",
+      "evidence": "A reader can reproduce the stated output with the published inputs and versions. An incompatible edit breaks the documentation check.",
+      "sourceIds": [
+        "examples",
+        "lock"
+      ],
+      "relatedRepositories": []
+    },
+    {
+      "id": "W04",
+      "family": "writing",
+      "firstCheck": "review",
+      "title": "Replace generic instructions with a reader task",
+      "symptom": "“Configure the service appropriately” leaves the reader guessing which file to change or how to recognize success.",
+      "intervention": "Give the instruction to someone in its intended audience. Revise it around the prerequisite, action, exact artifact and observable result that they needed.",
+      "evidence": "A fresh reader completes the task from the text and can distinguish success from a common failure.",
+      "sourceIds": [
+        "words",
+        "usability",
+        "needs"
+      ],
+      "relatedRepositories": []
+    },
+    {
+      "id": "U01",
+      "family": "ui",
+      "firstCheck": "review",
+      "title": "Test whether the interface serves its primary task",
+      "symptom": "An interchangeable card grid or large hero pushes a frequent action out of view. A style critique alone cannot settle the design.",
+      "intervention": "Give representative users a realistic task on the current design. Observe their first action, where they look for the control and whether they finish unaided.",
+      "evidence": "The chosen hierarchy supports actual task completion. Preserve observations and the design decision they changed.",
+      "sourceIds": [
+        "usability",
+        "needs"
+      ],
+      "relatedRepositories": [
+        {
+          "id": "impeccable",
+          "use": "Generate design critiques to investigate in a task session."
+        }
+      ]
+    },
+    {
+      "id": "U02",
+      "family": "ui",
+      "firstCheck": "test",
+      "title": "Complete a task with keyboard and assistive technology",
+      "symptom": "A page passes automated rules, but focus disappears after a modal closes or the result is never announced.",
+      "intervention": "Walk the core task with a keyboard and a screen reader. Check focus order, names, error feedback and return focus. Run an automated scan on the same states.",
+      "evidence": "A user can reach, operate and leave each control, and learns the outcome. Record the browser, assistive technology and task tested.",
+      "sourceIds": [
+        "a11y"
+      ],
+      "relatedRepositories": [
+        {
+          "id": "axe",
+          "use": "Detect automatable rules and identify incomplete checks."
+        },
+        {
+          "id": "impeccable",
+          "use": "Review interface issues alongside task testing."
+        }
+      ]
+    },
+    {
+      "id": "U03",
+      "family": "ui",
+      "firstCheck": "test",
+      "title": "Exercise empty, loading, error and recovery states",
+      "symptom": "A polished success screen goes blank on a slow request, loses input on an error or allows a second submission.",
+      "intervention": "Drive the UI through a slow response, an empty result, a controlled failure and recovery. Preserve user input and expose the appropriate next action.",
+      "evidence": "The user can tell what happened, recover or retry where allowed, and complete the task without an unintended duplicate effect.",
+      "sourceIds": [
+        "errors",
+        "retry",
+        "antui"
+      ],
+      "relatedRepositories": []
+    },
+    {
+      "id": "U04",
+      "family": "ui",
+      "firstCheck": "test",
+      "title": "Check reflow at narrow widths and high zoom",
+      "symptom": "Controls collide, labels clip or a form requires two-dimensional scrolling when zoomed.",
+      "intervention": "Test the actual workflow at a 320 CSS-pixel viewport width and its zoom equivalent for horizontal writing. Check wrapping, focus visibility and task completion.",
+      "evidence": "Content and actions remain operable under the applicable WCAG reflow criterion. Document any content whose meaning genuinely requires two dimensions.",
+      "sourceIds": [
+        "reflow"
+      ],
+      "relatedRepositories": []
+    },
+    {
+      "id": "G01",
+      "family": "release",
+      "firstCheck": "source",
+      "title": "Match the green check to the revision under review",
+      "symptom": "A review cites a green run from an earlier commit or from a workflow that skipped the affected path.",
+      "intervention": "Open the run and record the triggering event, tested revision or merge ref, job selection and result. Compare with the candidate revision and merge policy.",
+      "evidence": "The intended jobs ran on the reviewed head or intended integration commit, with evidence of which revision was checked.",
+      "sourceIds": [
+        "ci",
+        "cihead"
+      ],
+      "relatedRepositories": []
+    },
+    {
+      "id": "G02",
+      "family": "release",
+      "firstCheck": "inspect",
+      "title": "Review findings introduced by the change",
+      "symptom": "A project-wide scanner produces a large backlog. A new violation hides among unrelated findings.",
+      "intervention": "Choose and record the comparison base. Examine new and worsened findings on the change while retaining ownership of historical debt.",
+      "evidence": "CI calls out a deliberately reintroduced violation in the diff and reports its location. The existing backlog stays separately traceable.",
+      "sourceIds": [
+        "small",
+        "review"
+      ],
+      "relatedRepositories": [
+        {
+          "id": "fallow",
+          "use": "Compare head to a known base."
+        },
+        {
+          "id": "slopscan",
+          "use": "Report introduced findings with a rule and location."
+        },
+        {
+          "id": "antfu",
+          "use": "Limit opinionated lint to relevant changed code where configured."
+        }
+      ]
+    },
+    {
+      "id": "G03",
+      "family": "release",
+      "firstCheck": "review",
+      "title": "Triage the submission using evidence a maintainer can inspect",
+      "symptom": "A reviewer infers patch quality from writing style, contributor history or an automated authorship score.",
+      "intervention": "Request a concrete failing example, actual expected behavior, relevant source and patch-level evidence. If contributor signals manage queue access, give maintainers a review path for exceptions.",
+      "evidence": "Two submissions with the same technical evidence get the same technical disposition. Queue decisions and patch decisions have separate reasons.",
+      "sourceIds": [
+        "curl",
+        "review",
+        "detectors"
+      ],
+      "relatedRepositories": [
+        {
+          "id": "vouch",
+          "use": "Use explicit trust relationships for participation decisions."
+        },
+        {
+          "id": "peak",
+          "use": "Treat metadata heuristics as triage inputs and allow reconsideration."
+        }
+      ]
+    },
+    {
+      "id": "G04",
+      "family": "release",
+      "firstCheck": "measure",
+      "title": "Tie rollout to a user-visible signal",
+      "symptom": "A change is declared successful at merge. Nothing tracks whether requests now fail or take longer in production.",
+      "intervention": "Choose a service indicator linked to the change, establish the comparison population and baseline, and assign an owner and action threshold for a limited rollout.",
+      "evidence": "The owner can compare the candidate and reference populations over a stated window and show what would pause or reverse the rollout.",
+      "sourceIds": [
+        "monitor",
+        "canary"
+      ],
+      "relatedRepositories": []
+    },
+    {
+      "id": "G05",
+      "family": "release",
+      "firstCheck": "inspect",
+      "title": "Keep suppressions narrow and reviewable",
+      "symptom": "A directory-wide ignore or generic disable comment silences a valid exception and future defects.",
+      "intervention": "Inspect every new suppression. Limit it to a rule and location, record why the case is safe, and test that a nearby violating example still triggers the check.",
+      "evidence": "The intended exception is quiet and a neighboring violation is detected. An owner or review condition is recorded for temporary exceptions.",
+      "sourceIds": [
+        "ignore",
+        "review"
+      ],
+      "relatedRepositories": [
+        {
+          "id": "semgrep",
+          "use": "Verify that a local suppression only covers the intended finding."
+        },
+        {
+          "id": "cloudflare",
+          "use": "Inspect which preset or rule is disabled."
+        }
+      ]
+    }
+  ],
+  "repositories": [
+    {
+      "id": "superpowers",
+      "slug": "obra/superpowers",
+      "url": "https://github.com/obra/superpowers",
+      "stars": 337382,
+      "archived": false,
+      "public": true,
+      "role": "workflow",
+      "type": "Agent workflow",
+      "scope": "Coding agents",
+      "mechanism": "Takes a change from a design and small implementation steps through tests and verification.",
+      "limit": "A faithfully followed workflow can still encode a wrong acceptance condition.",
+      "popularityGroup": "popular",
+      "revision": "522986dabe61efd8bee711a6ffe30df679cf6195",
+      "sourceAtRevision": "https://github.com/obra/superpowers/tree/522986dabe61efd8bee711a6ffe30df679cf6195",
+      "group": "workflow"
+    },
+    {
+      "id": "karpathy",
+      "slug": "multica-ai/andrej-karpathy-skills",
+      "url": "https://github.com/multica-ai/andrej-karpathy-skills",
+      "stars": 240978,
+      "archived": false,
+      "public": true,
+      "role": "workflow",
+      "type": "Agent instructions",
+      "scope": "Coding agents",
+      "mechanism": "Prompts an agent to state assumptions, keep a patch narrow and define a verifiable outcome.",
+      "limit": "Community-authored guidance inspired by Andrej Karpathy. Following the instructions still requires independent verification.",
+      "popularityGroup": "popular",
+      "revision": "2c606141936f1eeef17fa3043a72095b4765b9c2",
+      "sourceAtRevision": "https://github.com/multica-ai/andrej-karpathy-skills/tree/2c606141936f1eeef17fa3043a72095b4765b9c2",
+      "group": "workflow"
+    },
+    {
+      "id": "ponytail",
+      "slug": "DietrichGebert/ponytail",
+      "url": "https://github.com/DietrichGebert/ponytail",
+      "stars": 212135,
+      "archived": false,
+      "public": true,
+      "role": "workflow",
+      "type": "Agent instructions",
+      "scope": "Coding agents",
+      "mechanism": "Asks an agent to look for an existing implementation, native feature or standard-library function before adding code.",
+      "limit": "A shorter patch can still lose required validation, accessibility or error handling.",
+      "popularityGroup": "popular",
+      "revision": "5cc61361772831d090f2f4c37129580d3be692ff",
+      "sourceAtRevision": "https://github.com/DietrichGebert/ponytail/tree/5cc61361772831d090f2f4c37129580d3be692ff",
+      "group": "workflow"
+    },
+    {
+      "id": "impeccable",
+      "slug": "pbakaus/impeccable",
+      "url": "https://github.com/pbakaus/impeccable",
+      "stars": 126187,
+      "archived": false,
+      "public": true,
+      "role": "workflow",
+      "type": "Design and critique",
+      "scope": "Frontend interfaces",
+      "mechanism": "Uses product context, design critique and interface audits to surface generic or ill-fitting UI decisions.",
+      "limit": "The intended audience and a real task determine whether the design works.",
+      "popularityGroup": "popular",
+      "revision": "e009f2ec23b43ddc9ff975ec7cdf15aa17f904f4",
+      "sourceAtRevision": "https://github.com/pbakaus/impeccable/tree/e009f2ec23b43ddc9ff975ec7cdf15aa17f904f4",
+      "group": "workflow"
+    },
+    {
+      "id": "semgrep",
+      "slug": "semgrep/semgrep",
+      "url": "https://github.com/semgrep/semgrep",
+      "stars": 18330,
+      "archived": false,
+      "public": true,
+      "role": "check",
+      "type": "Static analysis",
+      "scope": "Multiple languages",
+      "mechanism": "Matches source against rules such as a prohibited internal API or a missing project-specific safeguard.",
+      "limit": "Rules need examples and counterexamples. Community Edition has function and file analysis limits.",
+      "popularityGroup": "popular",
+      "revision": "b4c8eefe0266a513f5e159ea8bd9ab8a9e7f8fef",
+      "sourceAtRevision": "https://github.com/semgrep/semgrep/tree/b4c8eefe0266a513f5e159ea8bd9ab8a9e7f8fef",
+      "group": "engineering"
+    },
+    {
+      "id": "knip",
+      "slug": "webpro-nl/knip",
+      "url": "https://github.com/webpro-nl/knip",
+      "stars": 12840,
+      "archived": false,
+      "public": true,
+      "role": "check",
+      "type": "Dead-code analysis",
+      "scope": "JavaScript and TypeScript",
+      "mechanism": "Traces project entry points to find unused files, exports and dependencies.",
+      "limit": "Framework conventions, runtime registration and public exports require configuration and review before deletion.",
+      "popularityGroup": "popular",
+      "revision": "70c8ae321fc4f066c40cfdbbc13859d7990c8797",
+      "sourceAtRevision": "https://github.com/webpro-nl/knip/tree/70c8ae321fc4f066c40cfdbbc13859d7990c8797",
+      "group": "engineering"
+    },
+    {
+      "id": "osvscanner",
+      "slug": "google/osv-scanner",
+      "url": "https://github.com/google/osv-scanner",
+      "stars": 11771,
+      "archived": false,
+      "public": true,
+      "role": "check",
+      "type": "Dependency advisories",
+      "scope": "Multiple package ecosystems",
+      "mechanism": "Compares supported dependency data and versions with known advisories in OSV.",
+      "limit": "Coverage depends on advisory data and the resolved dependency list. Check the publisher and intended package separately.",
+      "popularityGroup": "popular",
+      "revision": "12e48eaaf7ceebb7db9d46dc7b481404dc695c73",
+      "sourceAtRevision": "https://github.com/google/osv-scanner/tree/12e48eaaf7ceebb7db9d46dc7b481404dc695c73",
+      "group": "engineering"
+    },
+    {
+      "id": "hypothesis",
+      "slug": "HypothesisWorks/hypothesis",
+      "url": "https://github.com/HypothesisWorks/hypothesis",
+      "stars": 9466,
+      "archived": false,
+      "public": true,
+      "role": "check",
+      "type": "Property-based testing",
+      "scope": "Python",
+      "mechanism": "Generates examples for a stated property and shrinks failures to smaller counterexamples.",
+      "limit": "The guarantee is only as meaningful as the property and the inputs the strategy can generate.",
+      "popularityGroup": "popular",
+      "revision": "48a250a070d252645aa2c66b657e1a3aa29196b8",
+      "sourceAtRevision": "https://github.com/HypothesisWorks/hypothesis/tree/48a250a070d252645aa2c66b657e1a3aa29196b8",
+      "group": "engineering"
+    },
+    {
+      "id": "axe",
+      "slug": "dequelabs/axe-core",
+      "url": "https://github.com/dequelabs/axe-core",
+      "stars": 8017,
+      "archived": false,
+      "public": true,
+      "role": "check",
+      "type": "Accessibility rules",
+      "scope": "Web interfaces",
+      "mechanism": "Runs accessibility rules against the rendered document and reports violations and incomplete checks.",
+      "limit": "Focus order, task completion and the usefulness of accessible names need direct evaluation.",
+      "popularityGroup": "popular",
+      "revision": "6890d81f92f698fd384f967827ac65a9413af196",
+      "sourceAtRevision": "https://github.com/dequelabs/axe-core/tree/6890d81f92f698fd384f967827ac65a9413af196",
+      "group": "engineering"
+    },
+    {
+      "id": "cruiser",
+      "slug": "sverweij/dependency-cruiser",
+      "url": "https://github.com/sverweij/dependency-cruiser",
+      "stars": 7529,
+      "archived": false,
+      "public": true,
+      "role": "check",
+      "type": "Dependency graph rules",
+      "scope": "JavaScript and TypeScript",
+      "mechanism": "Checks dependency direction, cycles and other rules expressed against the module graph.",
+      "limit": "Rules need to reflect the project's intended architecture and recognized imports.",
+      "popularityGroup": "popular",
+      "revision": "78facbc560d54ff57584b4c119e49d36f1ca6ed0",
+      "sourceAtRevision": "https://github.com/sverweij/dependency-cruiser/tree/78facbc560d54ff57584b4c119e49d36f1ca6ed0",
+      "group": "engineering"
+    },
+    {
+      "id": "original",
+      "slug": "dmmulroy/anti-slop",
+      "url": "https://github.com/dmmulroy/anti-slop",
+      "stars": 6728,
+      "archived": false,
+      "public": true,
+      "role": "check",
+      "type": "Opinionated Oxlint rules",
+      "scope": "JavaScript and TypeScript",
+      "mechanism": "Ships lint rules for assertion casts, copy-pasted type shapes and selected Effect error-handling wrappers.",
+      "limit": "The maintainer directs new users to cloudflare/oxlint-config, which adopted most rules. Check preset differences.",
+      "popularityGroup": "popular",
+      "revision": "63dbb09f73438e550a6991dc6d778f979ffbf183",
+      "sourceAtRevision": "https://github.com/dmmulroy/anti-slop/tree/63dbb09f73438e550a6991dc6d778f979ffbf183",
+      "group": "dedicated"
+    },
+    {
+      "id": "jscpd",
+      "slug": "kucherenko/jscpd",
+      "url": "https://github.com/kucherenko/jscpd",
+      "stars": 6693,
+      "archived": false,
+      "public": true,
+      "role": "check",
+      "type": "Clone detection",
+      "scope": "Multiple languages",
+      "mechanism": "Reports both locations of repeated token sequences so a reviewer can compare the underlying concepts.",
+      "limit": "Similar text can implement separate policies that must evolve independently.",
+      "popularityGroup": "popular",
+      "revision": "55b9f3e774fea9bc3b1325e5c18c23669b67ba9d",
+      "sourceAtRevision": "https://github.com/kucherenko/jscpd/tree/55b9f3e774fea9bc3b1325e5c18c23669b67ba9d",
+      "group": "engineering"
+    },
+    {
+      "id": "fallow",
+      "slug": "fallow-rs/fallow",
+      "url": "https://github.com/fallow-rs/fallow",
+      "stars": 5504,
+      "archived": false,
+      "public": true,
+      "role": "check",
+      "type": "Change-level static analysis",
+      "scope": "JavaScript and TypeScript",
+      "mechanism": "Compares revisions for introduced dead code, duplication, complexity and architectural findings.",
+      "limit": "Choice of base and configuration affects the change report. A signal needs a caller or behavior check.",
+      "popularityGroup": "popular",
+      "revision": "d9e486a0914d5351417cd1f0d0d6dc0fee2a9a2f",
+      "sourceAtRevision": "https://github.com/fallow-rs/fallow/tree/d9e486a0914d5351417cd1f0d0d6dc0fee2a9a2f",
+      "group": "engineering"
+    },
+    {
+      "id": "vouch",
+      "slug": "mitchellh/vouch",
+      "url": "https://github.com/mitchellh/vouch",
+      "stars": 5235,
+      "archived": false,
+      "public": true,
+      "role": "policy",
+      "type": "Contributor trust",
+      "scope": "Maintainer workflow",
+      "mechanism": "Records explicit vouches and lets maintainers use community trust information in participation decisions.",
+      "limit": "An experimental trust mechanism. The patch still needs a technical review, including when the author is vouched.",
+      "popularityGroup": "popular",
+      "revision": "d66fa29a64600490892131ad87597c30c91fcac4",
+      "sourceAtRevision": "https://github.com/mitchellh/vouch/tree/d66fa29a64600490892131ad87597c30c91fcac4",
+      "group": "policy"
+    },
+    {
+      "id": "desloppify",
+      "slug": "peteromallet/desloppify",
+      "url": "https://github.com/peteromallet/desloppify",
+      "stars": 4269,
+      "archived": false,
+      "public": true,
+      "role": "check",
+      "type": "Project health review",
+      "scope": "Multiple languages",
+      "mechanism": "Combines structural findings with model-assisted review and tracks fixes through rescans.",
+      "limit": "The score includes subjective judgments. Review individual findings and the project's license terms.",
+      "popularityGroup": "popular",
+      "revision": "3a7735d531a96b6a226bfbdc9fd662b14195f857",
+      "sourceAtRevision": "https://github.com/peteromallet/desloppify/tree/3a7735d531a96b6a226bfbdc9fd662b14195f857",
+      "group": "dedicated"
+    },
+    {
+      "id": "stryker",
+      "slug": "stryker-mutator/stryker-js",
+      "url": "https://github.com/stryker-mutator/stryker-js",
+      "stars": 3507,
+      "archived": false,
+      "public": true,
+      "role": "check",
+      "type": "Mutation testing",
+      "scope": "JavaScript and TypeScript",
+      "mechanism": "Changes small parts of source code and runs the existing tests to see which changes survive.",
+      "limit": "A surviving mutant can be behaviorally equivalent. Check reachability and semantics before adding a test.",
+      "popularityGroup": "popular",
+      "revision": "43a059b3b8535d2bca9f411b472334e6183cbaea",
+      "sourceAtRevision": "https://github.com/stryker-mutator/stryker-js/tree/43a059b3b8535d2bca9f411b472334e6183cbaea",
+      "group": "engineering"
+    },
+    {
+      "id": "deslop",
+      "slug": "deterministic-machines/deslop-please",
+      "url": "https://github.com/deterministic-machines/deslop-please",
+      "stars": 1861,
+      "archived": false,
+      "public": true,
+      "role": "check",
+      "type": "Architectural checks",
+      "scope": "Multiple languages",
+      "mechanism": "Flags cycles, shallow modules, exposed fields and selected time-based testing patterns.",
+      "limit": "An adapter, data type or timed operation can have a legitimate purpose. Inspect callers and contracts.",
+      "popularityGroup": "popular",
+      "revision": "18337978d886e819c96e540740fe81cf1ec11c1f",
+      "sourceAtRevision": "https://github.com/deterministic-machines/deslop-please/tree/18337978d886e819c96e540740fe81cf1ec11c1f",
+      "group": "dedicated"
+    },
+    {
+      "id": "peak",
+      "slug": "peakoss/anti-slop",
+      "url": "https://github.com/peakoss/anti-slop",
+      "stars": 898,
+      "archived": false,
+      "public": true,
+      "role": "policy",
+      "type": "PR triage",
+      "scope": "GitHub pull requests",
+      "mechanism": "Applies configurable heuristics to pull requests, changed files and contributor signals, with optional automatic closure.",
+      "limit": "Metadata can flag a valid contribution. A reviewer needs a way to reconsider the decision.",
+      "popularityGroup": "specialist",
+      "revision": "40a1cf0df3c40360df88f1e1f654dafb9b4e71c5",
+      "sourceAtRevision": "https://github.com/peakoss/anti-slop/tree/40a1cf0df3c40360df88f1e1f654dafb9b4e71c5",
+      "group": "policy"
+    },
+    {
+      "id": "cloudflare",
+      "slug": "cloudflare/oxlint-config",
+      "url": "https://github.com/cloudflare/oxlint-config",
+      "stars": 494,
+      "archived": false,
+      "public": true,
+      "role": "check",
+      "type": "Shared Oxlint configuration",
+      "scope": "JavaScript and TypeScript",
+      "mechanism": "Supplies lint rules for guards, promises, assertions and contracts, including rules adopted from dmmulroy/anti-slop.",
+      "limit": "Some rules express team preferences. Test presets against representative code before enforcing them.",
+      "popularityGroup": "specialist",
+      "revision": "3a533e662d9a71a839b90f5ad0ab26fccebf1e9a",
+      "sourceAtRevision": "https://github.com/cloudflare/oxlint-config/tree/3a533e662d9a71a839b90f5ad0ab26fccebf1e9a",
+      "group": "dedicated"
+    },
+    {
+      "id": "bench",
+      "slug": "SprocketLab/slop-code-bench",
+      "url": "https://github.com/SprocketLab/slop-code-bench",
+      "stars": 381,
+      "archived": false,
+      "public": true,
+      "role": "benchmark",
+      "type": "Iterative benchmark",
+      "scope": "Agent evaluation",
+      "mechanism": "Measures solutions across successive changes to the specification, tracking correctness and structural degradation.",
+      "limit": "The paper evaluates a Python track and uses specific metrics. A result cannot grade an arbitrary pull request.",
+      "popularityGroup": "specialist",
+      "revision": "de70a479acce7b565d2d0c772f48d7c881c15510",
+      "sourceAtRevision": "https://github.com/SprocketLab/slop-code-bench/tree/de70a479acce7b565d2d0c772f48d7c881c15510",
+      "group": "benchmark"
+    },
+    {
+      "id": "slopscan",
+      "slug": "modem-dev/slop-scan",
+      "url": "https://github.com/modem-dev/slop-scan",
+      "stars": 342,
+      "archived": false,
+      "public": true,
+      "role": "check",
+      "type": "Revision comparison",
+      "scope": "JavaScript and TypeScript",
+      "mechanism": "Reports newly introduced patterns such as empty catches, pass-through wrappers and repeated test setup.",
+      "limit": "Rule matches can include intentional adapters or fallbacks. Read the finding at its call site.",
+      "popularityGroup": "specialist",
+      "revision": "bb366ef0b5ebb8c25e4c5f8c2dcb6533a55b23ce",
+      "sourceAtRevision": "https://github.com/modem-dev/slop-scan/tree/bb366ef0b5ebb8c25e4c5f8c2dcb6533a55b23ce",
+      "group": "dedicated"
+    },
+    {
+      "id": "coherence",
+      "slug": "PostHog/coherence",
+      "url": "https://github.com/PostHog/coherence",
+      "stars": 246,
+      "archived": false,
+      "public": true,
+      "role": "check",
+      "type": "Specification and boundary checks",
+      "scope": "Project-specific specifications",
+      "mechanism": "Checks declared conventions, repeated definitions and boundaries, and can perturb behavior to assess test coverage.",
+      "limit": "Coverage depends on the specifications, languages and boundaries declared by the project.",
+      "popularityGroup": "specialist",
+      "revision": "3639bccbace5bb0cefe70cdb6f745a40c2267c8d",
+      "sourceAtRevision": "https://github.com/PostHog/coherence/tree/3639bccbace5bb0cefe70cdb6f745a40c2267c8d",
+      "group": "dedicated"
+    },
+    {
+      "id": "exslop",
+      "slug": "elixir-vibe/ex_slop",
+      "url": "https://github.com/elixir-vibe/ex_slop",
+      "stars": 180,
+      "archived": false,
+      "public": true,
+      "role": "check",
+      "type": "Credo rules",
+      "scope": "Elixir and Ecto",
+      "mechanism": "Flags examples such as swallowed exceptions, filtering after an unbounded load and a query per item.",
+      "limit": "Many rules rely on Elixir and Ecto semantics. Confirm performance findings with query instrumentation.",
+      "popularityGroup": "specialist",
+      "revision": "10f508ecc3b84b3e7dfbc8daa6d7e9b64a24ce04",
+      "sourceAtRevision": "https://github.com/elixir-vibe/ex_slop/tree/10f508ecc3b84b3e7dfbc8daa6d7e9b64a24ce04",
+      "group": "dedicated"
+    },
+    {
+      "id": "antfu",
+      "slug": "antfu/eslint-plugin-slop",
+      "url": "https://github.com/antfu/eslint-plugin-slop",
+      "stars": 136,
+      "archived": false,
+      "public": true,
+      "role": "check",
+      "type": "ESLint rules",
+      "scope": "JavaScript and TypeScript",
+      "mechanism": "Flags chained assertions, trivial aliases and transparent wrappers alongside editorial preferences.",
+      "limit": "A punctuation preference and an unsafe cast have different consequences. Review rules individually.",
+      "popularityGroup": "specialist",
+      "revision": "98391afefc5000c0a40dfaf83c647dce479a80ee",
+      "sourceAtRevision": "https://github.com/antfu/eslint-plugin-slop/tree/98391afefc5000c0a40dfaf83c647dce479a80ee",
+      "group": "dedicated"
+    }
+  ],
+  "researchFindings": [
+    {
+      "id": "eval",
+      "title": "Weak test suites can mis-rank solutions",
+      "kind": "Benchmark experiment",
+      "observed": "Liu et al. expanded HumanEval's tests approximately 80-fold and evaluated 26 language models. Stronger tests exposed previously accepted programs and changed some model rankings.",
+      "limit": "These were benchmark functions. The experiment gives a reason to challenge an oracle, while the defect rate in a production service requires its own data.",
+      "sourceIds": [
+        "eval"
+      ]
+    },
+    {
+      "id": "pbt-empirical",
+      "title": "Property tests exposed different mutations in existing Python suites",
+      "kind": "Observational corpus and mutation study",
+      "observed": "Ravi and Coblenz examined 426 Python projects using Hypothesis and evaluated mutations in 40. An average property test exposed about 50 times as many mutants as an average unit test in that sample. Unit tests were far more numerous and detected more mutants overall.",
+      "limit": "The unit of comparison was one test. Multiple generated inputs can run within one property test, developers chose which properties to write, and the study did not compare authoring or maintenance costs. This gives no causal estimate for production defects or AI-generated changes.",
+      "sourceIds": [
+        "pbtstudy"
+      ]
+    },
+    {
+      "id": "rqlite-mutations",
+      "title": "A distributed test campaign exposed gaps in its own assertions",
+      "kind": "Vendor-run mutation experiment",
+      "observed": "Antithesis tried 19 mutations across 46 cloud runs against an rqlite test workload. The runs produced a violation for 11 of the 13 selected properties. For two properties, the workload never produced failing evidence.",
+      "limit": "The two unresolved properties may reflect the workload, fault configuration or specification. For one of them the authors suggested enabling disk faults. These counts apply to the selected mutations on one system.",
+      "patternIds": [
+        "R02",
+        "R03",
+        "T02",
+        "T03"
+      ],
+      "sourceIds": [
+        "antmut"
+      ]
+    },
+    {
+      "id": "drift",
+      "title": "A sequence of green changes can hide structural drift",
+      "kind": "Research preprint",
+      "observed": "SlopCodeBench v2 had 15 agents extend solutions over 36 problems and 196 checkpoints. Across the authors’ trajectories, their complexity-concentration measure rose in 77% and their redundant-code measure rose in 75.5%.",
+      "limit": "The measures operationalize selected aspects of maintainability in the evaluated setting. Inspect actual ownership and change cost before treating a metric increase as a defect.",
+      "sourceIds": [
+        "erosion"
+      ]
+    },
+    {
+      "id": "pkg",
+      "title": "Package suggestions warrant identity checks",
+      "kind": "Peer-reviewed security study",
+      "observed": "Spracklen et al. evaluated 16 models on 576,000 Python and JavaScript samples. They reported average percentages of hallucinated packages of at least 5.2% for the commercial models and 21.7% for the open-source models evaluated.",
+      "limit": "Those figures concern package suggestions in that experiment. They are unsuitable as estimates for all production dependencies, languages or current models.",
+      "sourceIds": [
+        "packages"
+      ]
+    },
+    {
+      "id": "context",
+      "title": "Instruction files have task-dependent effects",
+      "kind": "Two empirical studies",
+      "observed": "Lulla et al. replayed 124 PR-derived tasks across 10 repositories. With AGENTS.md, median wall-clock time fell from 98.57 to 70.34 seconds and median output tokens from 2,925 to 2,440. Gloaguen et al. found no statistically significant change in issue resolution from adding model-generated files. Mean inference cost for those files rose 20% on SWE-bench and 23% on CTXbench.",
+      "limit": "The former studied operational metrics and sanity-checked a sample of outputs. The latter tested task resolution. Different tasks, agents, file construction and outcome measures preclude pooling the percentages.",
+      "sourceIds": [
+        "efficiency",
+        "agents"
+      ]
+    },
+    {
+      "id": "citations",
+      "title": "Citation coverage and claim support need checking",
+      "kind": "Peer-reviewed benchmark",
+      "observed": "Gao et al.'s ALCE evaluates fluency, correctness and citation quality separately. On its ELI5 task, even the best evaluated systems lacked complete citation support roughly half the time.",
+      "limit": "The observation concerns that dataset and those systems. Check the paper and the exact claim when reviewing technical writing.",
+      "sourceIds": [
+        "alce"
+      ]
+    },
+    {
+      "id": "queue",
+      "title": "Low-quality submissions consume skilled review time",
+      "kind": "First-person maintainer account and separate detector study",
+      "observed": "curl maintainer Daniel Stenberg described several maintainers spending time investigating low-quality reports. Separately, Liang et al. found that text detectors frequently misclassified English essays written by non-native speakers.",
+      "limit": "The curl account documents a workflow cost. The detector experiment evaluated prose. Neither supplies a validated score for deciding whether a particular patch is correct.",
+      "sourceIds": [
+        "curl",
+        "detectors"
+      ]
+    }
+  ],
+  "workedExamples": [
+    {
+      "id": "retry",
+      "title": "A retry creates two reservations",
+      "patternIds": [
+        "I01",
+        "R02",
+        "R03",
+        "T03"
+      ],
+      "symptom": "A reservation service commits reservation A and loses its response. The client retries the same operation. Both calls look successful in isolation, but a second reservation appears.",
+      "procedure": "Send key K and payload P through the public create endpoint. Stop delivery of the first acknowledgement after commit, repeat K and P, then read the reservations from an independent connection. Also try a fresh key and a conflicting payload for K.",
+      "oracle": "For the same tenant and key, both successful responses identify the same reservation and the ledger contains exactly one row. A fresh logical request creates its own row. The conflicting payload follows the documented error contract.",
+      "boundary": "This example covers one effect in one transactional store. If an external service also acts, verify its own idempotency contract or the dispatch-and-consumption protocol. A database uniqueness constraint alone covers only the local row.",
+      "sourceIds": [
+        "retry",
+        "constraints"
+      ]
+    },
+    {
+      "id": "mock",
+      "title": "A green mock masks a broken adapter",
+      "patternIds": [
+        "I02",
+        "T01",
+        "T02"
+      ],
+      "symptom": "The mock expects createInvoice(total=1200) and returns an invoice ID. The production adapter serializes that number under total, while the provider contract requires amount_minor.",
+      "procedure": "Point the real adapter at a local HTTP peer that implements the independently reviewed contract. Exercise invoice creation from the public entry point and let the peer reject a missing amount_minor. Keep the existing unit test for domain behavior.",
+      "oracle": "The peer receives amount_minor equal to 1200 and the caller receives the returned ID. Temporarily change the field name back to total. The contract test must fail on the rejected payload.",
+      "boundary": "The field names and provider are illustrative. A local peer can drift from a real provider. Pin its contract or periodically run an authorized sandbox conformance check.",
+      "sourceIds": [
+        "mocks",
+        "mutants"
+      ]
+    },
+    {
+      "id": "citation",
+      "title": "A genuine paper is attached to the wrong claim",
+      "patternIds": [
+        "I04",
+        "W01",
+        "W02"
+      ],
+      "symptom": "Suppose a proposal says, “AGENTS.md makes agents 28.64% more likely to produce a correct fix,” and cites Lulla et al. The citation exists and the number appears in the paper.",
+      "procedure": "Read Table 1 and the metrics section. The 28.64% is a reduction in median elapsed time on the study’s 124 PR-derived tasks. The authors did not run a comprehensive semantic correctness evaluation.",
+      "oracle": "A supported sentence is “Median runtime fell from 98.57 to 70.34 seconds on these tasks.” A claim about correctness needs an independently scored success outcome, its denominator and a comparison.",
+      "boundary": "Gloaguen et al. do measure issue resolution in a different setup. Their study belongs in the discussion as separate evidence. Combining its outcome with the first study’s percentage would create a new unsupported result.",
+      "sourceIds": [
+        "efficiency",
+        "agents",
+        "alce"
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "id": "eval",
+      "label": "Liu et al. · EvalPlus",
+      "kind": "NeurIPS 2023",
+      "url": "https://proceedings.neurips.cc/paper_files/paper/2023/hash/43e9d647ccd3e4b7b5baab53f0368686-Abstract-Conference.html"
+    },
+    {
+      "id": "erosion",
+      "label": "Orlanski et al. · SlopCodeBench",
+      "kind": "Research preprint, v2, May 2026",
+      "url": "https://arxiv.org/abs/2603.24755v2"
+    },
+    {
+      "id": "packages",
+      "label": "Spracklen et al. · Package hallucinations",
+      "kind": "USENIX Security 2025",
+      "url": "https://www.usenix.org/conference/usenixsecurity25/presentation/spracklen"
+    },
+    {
+      "id": "agents",
+      "label": "Gloaguen et al. · Evaluating AGENTS.md",
+      "kind": "Research paper, v3, September 2026",
+      "url": "https://arxiv.org/html/2602.11988v3"
+    },
+    {
+      "id": "efficiency",
+      "label": "Lulla et al. · AGENTS.md and agent efficiency",
+      "kind": "ICSE JAWs workshop, 2026",
+      "url": "https://arxiv.org/html/2601.20404v2"
+    },
+    {
+      "id": "alce",
+      "label": "Gao et al. · ALCE citation evaluation",
+      "kind": "EMNLP 2023",
+      "url": "https://aclanthology.org/2023.emnlp-main.398/"
+    },
+    {
+      "id": "detectors",
+      "label": "Liang et al. · Bias in GPT text detectors",
+      "kind": "Research study, 2023",
+      "url": "https://arxiv.org/abs/2304.02819"
+    },
+    {
+      "id": "curl",
+      "label": "Daniel Stenberg · Triage costs at curl",
+      "kind": "Maintainer account, July 2025",
+      "url": "https://daniel.haxx.se/blog/2025/07/14/death-by-a-thousand-slops/"
+    },
+    {
+      "id": "review",
+      "label": "Google Engineering Practices · Code review",
+      "kind": "Engineering guidance",
+      "url": "https://google.github.io/eng-practices/review/reviewer/looking-for.html"
+    },
+    {
+      "id": "small",
+      "label": "Google Engineering Practices · Small changes",
+      "kind": "Engineering guidance",
+      "url": "https://google.github.io/eng-practices/review/developer/small-cls.html"
+    },
+    {
+      "id": "retry",
+      "label": "AWS Builders’ Library · Idempotent APIs",
+      "kind": "Engineering guidance",
+      "url": "https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/"
+    },
+    {
+      "id": "mocks",
+      "label": "Google Testing Blog · Test fidelity",
+      "kind": "Engineering guidance",
+      "url": "https://testing.googleblog.com/2024/02/increase-test-fidelity-by-avoiding-mocks.html"
+    },
+    {
+      "id": "a11y",
+      "label": "W3C WAI · Selecting evaluation tools",
+      "kind": "Accessibility guidance",
+      "url": "https://www.w3.org/WAI/test-evaluate/tools/selecting/"
+    },
+    {
+      "id": "reflow",
+      "label": "W3C WAI · Understanding reflow",
+      "kind": "WCAG 2.2 supporting guidance",
+      "url": "https://www.w3.org/WAI/WCAG22/Understanding/reflow.html"
+    },
+    {
+      "id": "usability",
+      "label": "GOV.UK Service Manual · Moderated usability testing",
+      "kind": "User-research guidance",
+      "url": "https://www.gov.uk/service-manual/user-research/using-moderated-usability-testing"
+    },
+    {
+      "id": "errors",
+      "label": "GOV.UK Design System · Error message",
+      "kind": "Design-system guidance",
+      "url": "https://design-system.service.gov.uk/components/error-message/"
+    },
+    {
+      "id": "words",
+      "label": "Google Technical Writing · Clear sentences",
+      "kind": "Editorial guidance",
+      "url": "https://developers.google.com/tech-writing/one/clear-sentences"
+    },
+    {
+      "id": "queries",
+      "label": "SQLAlchemy · Relationship loading",
+      "kind": "Version 2.0 documentation",
+      "url": "https://docs.sqlalchemy.org/en/20/orm/queryguide/relationships.html#lazy-loading"
+    },
+    {
+      "id": "npm",
+      "label": "npm · Viewing package provenance",
+      "kind": "Package-registry documentation",
+      "url": "https://docs.npmjs.com/viewing-package-provenance/"
+    },
+    {
+      "id": "lock",
+      "label": "npm · Clean installs with npm ci",
+      "kind": "CLI v11 documentation",
+      "url": "https://docs.npmjs.com/cli/v11/commands/npm-ci/"
+    },
+    {
+      "id": "types",
+      "label": "TypeScript Handbook · Type assertions",
+      "kind": "Language documentation",
+      "url": "https://www.typescriptlang.org/docs/handbook/2/everyday-types.html#type-assertions"
+    },
+    {
+      "id": "monitor",
+      "label": "Google SRE Workbook · Monitoring",
+      "kind": "Operational guidance",
+      "url": "https://sre.google/workbook/monitoring/"
+    },
+    {
+      "id": "canary",
+      "label": "Google SRE Workbook · Canarying releases",
+      "kind": "Operational guidance",
+      "url": "https://sre.google/workbook/canarying-releases/"
+    },
+    {
+      "id": "flaky",
+      "label": "pytest · Flaky tests",
+      "kind": "Testing documentation",
+      "url": "https://docs.pytest.org/en/stable/explanation/flaky.html"
+    },
+    {
+      "id": "examples",
+      "label": "Python · doctest",
+      "kind": "Standard-library documentation",
+      "url": "https://docs.python.org/3/library/doctest.html"
+    },
+    {
+      "id": "constraints",
+      "label": "PostgreSQL · Constraints",
+      "kind": "Database documentation",
+      "url": "https://www.postgresql.org/docs/current/ddl-constraints.html"
+    },
+    {
+      "id": "auth",
+      "label": "OWASP · Authorization",
+      "kind": "Defensive engineering guidance",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html"
+    },
+    {
+      "id": "wire",
+      "label": "Protocol Buffers · Updating a message type",
+      "kind": "Serialization documentation",
+      "url": "https://protobuf.dev/programming-guides/proto3/#updating"
+    },
+    {
+      "id": "osv",
+      "label": "OSV · Vulnerability database",
+      "kind": "Advisory database documentation",
+      "url": "https://osv.dev/"
+    },
+    {
+      "id": "mutants",
+      "label": "Stryker · Equivalent mutants",
+      "kind": "Testing documentation",
+      "url": "https://stryker-mutator.io/docs/mutation-testing-elements/equivalent-mutants/"
+    },
+    {
+      "id": "properties",
+      "label": "Hypothesis · Quickstart",
+      "kind": "Testing documentation",
+      "url": "https://hypothesis.readthedocs.io/en/latest/quickstart.html"
+    },
+    {
+      "id": "ci",
+      "label": "GitHub Actions · Workflow run logs",
+      "kind": "Platform documentation",
+      "url": "https://docs.github.com/en/actions/how-tos/monitor-workflows/use-workflow-run-logs"
+    },
+    {
+      "id": "gh",
+      "label": "GitHub REST · Repository metadata",
+      "kind": "API documentation",
+      "url": "https://docs.github.com/en/rest/repos/repos#get-a-repository"
+    },
+    {
+      "id": "assertions",
+      "label": "Playwright · Assertions",
+      "kind": "Testing documentation",
+      "url": "https://playwright.dev/docs/test-assertions"
+    },
+    {
+      "id": "upstream",
+      "label": "Dillon Mulroy · Anti-slop upstream notice",
+      "kind": "Maintainer README",
+      "url": "https://github.com/dmmulroy/anti-slop/tree/63dbb09f73438e550a6991dc6d778f979ffbf183#readme"
+    },
+    {
+      "id": "pkgview",
+      "label": "npm · Package metadata and versions",
+      "kind": "CLI v11 documentation",
+      "url": "https://docs.npmjs.com/cli/v11/commands/npm-view/"
+    },
+    {
+      "id": "needs",
+      "label": "GOV.UK Service Manual · Learning about users and their needs",
+      "kind": "User-research guidance",
+      "url": "https://www.gov.uk/service-manual/user-research/start-by-learning-user-needs"
+    },
+    {
+      "id": "perf",
+      "label": "pyperf · Running a benchmark",
+      "kind": "Benchmarking documentation",
+      "url": "https://pyperf.readthedocs.io/en/latest/run_benchmark.html"
+    },
+    {
+      "id": "cihead",
+      "label": "GitHub Actions · Pull request event revisions",
+      "kind": "Platform documentation",
+      "url": "https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request"
+    },
+    {
+      "id": "ignore",
+      "label": "Semgrep · Narrowing ignored findings",
+      "kind": "Tool documentation",
+      "url": "https://docs.semgrep.dev/ignoring-files-folders-code"
+    },
+    {
+      "id": "antsys",
+      "label": "Antithesis · How the platform works",
+      "kind": "Vendor architecture documentation",
+      "url": "https://antithesis.com/docs/introduction/how_antithesis_works/"
+    },
+    {
+      "id": "antass",
+      "label": "Antithesis · Assertion and reachability semantics",
+      "kind": "Vendor SDK documentation",
+      "url": "https://antithesis.com/docs/product/writing_tests/assertions/"
+    },
+    {
+      "id": "antdebug",
+      "label": "Antithesis · Deterministic debugging",
+      "kind": "Vendor platform documentation",
+      "url": "https://antithesis.com/docs/product/debugging/"
+    },
+    {
+      "id": "pdd",
+      "label": "GitHub Next and Microsoft Research · PDD Kit",
+      "kind": "Prototype demonstration, November 2026",
+      "url": "https://githubnext.com/projects/pdd-kit/"
+    },
+    {
+      "id": "verus",
+      "label": "Verus · Verifier for Rust",
+      "kind": "Verifier project documentation",
+      "url": "https://github.com/verus-lang/verus"
+    },
+    {
+      "id": "pddreconstruction",
+      "label": "Independent Verus reconstruction of the published login contract",
+      "kind": "Third-party experiment with substitute types, pinned source and recorded results",
+      "url": "https://github.com/shivankur-code/pdd-kit-login-counterworlds/blob/e902671feaff73d95681b3dcd63bef920345b208/verus-login/RESULTS.md"
+    },
+    {
+      "id": "chopin",
+      "label": "GitHub Next · Chopin host at the inspected revision",
+      "kind": "Project repository",
+      "url": "https://github.com/githubnext/chopin/tree/84122de6d805390517b00b0e54bb38bd35c96955"
+    },
+    {
+      "id": "stateful",
+      "label": "Hypothesis · Stateful testing",
+      "kind": "Testing documentation",
+      "url": "https://hypothesis.readthedocs.io/en/latest/stateful.html"
+    },
+    {
+      "id": "pbtstudy",
+      "label": "Ravi & Coblenz · Empirical evaluation of property-based testing in Python",
+      "kind": "OOPSLA 2025, authors’ paper",
+      "url": "https://cseweb.ucsd.edu/~mcoblenz/assets/pdf/OOPSLA_2025_PBT.pdf"
+    },
+    {
+      "id": "hegel",
+      "label": "Antithesis · Hegel generators and shrinking",
+      "kind": "Public project documentation",
+      "url": "https://hegel.dev/"
+    },
+    {
+      "id": "bombadil",
+      "label": "Antithesis · Bombadil browser property tests",
+      "kind": "Public project README",
+      "url": "https://github.com/antithesishq/bombadil"
+    },
+    {
+      "id": "antskills",
+      "label": "Carl Sverre · Antithesis skills for agents",
+      "kind": "Vendor technical article, March 25, 2026",
+      "url": "https://antithesis.com/blog/2026/agent_skills/"
+    },
+    {
+      "id": "antorg",
+      "label": "GitHub · Public Antithesis organization repositories",
+      "kind": "Repository index",
+      "url": "https://github.com/orgs/antithesishq/repositories"
+    },
+    {
+      "id": "antlearn",
+      "label": "Antithesis · Learn index",
+      "kind": "Vendor publication and event index",
+      "url": "https://antithesis.com/learn/"
+    },
+    {
+      "id": "antskillsrepo",
+      "label": "Antithesis · Local feature workloads and skill migration",
+      "kind": "Pinned project README",
+      "url": "https://raw.githubusercontent.com/antithesishq/antithesis-skills/acd775db74f55d47c037a3ee97858bd0c96791aa/README.md"
+    },
+    {
+      "id": "antui",
+      "label": "Antithesis · Hegel and Bombadil dropdown case",
+      "kind": "Vendor-authored component testing investigation, December 7, 2026",
+      "url": "https://antithesis.com/blog/2026/reliable-ui/"
+    },
+    {
+      "id": "antupstreamui",
+      "label": "Mantine · Date-picker regression fix #9411",
+      "kind": "Upstream code review and tests",
+      "url": "https://github.com/mantinedev/mantine/pull/9411"
+    },
+    {
+      "id": "pddtalk",
+      "label": "GitHub Universe · The PDD Kit demonstration",
+      "kind": "Authors’ presentation, October 29, 2026",
+      "url": "https://githubnext.com/talks/whats-next-with-github-next/"
+    },
+    {
+      "id": "antmut",
+      "label": "Antithesis · Mutation testing its rqlite workload",
+      "kind": "Vendor experiment, September 25, 2026",
+      "url": "https://antithesis.com/blog/2026/mutation-testing/"
+    },
+    {
+      "id": "pddmsr",
+      "label": "Microsoft Research · Verified Rust login and trust boundary",
+      "kind": "Authors’ technical demonstration, November 5, 2026",
+      "url": "https://www.microsoft.com/en-us/research/blog/formally-verifying-agent-written-full-stack-web-apps-with-pdd-kit/"
+    },
+    {
+      "id": "antchannel",
+      "label": "Antithesis · Official video uploads",
+      "kind": "Channel metadata and public playlist",
+      "url": "https://www.youtube.com/playlist?list=UUz4hzKOYqRA9tBrvbw_fQjg"
+    },
+    {
+      "id": "antpodfeed",
+      "label": "The BugBash Podcast · Publisher’s feed",
+      "kind": "First-party episode metadata and descriptions",
+      "url": "https://anchor.fm/s/1068d6eac/podcast/rss"
+    },
+    {
+      "id": "antagenda",
+      "label": "Antithesis · Bug Bash Europe program",
+      "kind": "Event agenda with six session listings",
+      "url": "https://antithesis.com/bugbash/europe/2026/?tab=agenda"
+    },
+    {
+      "id": "antproofaudio",
+      "label": "The BugBash Podcast · Retrofitting proofs onto existing Rust code",
+      "kind": "Guest discussion of Verus, October 7, 2026",
+      "url": "https://podcasters.spotify.com/pod/show/antithesis1/episodes/Retrofitting-Proofs-onto-Existing-Rust-Codebases-e3q34ac"
+    }
+  ],
+  "deepDives": [
+    {
+      "id": "antithesis",
+      "title": "Antithesis",
+      "subtitle": "Reachability, schedules and replay",
+      "report": "antithesis-review.md",
+      "inventory": "antithesis-inventory.json",
+      "model": "Claude Opus 5.5",
+      "question": "Can a running system violate a property under an unusual ordering or failure?",
+      "mechanism": "Exercise a running system under varied schedules and faults. Pair a reachability check for a meaningful situation with an assertion over the resulting business state. Deterministic replay can preserve the execution that falsified it.",
+      "example": "Antithesis opened a dropdown, disabled it while it was open, and selected an option. Its value changed. Hegel generated component states and Bombadil supplied browser actions. Mantine’s merged date-picker fix supplies an upstream example in the same class. The authors report that some maintainers chose a different behavior.",
+      "limit": "A passing run describes only the histories explored and properties checked. A run that never reaches a post-commit retry supplies no evidence about the duplicate-reservation case.",
+      "patternIds": [
+        "R02",
+        "R03",
+        "T01",
+        "T02",
+        "T03",
+        "T04",
+        "T05",
+        "G01",
+        "U03"
+      ],
+      "sourceIds": [
+        "antsys",
+        "antass",
+        "antdebug",
+        "hegel",
+        "bombadil",
+        "antui",
+        "antupstreamui",
+        "antskills",
+        "antskillsrepo",
+        "antorg",
+        "antlearn",
+        "antmut",
+        "antchannel",
+        "antpodfeed",
+        "antagenda"
+      ],
+      "application": "For a retry-prone service, commit a reservation, drop its acknowledgement, and resubmit the same key. Establish that the retry happened after the commit and check through an independent database connection that exactly one reservation exists. Keep the failing history. Hegel and Bombadil can run locally, and the Antithesis feature-workload skill can exercise local assertions. The hosted engine adds deterministic system exploration and time-travel debugging.",
+      "coverage": "The inventory covers all 75 public antithesishq repositories (50 non-forks, 25 forks), the 123 Learn index entries, 127 documentation pages and four external research or context records. An additional check covered 128 official channel uploads, 29 podcast feed entries and six Copenhagen sessions. Fifty uploads match Learn by video ID, and all 29 audio entries have matching videos. The explorer folds matching editions together into 413 entries. Recordings were indexed by metadata. The 45 core items given deeper treatment are identified in the inventory."
+    },
+    {
+      "id": "pddkit",
+      "title": "GitHub Next PDD Kit",
+      "subtitle": "Review the specification before the proof",
+      "report": "pdd-kit-review.md",
+      "model": "Codex GPT-6.2 Astra",
+      "question": "Do the stated requirements actually rule out an implementation users would reject?",
+      "mechanism": "GitHub Next and Microsoft Research demonstrate a proof-driven workflow for Rust. Humans review obligations and trusted assumptions. Verus checks the modeled code against the written contract, and tests exercise real boundaries.",
+      "example": "A third party reconstructed the Pet Store login specification. All five selected mutations were rejected, while two incorrect token lifetimes still verified. The diagram describes a 24-hour lifetime. The checked clauses omitted the link between the signed expiry and the clock.",
+      "limit": "GitHub Next described the Kit as a limited research preview at Universe on October 29, 2026. Chopin is its public planning host. The review found no author-designated public Kit release or complete Pet Store checkout as of December 13. The reconstruction used substitute types. Its reported verifier results were inspected without rerunning them.",
+      "patternIds": [
+        "I01",
+        "I02",
+        "I05",
+        "R05",
+        "T01",
+        "T02",
+        "T03",
+        "G01"
+      ],
+      "sourceIds": [
+        "pdd",
+        "pddtalk",
+        "pddreconstruction",
+        "chopin",
+        "verus",
+        "pddmsr",
+        "antproofaudio"
+      ],
+      "application": "For the next change, have the owner name a plausible implementation that satisfies the clauses and still gives a wrong result. Trace the shipping entry point and convert the missing rule into a property with an independent expected value. This part of the method can be used today without installing the prototype.",
+      "coverage": "Microsoft Research published its demonstration on November 5, 2026. A separate October 7 BugBash episode with Verus researchers and an Antithesis engineer discusses adding proofs to existing Rust code. Both projects raise the question of which assumptions a reviewer can check at the system boundary."
+    }
+  ],
+  "repositoryGroups": [
+    {
+      "id": "dedicated",
+      "label": "Anti-slop code tools",
+      "description": "Tools expressly aimed at low-quality code and the upstream ruleset that adopted much of the original anti-slop linter."
+    },
+    {
+      "id": "engineering",
+      "label": "Engineering checks",
+      "description": "General-purpose checks that produce evidence for specific failure modes, including duplication, weak assertions and integration drift."
+    },
+    {
+      "id": "workflow",
+      "label": "Agent and design workflows",
+      "description": "Instructions and review methods that change how work is produced. Each still needs a check on the resulting artifact."
+    },
+    {
+      "id": "policy",
+      "label": "Contribution policies",
+      "description": "Mechanisms for managing incoming work and contributor trust. These address reviewer load."
+    },
+    {
+      "id": "benchmark",
+      "label": "Agent benchmark",
+      "description": "A research harness for evaluating agents across successive feature changes."
+    }
+  ],
+  "localExperiment": {
+    "id": "legacy-format",
+    "title": "Two wrong components pass every round trip",
+    "kind": "Executed illustrative experiment",
+    "environment": "Python 3.12.10, standard library",
+    "method": "Enumerate all 15 labels of length zero through three over A and B. The changed writer reverses payload bytes and its reader reverses them back. Cross-check the reader against an independently encoded, frozen v1 contract.",
+    "result": "The two changed components agreed on 15/15 labels. The reader preserved only 9/15 old records. After correcting the reader, all 15 old records decoded as specified. The first failing old label was AB, returned as BA.",
+    "limit": "This is an exhaustive check of an intentionally tiny input set and a single compatibility direction. It does not measure a product, verify malformed inputs, or establish that a real historical writer followed the example grammar. Shipping the corrected reader alongside the reversed writer would create a separate incompatibility.",
+    "patternIds": [
+      "R05",
+      "T02",
+      "T03",
+      "T04"
+    ],
+    "sourceIds": [
+      "wire",
+      "properties"
+    ],
+    "code": "from itertools import product\n\nlabels = [\"\".join(chars) for size in range(4) for chars in product(\"AB\", repeat=size)]\n\ndef v1_bytes(label):\n    # Frozen wire contract: one length byte, then ASCII in the original order.\n    return bytes([len(label)]) + label.encode(\"ascii\")\n\ndef new_writer(label):\n    return bytes([len(label)]) + label[::-1].encode(\"ascii\")\n\ndef new_reader(record):\n    size = record[0]\n    assert len(record) == size + 1\n    return record[1:].decode(\"ascii\")[::-1]\n\ndef corrected_reader(record):\n    size = record[0]\n    assert len(record) == size + 1\n    return record[1:].decode(\"ascii\")\n\nround_trips = sum(new_reader(new_writer(s)) == s for s in labels)\nold_records = sum(new_reader(v1_bytes(s)) == s for s in labels)\nfixed_records = sum(corrected_reader(v1_bytes(s)) == s for s in labels)\nprint(f\"New writer + new reader: {round_trips}/{len(labels)}\")\nprint(f\"Frozen v1 bytes + new reader: {old_records}/{len(labels)}\")\nprint(f\"Frozen v1 bytes + corrected reader: {fixed_records}/{len(labels)}\")\nprint(f\"First mismatch: v1 AB -> {new_reader(v1_bytes('AB'))}\")\nassert (round_trips, old_records, fixed_records) == (15, 9, 15)",
+    "observedOutput": [
+      "New writer + new reader: 15/15",
+      "Frozen v1 bytes + new reader: 9/15",
+      "Frozen v1 bytes + corrected reader: 15/15",
+      "First mismatch: v1 AB -> BA"
+    ]
+  },
+  "framework": {
+    "definition": "Slop is work that adds maintenance cost, obscures intent or changes behavior without serving a current requirement, a supported contract or a concrete operational need. Even a fully working change can contain slop.",
+    "principle": "What could we remove from this change and still meet the requirement?",
+    "workflow": [
+      [
+        "Before writing",
+        "Name the requested outcome and the behavior callers already rely on. Find the nearest working example and the code that owns the decision. Consider using it as is."
+      ],
+      [
+        "While writing",
+        "Start with the direct path through that owner. Add a layer, option or dependency only when you can name the job it does today. Keep unrelated cleanup out of the patch."
+      ],
+      [
+        "Reading the diff",
+        "Pick one addition. Describe its cost, a smaller implementation and the concrete behavior the smaller version might lose. Check the relevant callers and boundaries."
+      ],
+      [
+        "Simplifying",
+        "Remove the unused choice, redirect the duplicate or inline the forwarding step. Keep the boundary if it protects an actual responsibility. Ask a focused question if the contract is unclear."
+      ],
+      [
+        "Handing off",
+        "Explain any non-obvious tradeoff in the change. A useful review comment points to a location, explains the cost and offers a specific edit. A clean diff needs no finding."
+      ]
+    ],
+    "rules": [
+      {
+        "id": "NS01",
+        "title": "Keep the change within the request",
+        "family": "Intent and scope",
+        "cause": "The author treats a plausible follow-up as part of the task.",
+        "symptom": "A new behavior, setting or unrelated cleanup has no owner in the request.",
+        "severity": "High when behavior changes",
+        "confidence": "High with an explicit scope boundary",
+        "prevention": "Name the requested outcome and the existing behavior callers depend on.",
+        "remediation": "Remove the unrelated hunk. Split a necessary prerequisite into a clearly explained step.",
+        "exception": "Keep the history update if the request explicitly requires recording or restoring recent orders.",
+        "context": "Show the order total. The page already formats money.",
+        "before": "showTotal(formatMoney(order.total))\nsaveRecentOrder(order.id)",
+        "after": "showTotal(formatMoney(order.total))",
+        "automation": "Review intent with the author. A changed-file list can point to a question.",
+        "patternIds": [
+          "I01",
+          "I03",
+          "I05"
+        ],
+        "reasoning": "The page only needs the order total. Removing saveRecentOrder(order.id) keeps that display intact and avoids silently changing the customer's recent-order history each time the page renders."
+      },
+      {
+        "id": "NS02",
+        "title": "Reuse the local solution",
+        "family": "Structure and reuse",
+        "cause": "The author starts writing before looking for a local equivalent.",
+        "symptom": "A second formatter, parser or retry helper duplicates existing behavior.",
+        "severity": "Medium",
+        "confidence": "High when contracts match",
+        "prevention": "Look at a neighboring call site and read the existing helper.",
+        "remediation": "Replace the new implementation with the established call. Remove any redundant imports.",
+        "exception": "Keep separate code when locale, rounding or error semantics differ.",
+        "context": "The project already exports displayName with exactly these whitespace rules.",
+        "before": "const name = [first, last].filter(Boolean).join(\" \")",
+        "after": "const name = displayName(first, last)",
+        "automation": "Search for similar calls. Compare their contracts by hand.",
+        "patternIds": [
+          "S01",
+          "S05",
+          "D02"
+        ],
+        "reasoning": "Both paths follow the same whitespace rules. Calling displayName gives the formatter one place to handle missing or padded names, so the two displays stay consistent when the policy changes."
+      },
+      {
+        "id": "NS03",
+        "title": "Give each policy one owner",
+        "family": "Structure and reuse",
+        "cause": "Two callers reimplement a decision instead of asking the domain owner.",
+        "symptom": "A business rule changes in several files whenever a threshold moves.",
+        "severity": "High for conflicting outcomes",
+        "confidence": "High when the rules change together",
+        "prevention": "Locate the module responsible for the decision.",
+        "remediation": "Move the rule to its owner and replace copies with calls. Keep presentation in each caller.",
+        "exception": "Two equal numbers can represent independent policies. Keep those decisions separate.",
+        "context": "Both the summary and checkout quote the same free-shipping policy. The domain module owns qualifiesForFreeShipping.",
+        "before": "const badge = total >= 50\nconst fee = total >= 50 ? 0 : rate",
+        "after": "const free = qualifiesForFreeShipping(total)\nconst badge = free\nconst fee = free ? 0 : rate",
+        "automation": "Duplicate literals are prompts for review. Confirm shared meaning.",
+        "patternIds": [
+          "S01",
+          "S05"
+        ],
+        "reasoning": "The badge and the fee answer the same eligibility question. Calling qualifiesForFreeShipping(total) in both places prevents a future threshold change from advertising free shipping while charging for it."
+      },
+      {
+        "id": "NS04",
+        "title": "Collapse pass-through layers",
+        "family": "Structure and reuse",
+        "cause": "The design anticipates a second implementation or follows a pattern mechanically.",
+        "symptom": "A private wrapper forwards the same arguments and returns the same result.",
+        "severity": "Medium",
+        "confidence": "High for a private identity wrapper",
+        "prevention": "Name the responsibility of each proposed layer.",
+        "remediation": "Inline the forwarding call, then remove unused wiring and private types.",
+        "exception": "Keep a stable public facade, a transaction boundary or an adapter isolating a vendor API.",
+        "context": "The helper is private to this module. Both calls use the same receiver.",
+        "before": "function fetchOrder(id: string) {\n  return orders.get(id)\n}\nconst order = await fetchOrder(id)",
+        "after": "const order = await orders.get(id)",
+        "automation": "A syntax scan can flag forwarding bodies. Check visibility and ownership before removal.",
+        "patternIds": [
+          "S02",
+          "S03",
+          "S04"
+        ],
+        "reasoning": "The private fetchOrder function forwards the same ID, result and errors. Calling orders.get(id) directly saves a reader a trip through a second function. A wrapper earns its place when it owns a real decision, such as translating storage errors."
+      },
+      {
+        "id": "NS05",
+        "title": "Defer speculative options",
+        "family": "Intent and scope",
+        "cause": "A hypothetical future caller shapes the interface today.",
+        "symptom": "A private options bag, generic parameter or strategy has one supported value.",
+        "severity": "Medium",
+        "confidence": "High when the call set is closed",
+        "prevention": "List the variations required by current callers.",
+        "remediation": "Remove unused choices and express the supported behavior directly.",
+        "exception": "Keep a documented extension point or a rollout switch with an active operator and purpose.",
+        "context": "Only CSV export is requested. This private function has one caller.",
+        "before": "function exportRows(rows: Row[], format = \"csv\") {\n  if (format === \"csv\") return toCsv(rows)\n  throw new Error(\"Unsupported format\")\n}\nconst file = exportRows(rows)",
+        "after": "const file = toCsv(rows)",
+        "automation": "Find constant arguments and never-used options. Check external consumers.",
+        "patternIds": [
+          "I05",
+          "S02",
+          "S03"
+        ],
+        "reasoning": "CSV is the only requested output. Calling toCsv(rows) directly removes a format selector and an unsupported-format error that no current caller needs. A second supported format would give us a concrete reason to revisit dispatch."
+      },
+      {
+        "id": "NS06",
+        "title": "Validate at the boundary",
+        "family": "Runtime behavior",
+        "cause": "An internal caller distrusts a guarantee already established at input.",
+        "symptom": "Several layers repeat checks or supply incompatible defaults for validated data.",
+        "severity": "Medium",
+        "confidence": "High with a traced guarantee",
+        "prevention": "Identify where raw data becomes a trusted value and how long that guarantee holds.",
+        "remediation": "Retain the entry check. Remove duplicate guards downstream of the guarantee.",
+        "exception": "Keep validation when data crosses a process boundary, can be mutated or comes from old storage.",
+        "context": "parseOrder validates raw data and returns an immutable order with a required string id.",
+        "before": "const order = parseOrder(raw)\nif (typeof order.id !== \"string\") {\n  throw new Error(\"Missing id\")\n}\nreturn lookup(order.id)",
+        "after": "const order = parseOrder(raw)\nreturn lookup(order.id)",
+        "automation": "Trace the value from its source. A type annotation alone is insufficient.",
+        "patternIds": [
+          "R04",
+          "R01"
+        ],
+        "reasoning": "parseOrder has already established that the ID is a string, and the parsed value is immutable. Checking it again adds a branch with no reachable failure. Keep validation where untrusted data first enters the program."
+      },
+      {
+        "id": "NS07",
+        "title": "Keep types and failures meaningful",
+        "family": "Runtime behavior",
+        "cause": "The author bypasses the type checker or adds ceremonial error handling.",
+        "symptom": "A cast erases information or a catch block immediately rethrows.",
+        "severity": "High for hidden failures",
+        "confidence": "High for a redundant cast or unchanged rethrow",
+        "prevention": "Read the return type and the caller’s failure contract.",
+        "remediation": "Use the inferred type. Propagate failures unless this layer owns recovery or translation.",
+        "exception": "Keep cleanup, context with a cause, explicit recovery or domain-level error translation.",
+        "context": "readUser already returns Promise<User>. This handler has no recovery work.",
+        "before": "try {\n  return (await readUser(id)) as any\n} catch (error) {\n  throw error\n}",
+        "after": "return await readUser(id)",
+        "automation": "Linters can flag casts and rethrows. A reviewer decides the failure contract.",
+        "patternIds": [
+          "R01",
+          "R04",
+          "G05"
+        ],
+        "reasoning": "readUser already returns Promise<User> and propagates failures. Returning its result directly preserves rejection and restores type checking. A catch becomes useful when the caller can recover or provide meaningful context."
+      },
+      {
+        "id": "NS08",
+        "title": "Challenge the dependency",
+        "family": "Dependencies and trust",
+        "cause": "The author reaches for a new package before checking the runtime and project.",
+        "symptom": "A new package and lockfile changes support a single operation the runtime already provides.",
+        "severity": "Medium",
+        "confidence": "High for equivalent behavior on supported runtimes",
+        "prevention": "Check the installed libraries and runtime targets.",
+        "remediation": "Use the existing capability, remove the direct dependency if unused and update the lockfile through the package manager.",
+        "exception": "Keep a maintained library when it handles formats, edge cases or portability that the local solution omits.",
+        "context": "The only use of the proposed package is deduplicating a dense array of string IDs in insertion order.",
+        "before": "import uniq from \"lodash.uniq\"\nconst ids = uniq(input)",
+        "after": "const ids = [...new Set(input)]",
+        "automation": "Flag new manifest entries. Compare behavior, runtime targets and ongoing maintenance.",
+        "patternIds": [
+          "D03",
+          "D02"
+        ],
+        "reasoning": "For this dense list of string IDs, Set keeps the first occurrence of each ID in input order. The built-in operation preserves the required behavior and avoids adding lodash.uniq to the dependency graph."
+      },
+      {
+        "id": "NS09",
+        "title": "Keep comments that explain decisions",
+        "family": "Writing and evidence",
+        "cause": "The author narrates each statement to make the change look documented.",
+        "symptom": "A comment repeats a method name while a surprising constraint goes unexplained.",
+        "severity": "Low",
+        "confidence": "High for a literal paraphrase",
+        "prevention": "Write down the reason a future maintainer might accidentally undo a decision.",
+        "remediation": "Delete narration. Keep the smallest explanation of the constraint and its source.",
+        "exception": "Keep public API contracts, usage examples, required notices and explanations of non-obvious tradeoffs.",
+        "context": "The bank reconciles equal timestamps in the input order.",
+        "before": "// Sort rows by timestamp.\nrows.sort(byTimestamp)",
+        "after": "// The bank reconciles ties in input order.\nrows.sort(byTimestamp)",
+        "automation": "Review prose in context. Comment counts say little about value.",
+        "patternIds": [
+          "W04",
+          "I05"
+        ],
+        "reasoning": "The sort expression already shows how the records are ordered. The bank's reconciliation rule tells the next maintainer why records with tied timestamps must stay in a particular order."
+      },
+      {
+        "id": "NS10",
+        "title": "Retire obsolete paths carefully",
+        "family": "Structure and reuse",
+        "cause": "A temporary migration or old private mode outlives its last consumer.",
+        "symptom": "An old branch has no reachable caller or supported input.",
+        "severity": "Medium",
+        "confidence": "Conditional on consumer and data history",
+        "prevention": "Give temporary branches a retirement condition.",
+        "remediation": "Trace public exports, dynamic entry points and persisted formats. Delete an obsolete branch only when all supported consumers are accounted for.",
+        "exception": "Keep the historical reader while old records, plugins or rolling deployments can still use it.",
+        "context": "This private renderer only receives the current in-memory model. The legacy type and final caller were retired.",
+        "before": "function render(row: Row, legacy = false) {\n  return legacy ? oldView(row) : currentView(row)\n}\nrender(row)",
+        "after": "currentView(row)",
+        "automation": "Unused-export reports identify candidates. Check indirect references and data lifetime.",
+        "patternIds": [
+          "S03",
+          "R04"
+        ],
+        "reasoning": "The old renderer has no remaining supported caller or historical data to handle. Removing its private branch leaves one path to understand. If old records can still arrive, the compatibility path still serves a purpose."
+      },
+      {
+        "id": "NS11",
+        "title": "Simplify tests around behavior",
+        "family": "Test integrity",
+        "cause": "The test reproduces an implementation detail or mocks the very decision under review.",
+        "symptom": "A long mock setup returns the answer that the assertion expects.",
+        "severity": "Medium",
+        "confidence": "High when the behavior is a pure calculation",
+        "prevention": "State the regression a reader should understand from the example.",
+        "remediation": "Exercise the real rule with a concrete input. Delete scaffolding that contributes no distinct coverage.",
+        "exception": "Keep a fake for expensive external effects or a spy when the interaction itself is the contract.",
+        "context": "The cart delegates to a pure discount rule. A member gets 10% off and the cart contains 100 dollars of goods.",
+        "before": "mockDiscount.mockReturnValue(10)\nexpect(cart.total(member)).toBe(90)",
+        "after": "expect(cartWithSubtotal(100).total(member)).toBe(90)",
+        "automation": "Review whether the setup supplies the answer. Preserve distinct regression cases.",
+        "patternIds": [
+          "T01",
+          "T02",
+          "T03"
+        ],
+        "reasoning": "The mock supplied the answer the assertion expected. Passing a $100 subtotal through the real 10% discount policy lets the example catch a broken calculation even if the function still gets called."
+      },
+      {
+        "id": "NS12",
+        "title": "Respect existing module boundaries",
+        "family": "Review and release",
+        "cause": "A local shortcut or incidental rewrite introduces an extra reason for modules to change together.",
+        "symptom": "A view reaches through a domain interface into persistence or an unrelated refactor expands the diff.",
+        "severity": "High for a new ownership violation",
+        "confidence": "High with a documented dependency direction",
+        "prevention": "Read the closest comparable feature and its public entry point.",
+        "remediation": "Route the call through the owner. Drop unrelated edits and retain the existing direction of dependencies.",
+        "exception": "Keep a deliberate boundary change when the request requires it and dependent callers are migrated together.",
+        "context": "The UI already has access to orderService. Its load method wraps the same read and owns the storage dependency.",
+        "before": "import { db } from \"../storage\"\nconst order = await db.orders.get(id)",
+        "after": "const order = await orderService.load(id)",
+        "automation": "Import rules can surface new edges. Confirm the intended ownership with a maintainer.",
+        "patternIds": [
+          "S04",
+          "S06",
+          "I03",
+          "G02"
+        ],
+        "reasoning": "The application already loads orders through orderService.load(id). Using that entry point keeps storage details with the service and lets the caller keep working when those details change."
+      }
+    ]
+  }
+}

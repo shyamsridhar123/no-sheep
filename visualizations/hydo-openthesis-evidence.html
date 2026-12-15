@@ -1,0 +1,77 @@
+<figure id="no-sheep-replay-evidence">
+  <style>
+    #no-sheep-replay-evidence {
+      --ink: var(--foreground, CanvasText);
+      --subtle: var(--muted-foreground, color-mix(in srgb, CanvasText 74%, Canvas));
+      --rule: var(--border, color-mix(in srgb, CanvasText 18%, transparent));
+      --observed: var(--viz-series-1, var(--chart-1, currentColor));
+      --upstream: var(--viz-series-2, var(--chart-2, currentColor));
+      margin: 0;
+      color: var(--ink);
+      font: 400 14px/1.45 var(--font-sans, system-ui, sans-serif);
+    }
+    #no-sheep-replay-evidence * { box-sizing: border-box; }
+    #no-sheep-replay-evidence table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+    #no-sheep-replay-evidence th, #no-sheep-replay-evidence td {
+      text-align: left; vertical-align: top; overflow-wrap: break-word;
+    }
+    #no-sheep-replay-evidence thead th { padding: 2px 0 11px; font-size: 17px; font-weight: 650; }
+    #no-sheep-replay-evidence thead th:first-child { width: 22%; }
+    #no-sheep-replay-evidence tbody th, #no-sheep-replay-evidence tbody td {
+      padding: 14px 14px 14px 0; border-top: 1px solid var(--rule);
+    }
+    #no-sheep-replay-evidence tbody th { font-weight: 550; }
+    #no-sheep-replay-evidence td:last-child { padding-right: 0; }
+    #no-sheep-replay-evidence .entry { display: grid; grid-template-columns: 11px minmax(0, 1fr); gap: 7px; }
+    #no-sheep-replay-evidence .result { display: block; font-weight: 550; }
+    #no-sheep-replay-evidence .note { display: block; color: var(--subtle); font-size: 13px; margin-top: 3px; }
+    #no-sheep-replay-evidence .mark { width: 9px; height: 9px; display: inline-block; flex: none; }
+    #no-sheep-replay-evidence .entry .mark { margin-top: 6px; }
+    #no-sheep-replay-evidence .local { background: var(--observed); border-radius: 50%; }
+    #no-sheep-replay-evidence .published { background: var(--upstream); transform: rotate(45deg) scale(.83); }
+    #no-sheep-replay-evidence .open { border: 1.6px solid var(--subtle); border-radius: 50%; }
+    #no-sheep-replay-evidence figcaption { display: flex; flex-wrap: wrap; gap: 4px 18px; border-top: 1px solid var(--rule); padding: 11px 0 2px; color: var(--subtle); font-size: 12px; }
+    #no-sheep-replay-evidence .key { display: inline-flex; gap: 7px; align-items: center; }
+    #no-sheep-replay-evidence .spoken { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
+    @media (max-width: 520px) {
+      #no-sheep-replay-evidence table, #no-sheep-replay-evidence thead, #no-sheep-replay-evidence tbody { display: block; }
+      #no-sheep-replay-evidence tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px 12px; }
+      #no-sheep-replay-evidence thead th:first-child { display: none; }
+      #no-sheep-replay-evidence tbody tr { padding: 11px 0; border-top: 1px solid var(--rule); }
+      #no-sheep-replay-evidence tbody th { grid-column: 1 / -1; color: var(--subtle); font-size: 12px; }
+      #no-sheep-replay-evidence tbody th, #no-sheep-replay-evidence tbody td { border: 0; padding: 0; }
+      #no-sheep-replay-evidence .entry { gap: 5px; }
+    }
+  </style>
+  <table aria-label="Build, reservation fault and replay evidence as of December 14, 2026">
+    <thead>
+      <tr>
+        <th scope="col"><span class="spoken">Evaluation</span></th>
+        <th scope="col">Hydo</th>
+        <th scope="col">OpenThesis</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <th scope="row">Runnable build</th>
+        <td><div class="entry"><i class="mark local" aria-hidden="true"></i><div><span class="spoken">Local check. </span><span class="result">Released binary ran</span><span class="note">Linux HTTP proxy, v0.11.0</span></div></div></td>
+        <td><div class="entry"><i class="mark local" aria-hidden="true"></i><div><span class="spoken">Local check. </span><span class="result">CLI build failed</span><span class="note">Missing web package. No public release.</span></div></div></td>
+      </tr>
+      <tr>
+        <th scope="row">Reply lost after commit</th>
+        <td><div class="entry"><i class="mark local" aria-hidden="true"></i><div><span class="spoken">Local check. </span><span class="result">Two defects caught</span><span class="note">Duplicate row and wrong reply ID</span></div></div></td>
+        <td><div class="entry"><i class="mark open" aria-hidden="true"></i><div><span class="spoken">Unverified. </span><span class="result">No reservation run</span><span class="note">Compose omitted service files from the guest archive</span></div></div></td>
+      </tr>
+      <tr>
+        <th scope="row">Whole-VM replay</th>
+        <td><div class="entry"><i class="mark published" aria-hidden="true"></i><div><span class="spoken">Maintainer run. </span><span class="result">2 fingerprints in 5 boots</span><span class="note">One Ghost workload on Linux KVM</span></div></div></td>
+        <td><div class="entry"><i class="mark open" aria-hidden="true"></i><div><span class="spoken">Unverified. </span><span class="result">Database disk restore unverified</span><span class="note">Firecracker saves RAM and VM state</span></div></div></td>
+      </tr>
+    </tbody>
+  </table>
+  <figcaption>
+    <span class="key"><i class="mark local" aria-hidden="true"></i>Local check</span>
+    <span class="key"><i class="mark published" aria-hidden="true"></i>Maintainer run</span>
+    <span class="key"><i class="mark open" aria-hidden="true"></i>Unverified</span>
+  </figcaption>
+</figure>
