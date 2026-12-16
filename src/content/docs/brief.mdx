@@ -3,9 +3,15 @@ title: Agent brief
 description: Copy the standalone implementation and review instructions.
 tableOfContents: false
 ---
-import brief from '../../../no-sheep-agent.md?raw';
+import Brief from '../../components/Brief.astro';
+import Guide from '../../components/Guide.astro';
 
-Copy this into your coding session and supply the request and local context. No installation required. [Open the Markdown source](/no-sheep-agent.md).
+Copy the full instructions into your coding session. Choose [Implement](../implement/) for a request or [Review only](../review/) for a diff. Replace the brackets with your own context. No installation required.
 
-<label class="kicker" for="brief">Standalone instructions</label>
-<textarea id="brief" readOnly rows="25" spellCheck="false">{brief}</textarea>
+<Brief />
+
+## Optional client setup
+
+Pasting the brief is enough. If you already have the development CLI, you can also enable it for one trusted Git worktree. Preview the change before applying it.
+
+<Guide from="client-setup" />

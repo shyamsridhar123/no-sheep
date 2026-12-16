@@ -1,0 +1,75 @@
+---
+import { Icon } from '@astrojs/starlight/components';
+import brief from '../../no-sheep-agent.md?raw';
+
+interface Props { mode?: 'Implement' | 'Review only' }
+const { mode } = Astro.props;
+const prompt = mode && brief.split(`**${mode}**`)[1]?.match(/```text\r?\n([\s\S]*?)\r?\n```/)?.[1];
+if (mode && !prompt) throw Error(`Missing ${mode} prompt in the portable brief`);
+---
+
+{prompt && (
+  <figure class="prompt not-content">
+    <figcaption><Icon name="document" /> no-sheep-agent.md <span>{mode} prompt</span></figcaption>
+    <pre><code>{prompt}</code></pre>
+  </figure>
+)}
+<div class="brief-tools not-content" data-pagefind-ignore={mode ? '' : undefined}>
+  <div class="actions">
+    <button class="action primary" type="button" hidden>
+      <Icon name="document" size="1.2rem"/> Copy agent brief
+    </button>
+    <a href={import.meta.env.BASE_URL + 'no-sheep-agent.md'}>Open Markdown <Icon name="external" /></a>
+    <span role="status"></span>
+  </div>
+  <details open={!mode}>
+    <summary>Read the full brief</summary>
+    <textarea id="brief" aria-label="Standalone instructions" readonly rows="25" spellcheck="false">{brief}</textarea>
+  </details>
+</div>
+
+<script>
+  const button = document.querySelector<HTMLButtonElement>('.brief-tools button')!;
+  const text = document.querySelector<HTMLTextAreaElement>('#brief')!;
+  const status = document.querySelector<HTMLElement>('.brief-tools [role="status"]')!;
+  button.hidden = false;
+  button.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(text.value);
+      status.textContent = 'Brief copied.';
+    } catch {
+      text.closest('details')!.open = true;
+      text.focus();
+      text.select();
+      status.textContent = 'Copy blocked. Use your browser’s Copy command on the selected text.';
+    }
+  });
+</script>
+
+<style>
+  .prompt { margin-block:1.6rem 1.15rem; background:var(--code-bg); border:1px solid var(--edge); border-radius:.75rem; }
+  figcaption, a { display:flex; align-items:center; gap:.45em; }
+  figcaption { padding:.85rem 1rem; border-bottom:1px solid var(--edge); font:500 .875rem/1.5 var(--__sl-font-mono); flex-wrap:wrap; }
+  figcaption span { margin-inline-start:auto; font:550 .875rem/1.5 var(--__sl-font); }
+  .prompt pre { background:none; padding:1.1rem; line-height:1.6; }
+  .brief-tools { margin-block:1.25rem 2rem; }
+  .actions { gap:.75rem 1.25rem; }
+  button[hidden] { display:none; }
+  a, span { font-size:.95rem; color:var(--ink-accent); }
+  a { font-weight:530; min-height:2.75rem; text-decoration:none; }
+  span:empty { display:none; }
+  details { margin-top:1rem; }
+  summary { cursor:pointer; font-weight:540; padding-block:.4rem; }
+  summary::marker { color:var(--ink-accent); }
+  @media (hover:hover) {
+    a:hover, summary:hover { text-decoration:underline; text-underline-offset:.2em; }
+  }
+  @media (max-width:28rem) {
+    figcaption { padding:.8rem; gap:.25rem .5rem; }
+    figcaption span { flex-basis:100%; }
+    .prompt pre { padding:.8rem; }
+    .actions { gap:.5rem; }
+    .actions > :is(button,a) { width:100%; justify-content:center; }
+    details { margin-top:.4rem; }
+  }
+</style>

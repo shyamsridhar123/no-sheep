@@ -1,8 +1,10 @@
 import { defineConfig } from '@playwright/test';
 
-// Keep the verification server independent of an open developer preview on 4387.
+// Never reuse a developer’s running demo (4387) as evidence for a different checkout.
 const port = 4391;
-const baseURL = `http://127.0.0.1:${port}`;
+const pages = process.env.NO_SHEEP_PAGES_URL;
+const prefix = pages ? new URL(pages).pathname.replace(/\/$/, '') : '';
+const baseURL = `http://127.0.0.1:${port}${prefix}/`;
 
 export default defineConfig({
   testDir: './tests',
@@ -12,7 +14,7 @@ export default defineConfig({
   reporter: process.env.NO_SHEEP_VERIFY ? [['list'], ['./tests/required.js']] : 'list',
   use: { baseURL, trace: 'retain-on-failure' },
   webServer: {
-    command: `astro preview --ignore-lock --host 127.0.0.1 --port ${port}`,
+    command: `astro preview --host 127.0.0.1 --port ${port} --ignore-lock`,
     url: baseURL,
     reuseExistingServer: false,
     env: { ASTRO_TELEMETRY_DISABLED: '1' },

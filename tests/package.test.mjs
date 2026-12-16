@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { verifyExtracted } from '../scripts/package.mjs';
+import { treeEntry, verifyExtracted } from '../scripts/package.mjs';
 
 const script = resolve('scripts/package.mjs');
 const binary = process.platform === 'win32' ? 'no-sheep.exe' : 'no-sheep';
@@ -128,4 +128,12 @@ test('packages just HEAD blobs and a new locked host build; the extracted files 
   assert.throws(verify, /Hash mismatch: no-sheep/);
   writeFileSync(join(out, 'manifest.json'), JSON.stringify({ ...manifest, revision: 'other' }, null, 2) + '\n');
   assert.throws(verify, /manifest changed/);
+});
+
+test('ls-tree records preserve tabs in Rust paths and do not promote backup files to source', () => {
+  const info = `100644 blob ${'a'.repeat(40)}`;
+  assert.throws(() => treeEntry(info), /Invalid ls-tree/);
+  for (const path of ['src/example\tmodule.rs', 'src/main.rs\tbackup', 'src/line\nbreak.rs']) {
+    assert.deepEqual(treeEntry(`${info}\t${path}`), [info, path]);
+  }
 });

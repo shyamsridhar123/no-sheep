@@ -1,18 +1,67 @@
 ---
-title: Getting started
-description: Use No-Sheep to make smaller changes that preserve what callers need.
+title: Review AI-generated changes
+sidebar:
+  label: Home
+description: Review an AI-generated diff against the request. See when to remove a line, keep it or ask about the caller.
+template: splash
 tableOfContents: false
+prev: false
+next: false
 ---
-import Guide from '../../components/Guide.astro';
-import { LinkButton } from '@astrojs/starlight/components';
+import { Icon } from '@astrojs/starlight/components';
+import { cases, firstLine } from '../../order.js';
+import OrderDiff from '../../components/OrderDiff.astro';
 
-<div class="lead">
-  <div class="kicker">FIELD GUIDE　 /　 v0.1.0 candidate</div>
-  <p>What could we remove from this change and still meet the requirement?</p>
-  <LinkButton href="/brief/" icon="right-arrow">Get the agent brief</LinkButton>
-  <LinkButton href="/explorer/" variant="minimal">Explore rules</LinkButton>
+<div class="showcase home not-content">
+  <div class="introduction">
+    <div class="pitch">
+      <div class="eyebrow"><Icon name="code-branch" /> Review AI-generated code</div>
+      <h2>Would you keep <span>line {firstLine + 1}?</span></h2>
+      <p>Your agent formatted the total and updated order history. <span>No-Sheep’s</span> review brief helps you cut only what the caller doesn’t need.</p>
+      <div class="actions">
+        <a class="action primary" href="#playbooks">Try it on a change <Icon name="right-arrow" class="forward" /></a>
+        <a class="action" href="./brief/"><Icon name="document" /> Get the brief</a>
+      </div>
+      <a class="tour-link" href="./present/"><Icon name="desktop" /> Present to your team</a>
+    </div>
+    <section class="lab" aria-label="Interactive order review">
+      <h3 id="context-label">Change the request</h3>
+      <div class="contexts" role="radiogroup" aria-labelledby="context-label">
+        {cases.map((scenario, i) => (
+          <label>
+            <input type="radio" name="context" value={scenario.id} checked={i === 0} />
+            {scenario.label}
+          </label>
+        ))}
+      </div>
+      <div class="decisions" aria-live="polite" aria-atomic="true">
+        {cases.map(scenario => <OrderDiff scenario={scenario} />)}
+      </div>
+    </section>
+  </div>
+
+  <section id="playbooks" tabindex="-1" aria-labelledby="task-heading">
+    <div>
+      <div class="eyebrow"><Icon name="open-book" /> Playbooks</div>
+      <h2 id="task-heading">What are you working on?</h2>
+    </div>
+    <nav aria-label="Task playbooks">
+      <a href="./implement/" id="prevent">
+        <Icon name="pencil" /><strong>A new request</strong>
+        <span>Find a local precedent before your agent edits.</span><b>Implement <Icon name="right-arrow" class="forward" /></b>
+      </a>
+      <a href="./review/">
+        <Icon name="code-branch" /><strong>A code diff</strong>
+        <span>Check a patch against the request without editing it.</span><b>Review only <Icon name="right-arrow" class="forward" /></b>
+      </a>
+      <a href="./pilot/">
+        <Icon name="list-format" /><strong>A team trial</strong>
+        <span>Compare two attempts with independent reviewers.</span><b>Plan a pilot <Icon name="right-arrow" class="forward" /></b>
+      </a>
+    </nav>
+  </section>
+  <div class="more">
+    <p>Development preview · These rules are candidates for review, not automatic findings.</p>
+    <a href="./pdd/">PDD</a><a href="./rules/">Rules</a><a href="./explorer/">Explorer</a><a href="./guide/">Research</a>
+  </div>
 </div>
-
-No-Sheep helps developers and AI agents simplify a change without losing behavior. Start with the caller, not a rule count. The rules are candidates under evaluation, not automated findings or release decisions.
-
-<Guide from="prevent" to="evidence-budget" />

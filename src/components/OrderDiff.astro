@@ -1,0 +1,92 @@
+---
+import { Icon } from '@astrojs/starlight/components';
+import { rule, firstLine, lines } from '../order.js';
+
+const base = import.meta.env.BASE_URL;
+const { scenario, question = false } = Astro.props;
+---
+
+<div class="example" data-case={question ? 'question' : scenario.id}>
+  <p class="request">“{scenario.request}”</p>
+  <figure aria-label="Proposed change">
+    <figcaption>
+      <span><span class="ts" aria-hidden="true">TS</span> ui/order.ts</span>
+      <span>{scenario.caller}</span>
+    </figcaption>
+    {lines.map((code,i) => (
+      <div class="line">
+        <span class="number">{firstLine + (i === 2 ? 1 : 0)}</span>
+        <span class="sign">{i ? '+' : '-'}</span>
+        <code>{code.split(/(?<=\()/).map(part => part.endsWith('(')
+          ? <><span>{part.slice(0,-1)}</span>(<wbr /></> : part)}</code>
+      </div>
+    ))}
+  </figure>
+  {!question && (
+    <div class="annotation">
+      <h3>
+        <Icon name={scenario.id === 'ask' ? 'question-circle' : scenario.id === 'keep' ? 'approve-check-circle' : 'close'} />
+        <span><strong>{scenario.decision}</strong> {scenario.subject}</span>
+      </h3>
+      <p>{scenario.reason}</p>
+      <p class="check"><strong>Check:</strong> {scenario.check}</p>
+    </div>
+  )}
+  <div class="case-links">
+    <a href={base + 'rules/#ns01'} title={rule.title}>{rule.id} · {rule.family}</a>
+    <a href={base + 'review/#review'}>Full example <Icon name="right-arrow" class="forward" /></a>
+  </div>
+</div>
+
+<style>
+  .example { --signal:var(--cut); }
+  [data-case='keep'] { --signal:var(--ink-accent); }
+  [data-case='ask'], [data-case='question'] { --signal:var(--question); }
+  .request { align-self:center; padding-block:.9em; font-size:1.06em; line-height:1.45; font-weight:520; color:var(--sl-color-white); }
+  figure { margin-inline:calc(-1 * var(--inset)); border-block:1px solid var(--edge); background:var(--code-bg); }
+  figcaption, figcaption > span, .case-links, .case-links a, h3 { display:flex; align-items:center; gap:.5em; }
+  figcaption, .case-links { justify-content:space-between; flex-wrap:wrap; font-size:.9em; }
+  figcaption { padding:.72em var(--inset); color:var(--subtle); }
+  figcaption > span:first-child, .line { font-family:var(--__sl-font-mono); color:var(--sl-color-white); }
+  .ts { font:700 .72em/1 var(--sl-font); padding:.42em .16em .13em .25em; background:var(--ts); color:var(--code-bg); border-radius:2px; }
+  .line {
+    display:grid; grid-template-columns:calc(var(--inset) + 1.25em) 2em minmax(0,1fr); align-items:baseline;
+    padding:.38em .7em .38em 0; font-size:clamp(.875rem,1.23vw,1.0625rem); line-height:1.45;
+    background:color-mix(in srgb,var(--ink-accent) 9%, transparent);
+  }
+  .number { text-align:center; font-size:.88em; color:var(--subtle); font-variant-numeric:tabular-nums; }
+  .sign { text-align:center; font-weight:700; }
+  .sign, code span { color:var(--ink-accent); }
+  code { overflow-wrap:anywhere; }
+  .line:first-of-type { background:color-mix(in srgb,var(--cut) 8%, transparent); color:var(--subtle); }
+  .line:first-of-type .sign, .line:first-of-type code span { color:var(--cut); }
+  .line:last-of-type { position:relative; background:color-mix(in srgb,var(--signal) 15%, transparent); }
+  .line:last-of-type::before { content:''; position:absolute; inset-block:0; inset-inline-start:-1px; border-inline-start:3px solid var(--signal); }
+  .line:last-of-type :is(.number, code span) { color:var(--signal); font-weight:700; }
+  .annotation { padding-block:1.25em; position:relative; }
+  .annotation::before { content:''; position:absolute; top:0; inset-inline-start:.77em; height:1em; border-inline-start:1px dashed var(--signal); }
+  h3 { color:var(--signal); font-size:1.27em; font-weight:600; letter-spacing:-.02em; line-height:1.25; }
+  h3 :global(svg) { font-size:1.2em; flex:none; }
+  [data-case='remove'] h3 :global(svg) { border:2px solid; border-radius:50%; padding:.06em; }
+  h3 span { color:var(--sl-color-white); }
+  h3 strong { color:var(--signal); }
+  .annotation p { margin-top:.62em; overflow-wrap:anywhere; }
+  .check { color:var(--sl-color-white); }
+  .case-links { border-top:1px solid var(--edge); padding-top:.65em; }
+  .case-links a { min-height:2.25rem; color:var(--ink-accent); font-weight:570; }
+  .case-links a:first-child { color:var(--subtle); }
+  [data-case='question'] .case-links { border:0; }
+  @media (max-width:60rem) {
+    .line { grid-template-columns:2.45em 1.45em minmax(0,1fr); }
+  }
+  @media (max-width:30rem) {
+    .line { font-size:.8125rem; grid-template-columns:2.25em 1.35em minmax(0,1fr); }
+    .case-links { font-size:.8125rem; gap:.25rem; }
+    .case-links a { gap:.25rem; }
+    h3 { font-size:1.125em; }
+    .annotation::before { inset-inline-start:.66em; }
+  }
+  @media (max-width:22.5rem) {
+    .case-links :global(svg) { display:none; }
+  }
+</style>

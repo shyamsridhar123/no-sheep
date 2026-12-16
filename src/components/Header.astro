@@ -1,0 +1,110 @@
+---
+import { Icon } from '@astrojs/starlight/components';
+import Search from '@astrojs/starlight/components/Search.astro';
+import ThemeSelect from '@astrojs/starlight/components/ThemeSelect.astro';
+
+const base = import.meta.env.BASE_URL;
+const {entry, hasSidebar} = Astro.locals.starlightRoute;
+const presenting = entry.id === 'present';
+const links = [
+  ['Playbooks', '#playbooks'], ['Agent brief', 'brief/'], ['PDD', 'pdd/'],
+  ['Rules', 'rules/'], ['Explorer', 'explorer/'],
+];
+---
+
+<div class="masthead">
+  <a class="brand" href={base}><img src={base + 'sheep.svg'} width="36" height="33" alt=""/>No-Sheep</a>
+  {presenting ? (
+    <a class="exit" href={base}><Icon name="close" size="1.25rem"/> Exit tour</a>
+  ) : (
+    <>
+      <nav aria-label="Primary">
+        {links.map(([label,href]) => <a href={base + href} aria-current={href === `${entry.id}/` ? 'page' : undefined}>{label}</a>)}
+      </nav>
+      <div class="search"><Search /></div>
+      <a class="present" href={base + 'present/'}>
+        <svg viewBox="0 0 16 16" fill="currentColor" width="15" height="15" aria-hidden="true"><path d="M3.5 2.5a1 1 0 0 1 1.5-.86l9 5.5a1 1 0 0 1 0 1.72l-9 5.5a1 1 0 0 1-1.5-.86z"/></svg>
+        Present
+      </a>
+      <a class="source" href="https://github.com/shyamsridhar123/no-sheep" aria-label="Source on GitHub"><Icon name="github" size="1.3rem"/></a>
+    </>
+  )}
+  <div class="theme"><ThemeSelect /></div>
+  {!hasSidebar && !presenting && (
+    <>
+      <button popovertarget="pages" aria-label="Menu"><Icon name="bars" size="1.5rem" /></button>
+      <nav popover="auto" id="pages" aria-label="Menu">
+        {links.map(([label,href]) => <a href={base + href}>{label}</a>)}
+        <a href="https://github.com/shyamsridhar123/no-sheep">Source on GitHub</a>
+        <ThemeSelect />
+      </nav>
+    </>
+  )}
+</div>
+
+<script>
+  const pages = document.getElementById('pages');
+  pages?.addEventListener('click', e => {
+    if (e.target instanceof HTMLAnchorElement) pages.hidePopover();
+  });
+</script>
+
+<style>
+  .masthead, nav:not([popover]), a, button { display:flex; align-items:center; gap:.5rem; }
+  .masthead { height:100%; gap:clamp(.75rem, 1.4vw, 1.5rem); }
+  a, button { min-height:2.5rem; font-weight:520; font-size:.9rem; color:var(--sl-color-text); text-decoration:none; white-space:nowrap; }
+  [aria-current] { color:var(--ink-accent); }
+  .brand { font-size:1.35rem; color:var(--sl-color-white); font-weight:720; letter-spacing:-.04em; }
+  .exit, .search { margin-inline-start:auto; }
+  nav:not([popover]) { gap:clamp(1rem, 1.9vw, 2rem); margin-inline-start:1.1rem; }
+  .search { flex:0 1 12rem; }
+  .source { justify-content:center; min-width:2rem; color:var(--sl-color-white); }
+  .theme { border-inline-start:1px solid var(--edge); padding-inline-start:1rem; }
+  .present { background:var(--surface); box-shadow:var(--shadow-border); border:1px solid transparent; border-radius:.55rem; padding-inline:.7rem .825rem; color:var(--sl-color-white); }
+  .present svg { color:var(--ink-accent); transform:translateX(1px); }
+  button { display:none; border:none; padding:.25rem; cursor:pointer; background:transparent; }
+  nav[popover] {
+    inset:var(--sl-nav-height) var(--sl-nav-pad-x) auto auto;
+    padding:.5rem; width:min(18rem, 100% - 2 * var(--sl-nav-pad-x));
+    max-height:calc(100dvh - var(--sl-nav-height) - 1rem); overflow:auto; overscroll-behavior:contain;
+    color:var(--sl-color-text); background:var(--surface); border:1px solid var(--edge); border-radius:1rem;
+  }
+  nav[popover] a { min-height:2.75rem; padding-inline:.75rem; border-radius:calc(.5rem - 1px); }
+  nav[popover] :global(starlight-theme-select) { display:block; border-top:1px solid var(--edge); padding:.4rem .75rem 0; margin-top:.5rem; }
+  @media (hover:hover) {
+    a:hover, button:hover { color:var(--ink-accent); }
+    .present:hover { box-shadow:var(--shadow-border-hover); }
+    nav[popover] a:hover { background:var(--code-bg); }
+  }
+  @media (60rem < width <= 70rem) {
+    .search { flex:none; }
+    .search :global(button[data-open-modal]) { padding:0; width:2.5rem; justify-content:center; font-size:1.2rem; }
+    .search :global(button[data-open-modal] > :is(span,kbd)) { display:none; }
+    nav:not([popover]) { gap:1rem; margin-inline-start:.5rem; }
+  }
+  @media (max-width:60rem) {
+    nav:not([popover]), .source, .theme { display:none; }
+    button { display:flex; }
+    .exit + .theme, :global([data-has-sidebar]) .theme { display:block; }
+  }
+  @media (width < 50rem) {
+    .search { flex:none; }
+    :global([data-has-sidebar]) .theme { display:none; }
+    .masthead { gap:.7rem; }
+    .present { padding-inline:.5rem .625rem; }
+  }
+  @media (max-width:25rem) {
+    .brand { font-size:1.1rem; gap:.3rem; }
+    .brand img { width:1.75rem; height:auto; }
+    .masthead { gap:.3rem; }
+    .present { font-size:.875rem; padding-inline:.5rem; }
+    .present svg { display:none; }
+  }
+  @media (max-width:28rem) {
+    .exit + .theme { display:none; }
+  }
+  @media (scripting:none) {
+    .masthead .search, .masthead .theme, nav[popover] :global(starlight-theme-select) { display:none; }
+    .present { margin-inline-start:auto; }
+  }
+</style>

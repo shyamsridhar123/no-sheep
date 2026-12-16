@@ -7,7 +7,9 @@ import Rule from '../../components/Rule.astro';
 import Filters from '../../components/Filters.jsx';
 export const rules = catalog.framework.rules;
 
-Search candidate rules by ID, title, symptom, exception or pattern. [Browse the research and Antithesis index](/anti-slop-explorer.html).
+Search candidate rules by ID, title, symptom, exception or pattern. [Browse the research and Antithesis index](../anti-slop-explorer.html) or <a href="../anti-slop-explorer.html" download>download the offline explorer</a>.
+
+Without JavaScript, <a href="../anti-slop-field-guide.md" download>download the Markdown guide</a> and keep it beside the HTML file. The research notes are optional: <a href="../antithesis-review.md" download>Antithesis review</a>, <a href="../antithesis-inventory.json" download>inventory</a> and <a href="../pdd-kit-review.md" download>PDD Kit review</a>.
 
 <Filters client:load rules={rules.map(({id,title,family,symptom,exception,patternIds}) => ({id,title,family,symptom,exception,patternIds}))} />
 

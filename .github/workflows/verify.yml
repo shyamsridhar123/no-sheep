@@ -27,11 +27,30 @@ jobs:
         run: npm run verify
       - name: Pack Linux review build
         run: |
+          node --input-type=module <<'JS'
+          import { execFileSync } from 'node:child_process';
+          import { readFileSync } from 'node:fs';
+          import { checkoutRoot, clean, evidenceFile } from './scripts/checkout.mjs';
+          import { hasEvidence } from './scripts/build-plan.mjs';
+          checkoutRoot();
+          const head = execFileSync('git', ['rev-parse', 'HEAD'], {encoding:'utf8'}).trim();
+          const build = JSON.parse(readFileSync(evidenceFile(), 'utf8'));
+          if (head !== process.env.GITHUB_SHA || !clean() || build.revision !== head ||
+              build.status !== 'passed' || !hasEvidence(build)) throw Error('Unverified review build');
+          JS
           test -s dist/index.html
           cli="target/$(rustc --print host-tuple)/release/no-sheep"
           test -x "$cli"
           install -D "$cli" target/release/no-sheep
           tar czf candidate.tar.gz dist target/release/no-sheep .monitor/build.json
+      - name: Check the Pages project path without deploying
+        env:
+          ASTRO_TELEMETRY_DISABLED: '1'
+          NO_SHEEP_PAGES_URL: https://shyamsridhar123.github.io/no-sheep
+          NO_SHEEP_VERIFY: '1'
+        run: |
+          npm run build
+          npm run test:browser
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: candidate-linux-x64-${{ github.sha }}
