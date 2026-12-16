@@ -1,6 +1,6 @@
 # No-Sheep
 
-A language-agnostic anti-slop framework for AI-assisted software development.
+A local Git review tool in development, with a language-agnostic brief for AI-assisted coding.
 
 **[Draft vision · #13](https://github.com/shyamsridhar123/no-sheep/issues/13)**
 
@@ -9,6 +9,24 @@ A language-agnostic anti-slop framework for AI-assisted software development.
 **What could we remove from this change and still meet the requirement?**
 
 Code can work and still add unnecessary maintenance. No-Sheep helps authors and reviewers spot changes that obscure intent, duplicate policy, or add behavior without a current requirement, a supported contract, or a concrete operational need.
+
+## Try the local CLI
+
+From this checkout run `cargo build --locked --release`. Put the resulting `target/release/no-sheep` (`.exe` on Windows) on your PATH, or use its absolute path. In a trusted Git worktree with a change you want to review:
+
+```sh
+no-sheep init
+no-sheep verify
+no-sheep review --staged --intent "Show the order total without changing history"
+no-sheep review --base main --json
+no-sheep explain NS04
+```
+
+`init` creates `NO-SHEEP.md` once at the Git root. Give that file to your agent before editing. `verify` checks the copy, not your project tests. Both review modes work without setup. Choose **staged** for the index, or **base** for committed work since the common ancestor. Nothing is staged, uploaded, or automatically fixed. Output includes your patch; inspect it before sharing.
+
+**What you get today:** a review packet with instruction paths and a narrow NS04 check. For example, add `function fetchOrder(id) { return orders.get(id); }` next to an unchanged `const another = orders.get(otherId);` in a `.js` file. The tool cites the direct call and asks whether callers depend on the wrapper. Keep a supported facade. If it is only a private forwarding step, compare direct calls on both success and failure.
+
+`pending_review` means a reviewer still needs to inspect the contract. An empty question list is **not** a clean verdict. `no_changes` refers only to the selected scope. The CLI does not run a model or install itself into Codex or Claude Code. See [limits and verification](CONTRIBUTING.md#developer-cli) and the [developer backlog](BACKLOG.md#developer-tool).
 
 ## Try it on your next change
 

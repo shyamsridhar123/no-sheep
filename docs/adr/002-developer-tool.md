@@ -1,6 +1,6 @@
 # ADR-002 · No-Sheep developer tool and contextual review architecture
 
-**Draft · local v0.1.0 experiment.** The requested direction is a Rust developer tool, not a site-only release. The proposed interface below is reversible and open for maintainer review; it is not an accepted release contract. [ADR-001](../../BACKLOG.md#adr-001--tooling-and-documentation) still governs the catalog, documentation, offline explorer and contributor checks. No change to the [release gates](../../CHANGELOG.md#release-gates).
+**Draft · local v0.1.0 experiment.** The requested direction is a Rust developer tool, not a site-only release. The proposed interface below is reversible and open for maintainer review; it is not an accepted release contract. [ADR-001](../../BACKLOG.md#adr-001--tooling-and-documentation) still governs the catalog, documentation, offline explorer and contributor checks. Product acceptance is additional to the existing [release gates](../../CHANGELOG.md#release-gates).
 
 ## Context and decision to make
 
