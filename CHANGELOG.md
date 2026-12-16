@@ -13,7 +13,7 @@ Target: **v0.1.0**. Development build only; no tag or published bundle.
 
 The [backlog](BACKLOG.md#roadmap) owns detailed acceptance. These checks track release readiness, not issue closure. Record evidence against the candidate SHA before marking a gate complete.
 
-- [ ] Confirm the P0 contract and workflows (#1–6, #14) with maintainer review.
+- [ ] Confirm the P0 contract and workflows (#1–5, #14) with maintainer review.
 - [ ] Verify #15 → #11 → #16 → #17 in a clean checkout and reconcile the independent build reviews. Hosted checks run after the authorized branch push, before merge.
 - [ ] #7: obtain blinded maintainer reviews and resolve missing effort evidence. Agent simulations and interrupted trials are not human approval.
 - [ ] #8: reconcile all twelve candidate rules against the [pilot rubric](PILOT.md), resolve harmful findings and synchronize every shipped view. No blanket keep decision.
