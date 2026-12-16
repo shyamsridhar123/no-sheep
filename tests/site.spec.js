@@ -50,6 +50,23 @@ for (const width of [320, 1280]) {
       await expect(page.locator('main')).toContainText('Counterexamples');
       await page.goto('/review/');
       await expect(page.locator('main')).toContainText('saveRecentOrder');
+      const guide = readFileSync('anti-slop-field-guide.md','utf8').replaceAll('\r\n','\n');
+      const recipes = ['ns04','ns03','ns05','ns06','ns09'];
+      const diffs = recipes.map(id => {
+        const section = guide.split(`<a id="${id}">`)[1].split('<a id=')[0];
+        const diff = section.split('```diff\n')[1].split('```')[0];
+        const rule = catalog.framework.rules.find(rule => rule.id.toLowerCase() === id);
+        for (const [key, marker] of [['before','-'],['after','+']]) {
+          const lines = diff.trimEnd().split('\n').filter(line => line.startsWith(marker) || line.startsWith(' '));
+          expect(lines.map(line => line.slice(1)).join('\n'),id).toBe(rule[key]);
+        }
+        return diff.trimEnd();
+      });
+      const main = page.locator('main');
+      await expect(main.getByText('Caller check', {exact:true})).toHaveCount(recipes.length);
+      await expect(main.getByText('Keep it when justified', {exact:true})).toHaveCount(recipes.length);
+      const rendered = await main.locator('pre code').allTextContents();
+      expect(rendered.slice(-recipes.length).map(text => text.trimEnd())).toEqual(diffs);
     });
   });
 }
