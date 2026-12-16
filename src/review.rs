@@ -60,7 +60,10 @@ impl<'a> Review<'a> {
         };
         let before = fingerprint()?;
         let change = change::select(self.base)?;
-        let instructions = crate::context::discover(&change.files, &change.to)?;
+        let crate::context::Context {
+            instructions,
+            blobs,
+        } = crate::context::discover(&change.files, &change.to)?;
         if before != fingerprint()? {
             return Err("the Git index changed while collecting evidence; rerun review".into());
         }
@@ -81,7 +84,7 @@ impl<'a> Review<'a> {
                 "status":status, "scope":scope, "intent":self.intent,
                 "from":change.from, "to":change.to, "files":change.files,
                 "indexFingerprint":before, "patch":change.patch, "instructions":instructions,
-                "questions":questions, "handoff":(!empty).then_some(HANDOFF),
+                "instructionBlobs":blobs,"questions":questions, "handoff":(!empty).then_some(HANDOFF),
             });
             format!("{packet}\n")
         } else {
