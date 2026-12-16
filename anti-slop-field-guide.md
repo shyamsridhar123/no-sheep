@@ -14,15 +14,15 @@ Use the [agent instructions](no-sheep-agent.md) when writing code or open the [i
 
 ## How to use No-Sheep
 
-1. **Before writing** — Name the requested outcome and the behavior callers already rely on. Find the nearest working example and the code that owns the decision. Consider using it as is.
+1. **Before writing** — Trace the request to a caller and policy owner. Name what must survive. If an option selects a different path, check a boundary input with and without it.
 
 2. **While writing** — Start with the direct path through that owner. Add a layer, option or dependency only when you can name the job it does today. Keep unrelated cleanup out of the patch.
 
 3. **Reading the diff** — Pick one addition. Describe its cost, a smaller implementation and the concrete behavior the smaller version might lose. Check the relevant callers and boundaries.
 
-4. **Simplifying** — Remove the unused choice, redirect the duplicate or inline the forwarding step. Keep the boundary if it protects an actual responsibility. Ask a focused question if the contract is unclear.
+4. **Simplifying** — Remove only work the contract does not need. For algorithm or data-processing changes, compare equivalent outputs and scaling on small and large inputs. A second pass can cost less than repeatedly copying a growing result.
 
-5. **Handing off** — Explain any non-obvious tradeoff in the change. A useful review comment points to a location, explains the cost and offers a specific edit. A clean diff needs no finding.
+5. **Handing off** — Lead with lost behavior. Reuse existing evidence, merge findings by fix and stop when the decision is supported. A clean change needs no stylistic suggestions.
 
 For example, a request to display an order total calls for the existing money formatter. Saving the order to recent history adds a write that changes what the customer sees elsewhere. Drop that write unless opening an order is already supposed to update history.
 
@@ -52,6 +52,14 @@ Check `"  Ada  Li "` → `"Ada  Li"`, `"   "` → `""`, and unchanged stored inp
 **Find a precedent, not just a name.** Read the instructions governing the target directory. Search for the rendered field and helper (for example `git grep -n -e renderName -e displayName`), follow imports to the owner, then compare caller tests. In this fixture, `ui/list.ts` also uses `customer/names.ts:displayName` to join nonempty name parts. Reuse it for a header: `Ada` and `Li` give `Ada Li`; `Ada` alone gives `Ada`. Do not reuse it for `exports/customers.ts`: the export test requires `Ada,,42`, not `Ada,42`. The export contract outweighs a newer UI example. Without the test or specification, ask “Must an absent surname still occupy a column?”
 
 The same distinction applies here. For a rule correction, start at `framework.rules` in the [catalog](anti-slop-catalog.json) and compare the field guide and `updateFramework` in the explorer. A documentation site does not justify replacing the standalone Markdown brief with MDX.
+
+<a id="evidence-budget"></a>
+
+### Spend review time where the outcome can change
+
+- **Boundary × option.** Trace which settings actually select different code. For a quantity formatter, compare an exact integer just outside the supported floating-point range and one far beyond it, with precision omitted, zero and positive. Derive the expected digits from the integer, not the formatter. A success-only check misses rounding; an exception-only fallback misses the first failure. Do not repeat a case across unrelated flags.
+- **Equivalent work.** When changing a parser or transform, first compare outputs on identical input. Exercise the changed mode at increasing sizes, including many small edits, not just one big record. Count operations or measure repeated runs with the same runtime and inputs. Rebuilding prefixes of lengths 1 through n copies n(n+1)/2 units in a flat buffer; a second linear pass can be cheaper. This model motivates a measurement, not a runtime claim. Keep the extra pass if it protects behavior or measured cost. A text correction needs neither benchmark nor new infrastructure.
+- **Short handoff.** Start with the changed contract and existing evidence. Check any uncovered failure or scaling risk, then stop. A clean review can say “No findings. The existing formatter preserves interior spaces; the card test covers blank input.” If two rules flag the same write, give one location, cost, smaller diff and check. Separate measured failures from untested concerns. Do not discard a distinct regression test just to shorten the patch.
 
 ### How much proof is enough?
 
@@ -528,7 +536,7 @@ Background reading · [Google Engineering Practices · Code review](https://goog
 
 **Why it happens**  The test reproduces an implementation detail or mocks the very decision under review.
 
-**Prevent it**  State the regression a reader should understand from the example.
+**Prevent it**  Choose one independent example per distinct failure. Cross boundary inputs with settings that change behavior; check exact output, not just success.
 
 **Simplify**  Exercise the real rule with a concrete input. Delete scaffolding that contributes no distinct coverage.
 

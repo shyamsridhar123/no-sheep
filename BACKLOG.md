@@ -40,7 +40,7 @@ P0 defines the first usable release. P1 extends coverage and adds maintainer too
 
 ## P0 work products
 
-The [rule contract](anti-slop-field-guide.md#contract) and [portable prompts](no-sheep-agent.md) lead into the [prevention walkthrough](anti-slop-field-guide.md#prevent), [review cases](anti-slop-field-guide.md#review) and [five recipes](anti-slop-field-guide.md#recipes). The [pilot plan](PILOT.md) records starting behavior and a release rubric, not comparative results. PDD timing, blinded review and release decisions remain outstanding. Checkboxes below track GitHub sign-off.
+The [rule contract](anti-slop-field-guide.md#contract) and [portable prompts](no-sheep-agent.md) lead into the [prevention walkthrough](anti-slop-field-guide.md#prevent), [review cases](anti-slop-field-guide.md#review) and [five recipes](anti-slop-field-guide.md#recipes). The [pilot plan](PILOT.md) records starting behavior and a release rubric, not comparative results. Simulated reviews are not human sign-off. Isolated PDD timing, human review and release decisions remain outstanding. Checkboxes below track GitHub sign-off.
 
 ## 1 · Prevent
 
@@ -107,11 +107,11 @@ Apply Proof-Driven Development (PDD) to every backlog item, starting now. NS-104
 1. **Intent** — Identify the requirement and scope.
 2. **Discovery** — Find existing implementations and conventions.
 3. **Specification** — State observable acceptance criteria and behavior to preserve.
-4. **Counterexamples** — Identify a plausible wrong solution.
+4. **Counterexamples** — Identify a plausible wrong solution. Cross boundary inputs with supported settings that change the path. Check exact values as well as exceptions.
 5. **Justification** — Explain why each new dependency, abstraction, file, configuration option, layer of indirection, behavioral assumption or scope expansion earns its place.
 6. **Implementation** — Make the smallest change that meets the criteria.
-7. **Simplification** — Remove unjustified additions and recheck the original requirement.
-8. **Evidence** — Show the result and any remaining uncertainty.
+7. **Simplification** — Remove unjustified additions and recheck the original requirement. For algorithm or data-processing changes, compare work at different sizes while holding output constant.
+8. **Evidence** — Reuse existing checks. Report each distinct risk once, with the result and remaining uncertainty. No separate write-up per stage.
 
 #### Acceptance criteria
 
