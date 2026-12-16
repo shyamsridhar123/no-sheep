@@ -19,11 +19,17 @@ for (const width of [320, 1280]) {
     await expect(page.locator('#nav-patterns')).toBeFocused();
     await page.keyboard.press('End');
     await expect(page.locator('#nav-inventory')).toBeFocused();
+    await expect(page.locator('#nav-inventory')).toHaveAttribute('aria-selected','true');
+    await expect(page.locator('#panel-inventory')).toBeVisible();
+    await expect(page.locator('#panel-patterns')).toBeHidden();
     await expect(page.locator('#inventory-detail a').first()).toHaveAttribute('href', /^https:/);
     await expect(page.locator('#inventory-groups button').count()).resolves.toBeGreaterThan(1);
     await expect(page.locator('#nav-inventory')).toHaveCSS('outline-style','solid');
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await page.keyboard.press('Home');
     await expect(page.locator('#nav-framework')).toBeFocused();
+    await expect(page.locator('#nav-framework')).toHaveAttribute('aria-selected','true');
+    await expect(page.locator('#panel-framework')).toBeVisible();
+    await expect(page.locator('#panel-inventory')).toBeHidden();
   });
 }

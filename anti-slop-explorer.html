@@ -175,7 +175,7 @@ html[data-standalone] body{width:min(calc(100% - 24px),880px);margin:clamp(12px,
   const itemIndex = mapOf(inventory.items);
   const collectionButtons = new Map();
   const fmt = new Intl.NumberFormat("en-US");
-  const state = {tab:"framework", rule:data.framework.rules[0].id, pattern:"R02", group:"dedicated", repo:"original", note:"pddkit", item:inventory.initial};
+  const state = {tab:"framework", rule:data.framework.rules[0].id, pattern:patterns.has("R02") ? "R02" : data.patterns[0].id, group:"dedicated", repo:"original", note:"pddkit", item:inventory.initial};
   const cellKey = (f, c) => f + "/" + c;
   const cells = new Map(), cellButtons = new Map(), repoButtons = new Map();
   for (const p of data.patterns) {

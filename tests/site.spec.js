@@ -31,6 +31,9 @@ test.describe('static reference',()=>{
     for (const file of ['no-sheep-agent.md','anti-slop-explorer.html','anti-slop-catalog.json']) {
       expect(readFileSync(`dist/${file}`).equals(readFileSync(file))).toBe(true);
     }
+    await page.goto('/explorer/');
+    await expect(page.locator('article.rule:visible')).toHaveCount(catalog.framework.rules.length);
+    await checkRule(page.locator('#ns02'),catalog.framework.rules[1]);
     await page.goto('/pdd/');
     await expect(page.locator('main')).toContainText('Counterexamples');
     await page.goto('/review/');

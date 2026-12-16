@@ -40,6 +40,7 @@ export async function checkRule(detail, rule) {
   await expect(detail.locator('pre code:visible')).toHaveCount(2);
   expect(await detail.locator('pre code').allTextContents()).toEqual([rule.before,rule.after]);
   const refs = new Set(rule.patternIds.flatMap(id => catalog.patterns.find(p=>p.id===id).sourceIds));
+  await expect(detail.locator('.sources a:visible')).toHaveCount(refs.size);
   expect(await detail.locator('.sources a').evaluateAll(links=>links.map(a=>a.getAttribute('href'))))
     .toEqual([...refs].map(id=>catalog.sources.find(s=>s.id===id).url));
 }
