@@ -7,8 +7,8 @@ import Rule from '../../components/Rule.astro';
 
 These candidate rules are questions for review. A justified exception takes precedence over a shorter diff. [Filter the rules](/explorer/).
 
-<ol class="rule-index">
-{catalog.framework.rules.map(rule => <li><a href={'#' + rule.id.toLowerCase()}>{rule.id} · {rule.title}</a></li>)}
+<ol class="rule-index" role="list">
+{catalog.framework.rules.map(rule => <li><a href={'#' + rule.id.toLowerCase()}><span>{rule.id}</span> {rule.title}</a></li>)}
 </ol>
 
 {catalog.framework.rules.map(rule => <Rule rule={rule} />)}

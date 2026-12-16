@@ -18,22 +18,23 @@ head:
       content: A display-only change keeps the formatter and removes an unexpected order history write.
 ---
 import { Icon } from '@astrojs/starlight/components';
-import { cases } from '../../order.js';
+import { cases, firstLine } from '../../order.js';
 import OrderDiff from '../../components/OrderDiff.astro';
 
 <div class="showcase home not-content">
   <div class="introduction">
     <div class="pitch">
-      <h2>Keep the intent.<br/><span>Trim the diff.</span></h2>
-      <p>No-Sheep helps you review AI-generated code. Cut work the request didn’t call for and keep the behavior your users rely on.</p>
+      <div class="eyebrow"><Icon name="code-branch" /> Review AI-generated code</div>
+      <h2>Would you keep <span>line {firstLine + 1}?</span></h2>
+      <p>Your agent formatted the total and updated order history. <span>No-Sheep’s</span> review brief helps you cut only what the caller doesn’t need.</p>
       <div class="actions">
-        <a class="action primary" href="#playbooks">Try it on a change <Icon name="right-arrow" size="1.2em" /></a>
-        <a class="action" href="/brief/">Get the agent brief</a>
+        <a class="action primary" href="#playbooks">Try it on a change <Icon name="right-arrow" class="forward" /></a>
+        <a class="action" href="/brief/"><Icon name="document" /> Get the brief</a>
       </div>
-      <a class="tour-link" href="/present/"><Icon name="desktop" size="1.2rem" /> Present to your team</a>
+      <a class="tour-link" href="/present/"><Icon name="desktop" /> Present to your team</a>
     </div>
     <section class="lab" aria-label="Interactive order review">
-      <h3 id="context-label">What did you ask the agent to do?</h3>
+      <h3 id="context-label">Change the request</h3>
       <div class="contexts" role="radiogroup" aria-labelledby="context-label">
         {cases.map((scenario, i) => (
           <label>
@@ -42,26 +43,29 @@ import OrderDiff from '../../components/OrderDiff.astro';
           </label>
         ))}
       </div>
-      <div aria-live="polite" aria-atomic="true">
+      <div class="decisions" aria-live="polite" aria-atomic="true">
         {cases.map(scenario => <OrderDiff scenario={scenario} />)}
       </div>
     </section>
   </div>
 
   <section id="playbooks" tabindex="-1" aria-labelledby="task-heading">
-    <h2 id="task-heading">What are you working on?</h2>
+    <div>
+      <div class="eyebrow"><Icon name="open-book" /> Playbooks</div>
+      <h2 id="task-heading">What are you working on?</h2>
+    </div>
     <nav aria-label="Task playbooks">
       <a href="/implement/" id="prevent">
-        <Icon name="pencil" size="1.5rem" /><strong>A new request</strong>
-        <span>Find the local solution before your agent edits.</span><b>Implement <Icon name="right-arrow" /></b>
+        <Icon name="pencil" /><strong>A new request</strong>
+        <span>Find a local precedent before your agent edits.</span><b>Implement <Icon name="right-arrow" class="forward" /></b>
       </a>
       <a href="/review/">
-        <Icon name="code-branch" size="1.5rem" /><strong>A code diff</strong>
-        <span>Review a patch against the request without editing it.</span><b>Review only <Icon name="right-arrow" /></b>
+        <Icon name="code-branch" /><strong>A code diff</strong>
+        <span>Check a patch against the request without editing it.</span><b>Review only <Icon name="right-arrow" class="forward" /></b>
       </a>
       <a href="/pilot/">
-        <Icon name="list-format" size="1.5rem" /><strong>A team trial</strong>
-        <span>Compare two attempts with independent reviewers.</span><b>Plan a pilot <Icon name="right-arrow" /></b>
+        <Icon name="list-format" /><strong>A team trial</strong>
+        <span>Compare two attempts with independent reviewers.</span><b>Plan a pilot <Icon name="right-arrow" class="forward" /></b>
       </a>
     </nav>
   </section>

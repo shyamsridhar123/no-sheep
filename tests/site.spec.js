@@ -22,9 +22,14 @@ for (const width of [320, 1280]) {
   test(`order decisions ${width}`, async ({page}) => {
     await page.setViewportSize({width,height:800});
     await page.goto('/');
+    await expect(page.getByRole('heading',{name:'Would you keep line 21?'})).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
     await page.getByRole('link',{name:'Present to your team'}).focus();
     await page.keyboard.press('Tab');
     const example = page.locator('[data-case]:visible');
+    // Switching requests should change the verdict without moving the line under review.
+    const lineTop = () => example.locator('code').last().evaluate(el => el.getBoundingClientRect().top + scrollY);
+    const originalTop = await lineTop();
     for (const [label, caller, heading, reason, check] of [
       ['Display only','On render','Remove',order.reasoning,'Render twice. Expect two formatted totals and 0 history writes'],
       ['Track opens','On open','Keep',order.exception,'Open once, then render twice. Expect 1 history write'],
@@ -35,6 +40,7 @@ for (const width of [320, 1280]) {
       await expect(choice).toBeChecked();
       await expect(example.locator('figcaption')).toContainText(caller);
       expect(await example.locator('code').allTextContents()).toEqual(proposal);
+      expect(await lineTop()).toBeCloseTo(originalTop, 0);
       await expect(example.getByRole('heading')).toContainText(heading);
       await expect(example.getByText(reason)).toBeVisible();
       await expect(example.getByText(check)).toBeVisible();
@@ -176,6 +182,9 @@ test('present an order review', async ({page}) => {
   await expect(slide.getByRole('link',{name:'Plan a pilot'})).toHaveAttribute('href','/pilot/');
   await page.keyboard.press('Home');
   await expect(slide).toHaveAttribute('id','question');
+  await slide.getByRole('link',{name:'Step 3',exact:true}).click();
+  await expect(slide).toHaveAttribute('id','keep');
+  await expect(slide.getByRole('link',{name:'Step 3',exact:true})).toHaveAttribute('aria-current','step');
   await page.keyboard.press('Escape');
   await expect(page).toHaveURL('/');
 });
@@ -187,10 +196,11 @@ test('homepage references and preview', async ({page}) => {
   expect(response.headers()['content-type']).toContain('image/png');
   const png = await response.body();
   expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200,630]);
-  for (const width of [1280,320]) {
+  for (const width of [1280,961,320]) {
     await page.setViewportSize({width,height:800});
     if (width === 320) await page.getByRole('button',{name:'Menu'}).click();
     const header = page.getByRole('banner');
+    await expect(header.getByRole('button',{name:'Search'})).toBeVisible();
     for (const path of ['/brief/', '/pdd/', '/rules/', '/explorer/']) {
       await expect(header.locator(`a[href="${path}"]:visible`)).toHaveCount(1);
     }

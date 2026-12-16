@@ -7,51 +7,52 @@ const [remove, keep, ask] = cases;
 const steps = [
   {
     id: 'question', scenario: remove, next: 'Reveal the decision',
-    title: `Would you delete line ${firstLine + 1}?`,
-    body: `You asked the agent to format a total. Why did it add ${lines[2]}? Ask the room what the customer would lose if you took it out.`,
+    title: 'Would you delete', focus: `line ${firstLine + 1}?`,
+    body: `You asked the agent to format a total. It also added ${lines[2]}. What would the customer lose if you took it out?`,
   },
   {
     id: 'remove', scenario: remove, next: 'Change the request',
-    title: 'The caller only needs a total.',
+    title: 'The caller only needs', focus: 'a total.',
     body: 'The summary view already formats money without side effects. This view runs on every render. Which line changes something outside the page?',
   },
   {
     id: 'keep', scenario: keep, next: 'Hide the caller context',
-    title: 'Now the order must appear in history.',
+    title: 'Now the order must appear', focus: 'in history.',
     body: 'The handler runs once when the customer opens an order. Without the write, the previous order would still look like the most recent one.',
   },
   {
     id: 'ask', scenario: ask, next: 'Put it into practice',
-    title: 'What if nobody specified history?',
+    title: 'What if nobody specified', focus: 'history?',
     body: 'You have the patch, but not the caller. Ask for the one fact that would change your recommendation before reporting a finding.',
   },
   {
     id: 'practice',
-    title: 'Try your own diff.',
+    title: 'Try your', focus: 'own diff.',
     body: 'Choose one line. Who needs it? What would change if you removed it? Bring the request, the caller and one check to your review.',
   },
 ];
 ---
 
 <div class="showcase tour not-content">
-  {steps.map(({id, title, body, scenario, next}, i) => (
+  {steps.map(({id, title, focus, body, scenario, next}, i) => (
     <section class="slide" id={id} aria-labelledby={`${id}-title`} tabindex="-1">
       <div class="stage">
         <div>
-          <h2 id={`${id}-title`}>{title}</h2>
+          <div class="eyebrow"><Icon name="code-branch" /> Team review</div>
+          <h2 id={`${id}-title`}>{title} <span>{focus}</span></h2>
           <p>{body}</p>
           {next ? (
             <div class="actions">
-              <a class="action primary" href={`#${steps[i+1].id}`}>{next} <Icon name="right-arrow" /></a>
+              <a class="action primary" href={`#${steps[i+1].id}`}>{next} <Icon name="right-arrow" class="forward" /></a>
               {scenario && i > 0 && <a href="/review/">Review playbook</a>}
             </div>
           ) : (
             <div class="actions">
-              <a class="action primary" href="/review/">Review your diff <Icon name="right-arrow" /></a>
+              <a class="action primary" href="/review/">Review your diff <Icon name="right-arrow" class="forward" /></a>
               <a class="action" href="/pilot/">Plan a pilot</a>
             </div>
           )}
-          {i === 0 && <p class="hint">Use the left and right arrow keys to move. Press Esc to exit.</p>}
+          {i === 0 && <p class="hint"><kbd>←</kbd> <kbd>→</kbd> Change step <kbd>Esc</kbd> Exit tour</p>}
         </div>
         {scenario ? (
           <div class="lab"><OrderDiff scenario={scenario} question={id === 'question'} /></div>
@@ -59,20 +60,20 @@ const steps = [
           <div class="recap">
             <h3><a href="/rules/#ns01">{rule.id} · {rule.title}</a></h3>
             {cases.map(c => <a href={`#${c.id}`}><strong>{c.decision}</strong><span>{c.check}</span></a>)}
-            <a href="/review/#review">Full example <Icon name="right-arrow" /></a>
+            <a href="/review/#review">Full example <Icon name="right-arrow" class="forward" /></a>
           </div>
         )}
       </div>
       <nav aria-label="Presentation controls">
         <div class="move">
-          {i > 0 && <a href={`#${steps[i-1].id}`} aria-label="Previous step" rel="prev"><Icon name="left-arrow" size="1.3rem"/></a>}
+          {i > 0 && <a href={`#${steps[i-1].id}`} aria-label="Previous step" rel="prev"><Icon name="left-arrow" size="1.25em"/></a>}
           <a class="permalink" href={`#${id}`} aria-label={`Link to step ${i+1} of ${steps.length}`}>{i+1} / {steps.length}</a>
           {i < steps.length-1
-            ? <a href={`#${steps[i+1].id}`} rel="next">Next <Icon name="right-arrow" size="1.25rem" /></a>
+            ? <a href={`#${steps[i+1].id}`} rel="next">Next <Icon name="right-arrow" class="forward" /></a>
             : <a href="#question">Start over</a>}
         </div>
         <div class="progress">
-          {steps.map((s,n) => <a href={`#${s.id}`} aria-label={`Step ${n+1}`} aria-current={s.id === id ? 'step' : undefined} />)}
+          {steps.map((s,n) => <a href={`#${s.id}`} aria-label={`Step ${n+1}`} title={`${s.title} ${s.focus}`} aria-current={s.id === id ? 'step' : undefined}>{n+1}</a>)}
         </div>
         <button type="button" aria-label="Copy step link" hidden><Icon name="link" size="1.1rem" /><span aria-live="polite">Copy link</span></button>
       </nav>
@@ -132,41 +133,62 @@ const steps = [
   @supports selector(:has(*)) {
     .slide:not(:first-child,:target), .tour:has(.slide:target) .slide:first-child:not(:target) { display:none; }
   }
-  .stage { display:grid; grid-template-columns:.93fr 1.07fr; align-items:center; gap:clamp(2rem,5vw,5rem); padding:2.5rem 0; margin-block:auto; }
-  h2 { font-size:clamp(2.5rem,4.4vw,4.4rem); }
-  .stage p { margin-block:1.35rem; font-size:clamp(1.1rem,1.6vw,1.35rem); max-width:40ch; overflow-wrap:anywhere; }
-  .stage .hint { font-size:.95rem; color:var(--subtle); }
+  .stage { display:grid; grid-template-columns:minmax(0,.93fr) minmax(0,1.07fr); align-items:center; gap:clamp(2rem,5vw,5rem); padding:2rem 0; margin-block:auto; }
+  h2 { font-size:clamp(2.5rem,4.5vw,4.4rem); margin-top:1rem; }
+  h2 span { color:var(--ink-accent); white-space:nowrap; }
+  .recap [href='#remove'] strong { color:var(--cut); }
+  #ask h2 span, .recap [href='#ask'] strong { color:var(--question); }
+  .stage p { margin-block:1.5rem; font-size:clamp(1.1rem,1.56vw,1.35rem); max-width:40ch; overflow-wrap:anywhere; }
+  .stage .hint { font-size:.9rem; color:var(--subtle); margin-bottom:0; }
+  kbd { font-size:.91em; padding:.18em .48em; border-radius:.3rem; border:1px solid var(--field); background:var(--surface); }
+  kbd:last-child { margin-inline-start:.75rem; }
   .stage :global(a) { scroll-margin-bottom:5.5rem; }
   .lab { font-size:clamp(1rem,1.33vw,1.2rem); padding-top:0; }
   a:not(.action), button { color:var(--ink-accent); font-weight:570; display:inline-flex; gap:.5rem; align-items:center; }
-  .recap { padding:1rem 0; }
+  .recap { padding:1rem 0; font-size:1.1rem; }
   .recap a { padding-block:1.2rem; border-bottom:1px solid var(--edge); width:100%; }
+  .recap a:last-child { border-bottom:0; }
   .recap strong { min-width:5.5rem; }
   .recap span { color:var(--sl-color-text); font-weight:450; }
-  nav, .move, .progress { display:flex; align-items:center; gap:.8rem; }
+  nav, .move, .progress { display:flex; align-items:center; gap:.5rem; }
   nav { position:sticky; bottom:0; background:var(--sl-color-bg); justify-content:space-between; border-top:1px solid var(--edge); padding:1rem 0; flex-wrap:wrap; font-variant-numeric:tabular-nums; }
   nav a, button { min-height:2.75rem; padding:0 .5rem; }
   .move a[rel='prev'] { min-width:2.75rem; justify-content:center; }
+  :global([dir='rtl']) .move [rel='prev'] :global(svg) { scale:-1 1; }
   .move .permalink { color:var(--sl-color-white); }
-  .progress { gap:.4rem; }
-  .progress a { width:clamp(1.8rem,4vw,3.25rem); padding:0; }
-  .progress a::after { content:''; width:100%; height:.25rem; background:var(--edge); border-radius:.25rem; }
-  .progress a:hover::after, .progress [aria-current]::after { background:var(--ink-accent); }
-  button { border:0; background:none; cursor:pointer; }
-  button:hover { text-decoration:underline; }
+  .progress { position:absolute; left:50%; transform:translateX(-50%); gap:.25rem; }
+  .progress a { width:2.75rem; justify-content:center; border-radius:.5rem; border:1px solid transparent; color:var(--subtle); }
+  .progress [aria-current] { color:var(--ink-accent); background:var(--sl-color-accent-low); border-color:var(--ink-accent); }
+  button { border:1px solid transparent; border-radius:.55rem; background:var(--surface); box-shadow:var(--shadow-border); padding-inline:.8rem .925rem; cursor:pointer; }
+  @media (hover:hover) {
+    button:hover { box-shadow:var(--shadow-border-hover); }
+    .progress a:hover { background:var(--surface); }
+  }
   button[hidden] { display:none; }
-  @media(max-width:60rem) {
-    .stage { grid-template-columns:1fr; width:100%; padding-block:1.75rem; gap:1.5rem; }
+  @media (scripting:none) {
+    .hint { display:none; }
+  }
+  @media (max-width:57rem) {
+    .stage { grid-template-columns:minmax(0,1fr); width:100%; padding-block:1.75rem; gap:1.5rem; }
     .slide { max-width:40rem; margin-inline:auto; }
     .progress { display:none; }
-    .stage p { margin-block:.85rem; }
+    .stage p { margin-block:1.1rem; }
   }
   @media(max-width:35rem) {
     nav { gap:0; font-size:.88rem; padding-block:.5rem; }
     .move { gap:0; }
     .move .permalink, .move a[rel='next'] { padding-inline:.25rem; }
     .move a[rel='prev'] { min-width:2rem; padding:0; }
-    button { padding-inline:0; }
+    button { padding-inline:.4rem; gap:.3rem; }
+    .recap a { flex-wrap:wrap; }
     h2 { font-size:2.12rem; }
+    .actions { gap:.75rem 1.25rem; }
+  }
+  @media (max-width:23rem) {
+    button :global(svg) { display:none; }
+    .move a { padding-inline:.2rem; }
+  }
+  @media (forced-colors:active) {
+    .progress [aria-current] { outline:2px solid Highlight; outline-offset:-4px; }
   }
 </style>
