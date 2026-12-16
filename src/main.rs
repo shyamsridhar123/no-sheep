@@ -1,6 +1,7 @@
 mod change;
 mod context;
 mod decision;
+mod install;
 mod locations;
 mod review;
 mod signal;
@@ -12,7 +13,7 @@ use std::{
     process::{Command, ExitCode, Stdio},
 };
 
-const USAGE: &str = "usage: no-sheep init | verify | explain <rule-id> | check <catalog-path>\n       no-sheep review (--staged | --base <ref>) [--intent <request>] [--result <file>] [--json]";
+const USAGE: &str = "usage: no-sheep init | verify | explain <rule-id> | check <catalog-path>\n       no-sheep review (--staged | --base <ref>) [--intent <request>] [--result <file>] [--json]\n       no-sheep (install | uninstall) (codex | claude) [--apply]";
 const CATALOG: &[u8] = include_bytes!("../anti-slop-catalog.json");
 const BRIEF: &[u8] = include_bytes!("../no-sheep-agent.md");
 const MAX_GIT_BYTES: u64 = 2 * 1024 * 1024;
@@ -84,10 +85,14 @@ fn run_git(args: &[&str], hash_input: Option<&[u8]>) -> Result<String, String> {
     Ok(text)
 }
 
-fn setup(create: bool) -> Result<(), String> {
+fn root() -> Result<std::path::PathBuf, String> {
     let root = git(&["rev-parse", "--show-toplevel"])
         .map_err(|e| format!("run inside a Git worktree: {e}"))?;
-    let path = Path::new(root.strip_suffix('\n').unwrap_or(&root)).join("NO-SHEEP.md");
+    Ok(Path::new(root.strip_suffix('\n').unwrap_or(&root)).to_owned())
+}
+
+fn setup(create: bool) -> Result<(), String> {
+    let path = root()?.join("NO-SHEEP.md");
     let error = |e: io::Error| format!("{}: {e}", path.display());
     if create {
         match fs::File::create_new(&path) {
@@ -103,17 +108,23 @@ fn setup(create: bool) -> Result<(), String> {
             Err(e) => return Err(error(e)),
         }
     }
+    verify_brief(&path)?;
+    println!("{} matches the bundled brief.", path.display());
+    Ok(())
+}
+
+fn verify_brief(path: &Path) -> Result<(), String> {
+    let error = |e: io::Error| format!("{}: {e}", path.display());
     let meta = path.symlink_metadata().map_err(error)?;
     if !meta.is_file()
         || meta.len() != BRIEF.len() as u64
-        || fs::read(&path).map_err(error)? != BRIEF
+        || fs::read(path).map_err(error)? != BRIEF
     {
         return Err(format!(
             "{}: not the bundled brief; inspect it manually. Nothing overwritten.",
             path.display()
         ));
     }
-    println!("{} matches the bundled brief.", path.display());
     Ok(())
 }
 
@@ -157,6 +168,17 @@ fn main() -> ExitCode {
             Ok(())
         }
         [cmd] if cmd == "init" || cmd == "verify" => setup(cmd == "init"),
+        [cmd, client, flags @ ..]
+            if (cmd == "install" || cmd == "uninstall")
+                && (client == "codex" || client == "claude")
+                && (flags.is_empty() || matches!(flags,[flag] if flag == "--apply")) =>
+        {
+            install::run(
+                client.to_str().unwrap(),
+                cmd == "install",
+                !flags.is_empty(),
+            )
+        }
         [cmd, flags @ ..] if cmd == "review" => {
             let Some(review) = review::Review::parse(flags) else {
                 eprintln!("{USAGE}");
