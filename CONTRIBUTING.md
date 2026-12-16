@@ -72,7 +72,7 @@ The [contract](anti-slop-field-guide.md#contract) permits shared patterns but no
 
 ## Offline explorer · NS-403
 
-Use Node 24 and npm 11 at the root. Install once with `npm ci` and `npx playwright install chromium`. Playwright is for verification, not a runtime dependency. Open `anti-slop-explorer.html` directly to browse without a server.
+Use Node 24 and npm 11 at the root. Install once with `npm ci` and `npx playwright install chromium`. Playwright is for verification, not a runtime dependency. Open `anti-slop-explorer.html` directly to browse without a server. Selections stay in memory for this page only. The explorer no longer reads, sends or restores host widget state. Use Left/Right or Home/End to select a tab, Tab to enter its panel and Shift+Tab to return from the first control.
 
 ```sh
 npm run check:offline
