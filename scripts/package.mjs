@@ -25,14 +25,20 @@ function checkCheckout(revision) {
   }
 }
 
+export function treeEntry(entry) {
+  const tab = entry.indexOf('\t');
+  if (tab < 1 || tab === entry.length - 1) throw Error('Invalid ls-tree record');
+  return [entry.slice(0, tab), entry.slice(tab + 1)];
+}
+
 // Build from committed bytes, not checkout filters, ignored files or a pre-existing Cargo target.
 function snapshot(root, revision) {
   const inputs = [...portable, 'Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml',
     'package.json', 'scripts/explorer.mjs', 'src/filter.js'];
   const sha256 = {};
   const tree = git('ls-tree', '-rz', revision, '--', ...inputs, 'src', 'build.rs');
-  for (const entry of tree.toString().split('\0').filter(Boolean)) {
-    const [info, name] = entry.split('\t');
+  for (const entry of new TextDecoder('utf-8', {fatal:true}).decode(tree).split('\0').filter(Boolean)) {
+    const [info, name] = treeEntry(entry);
     if (!inputs.includes(name) && !name.endsWith('.rs')) continue;
     const [mode, , oid] = info.split(' ');
     if (!mode.startsWith('100')) throw Error(`Expected regular file: ${name}`);
