@@ -1,7 +1,21 @@
 ---
 title: Review a change
+description: Review one diff without editing it. Distinguish unnecessary work from a required behavior or a missing fact.
 tableOfContents: false
+sidebar:
+  label: Review only
 ---
+import Brief from '../../components/Brief.astro';
 import Guide from '../../components/Guide.astro';
 
+Bring the request, the diff and the affected callers to your coding session. Copy the full brief and choose **Review only**. Keep the diff in your editor. This site does not need your code.
+
+<Brief mode="Review only" />
+
+**When to stop:** Do not edit. Lead with lost behavior and report each fix once. Ask one question if a missing fact could reverse the decision. A clean diff needs **zero findings**.
+
+**Optional local CLI:** With a staged change, `no-sheep review --staged --intent "Show the formatted order total"` gathers a review packet. Replace the example intent with yours. A pending packet contains your patch and still needs a reviewer.
+
 <Guide from="review" to="contract" />
+
+[Check the NS01 rule and exception](/rules/#ns01) or [present this example](/present/).

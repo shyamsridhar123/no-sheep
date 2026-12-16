@@ -9,10 +9,13 @@ export default defineConfig({
     preact(),
     starlight({
       title: 'No-Sheep',
+      favicon: '/sheep.svg',
+      components: { Header: './src/components/Header.astro' },
       customCss: ['./src/style.css'],
       sidebar: [
-        {label:'Get started', items: ['index', 'brief', 'pdd', 'review']},
-        {label:'Reference', items: ['rules', 'explorer', 'guide']},
+        {label:'Get started', items: ['index', 'brief', 'present']},
+        {label:'Playbooks', items: ['implement', 'review', 'pilot']},
+        {label:'Reference', items: ['pdd', 'rules', 'explorer', 'guide']},
       ],
     }),
     {

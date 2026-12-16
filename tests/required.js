@@ -3,7 +3,9 @@ export default class RequiredChecks {
   onBegin(config, suite) { this.tests = suite.allTests(); }
   onEnd() {
     const required = new Set(['offline navigation 320','offline navigation 1280',
-      'site navigation 320','site navigation 1280','deep link, exact brief and portable files']);
+      'site navigation 320','site navigation 1280','deep link, exact brief and portable files',
+      'order decisions 320','order decisions 1280','playbooks and shared steps without JavaScript',
+      'brief handoff in both modes','present an order review','homepage references and preview']);
     for (const test of this.tests) {
       if (test.outcome() === 'expected' && test.expectedStatus === 'passed') required.delete(test.title);
     }

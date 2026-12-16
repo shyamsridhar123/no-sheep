@@ -3,7 +3,51 @@ import {readFileSync} from 'node:fs';
 import catalog from '../anti-slop-catalog.json' with {type:'json'};
 import {checkFilters, checkRule} from './rules.js';
 
+const brief = readFileSync('no-sheep-agent.md','utf8').replaceAll('\r\n','\n');
+const order = catalog.framework.rules.find(r => r.id === 'NS01');
+const proposal = ['showTotal(order.total)', ...order.before.split('\n')];
+
+async function fits(page) {
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+}
+
+// Capture only this page's requested write, never the developer's system clipboard.
+function captureCopy(page) {
+  return page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', {value:{
+    writeText(text) { window.copied = text; },
+  }}));
+}
+
 for (const width of [320, 1280]) {
+  test(`order decisions ${width}`, async ({page}) => {
+    await page.setViewportSize({width,height:800});
+    await page.goto('/');
+    await page.getByRole('link',{name:'Present to your team'}).focus();
+    await page.keyboard.press('Tab');
+    const example = page.locator('[data-case]:visible');
+    for (const [label, caller, heading, reason, check] of [
+      ['Display only','On render','Remove',order.reasoning,'Render twice. Expect two formatted totals and 0 history writes'],
+      ['Track opens','On open','Keep',order.exception,'Open once, then render twice. Expect 1 history write'],
+      ['Unclear','Unknown caller','Ask','Is this handler responsible','before proposing a deletion'],
+    ]) {
+      const choice = page.getByRole('radio',{name:label});
+      await expect(choice).toBeFocused();
+      await expect(choice).toBeChecked();
+      await expect(example.locator('figcaption')).toContainText(caller);
+      expect(await example.locator('code').allTextContents()).toEqual(proposal);
+      await expect(example.getByRole('heading')).toContainText(heading);
+      await expect(example.getByText(reason)).toBeVisible();
+      await expect(example.getByText(check)).toBeVisible();
+      await fits(page);
+      await page.keyboard.press('ArrowRight');
+    }
+    await expect(page.getByRole('radio',{name:'Display only'})).toBeChecked();
+    await example.getByRole('link',{name:'Full example'}).click();
+    await expect(page).toHaveURL('/review/#review');
+    await expect(page.getByRole('heading',{name:'One-pass review'})).toBeInViewport();
+    await expect(page.locator('main')).toContainText('Open once and rerender twice: one update');
+  });
+
   test(`site navigation ${width}`, async ({page}) => {
     await page.setViewportSize({width,height:800});
     await page.goto('/explorer/');
@@ -20,14 +64,64 @@ for (const width of [320, 1280]) {
 
 test.describe('static reference',()=>{
   test.use({javaScriptEnabled:false,viewport:{width:320,height:800}});
+  test('playbooks and shared steps without JavaScript', async ({page}) => {
+    await page.goto('/');
+    await page.getByRole('radio',{name:'Unclear'}).check();
+    await expect(page.getByRole('heading',{name:'Ask who owns history'})).toBeVisible();
+    await page.getByRole('radio',{name:'Track opens'}).check();
+    await expect(page.getByRole('heading',{name:'Keep the write in onOpen'})).toBeVisible();
+    for (const [label,path] of [['A new request','/implement/'],['A code diff','/review/'],['A team trial','/pilot/']]) {
+      await page.getByRole('link',{name:'Try it on a change'}).click();
+      await expect(page.getByRole('heading',{name:'What are you working on?'})).toBeInViewport();
+      await page.getByRole('link',{name:new RegExp(label)}).click();
+      await expect(page).toHaveURL(path);
+      await page.reload();
+      const content = page.locator('main');
+      await expect(content).toContainText('When to stop');
+      if (path === '/pilot/') {
+        await expect(content).toContainText('protocol, not a verdict');
+        await expect(content).toContainText('20-minute limit per arm');
+        await expect(content).not.toContainText('Evaluator key · keep out of sessions');
+      } else {
+        if (path === '/implement/') {
+          expect(await content.locator('code').allTextContents()).toContain('"  Ada  Li "');
+          await expect(content).toContainText('unchanged stored input');
+        } else {
+          await expect(content).toContainText('Zero findings.');
+          await expect(content).toContainText('Do not edit.');
+        }
+        await content.getByText('Read the full brief').click();
+        await expect(page.locator('#brief')).toBeVisible();
+        expect(await page.locator('#brief').inputValue()).toBe(brief);
+        await expect(content.getByRole('link',{name:'Open Markdown'})).toHaveAttribute('href','/no-sheep-agent.md');
+      }
+      await fits(page);
+      await page.goto('/');
+    }
+    await page.goto('/present/#keep');
+    const step = page.locator('.slide:visible');
+    await expect(step).toContainText(order.exception);
+    await expect(step).toContainText('1 history write');
+    await expect(step.getByRole('link',{name:'Full example'})).toHaveAttribute('href','/review/#review');
+    await expect(step.getByRole('link',{name:'Review playbook'})).toHaveAttribute('href','/review/');
+    await step.getByRole('link',{name:'Next'}).press('Enter');
+    await expect(step).toHaveAttribute('id','ask');
+    await step.getByRole('link',{name:'Previous step'}).press('Enter');
+    await expect(step).toHaveAttribute('id','keep');
+    await fits(page);
+    await step.getByRole('link',{name:/NS01/}).click();
+    await expect(page.locator('#ns01')).toBeInViewport();
+  });
+
   test('deep link, exact brief and portable files', async ({page})=>{
     await page.goto('/rules/#ns02');
     await expect(page.locator('#ns02')).toBeInViewport();
     for (const rule of catalog.framework.rules) await checkRule(page.locator('#'+rule.id.toLowerCase()),rule);
     await page.goto('/brief/');
-    const brief = readFileSync('no-sheep-agent.md','utf8').replaceAll('\r\n','\n');
     await expect(page.locator('#brief')).toBeVisible();
     expect(await page.locator('#brief').inputValue()).toBe(brief);
+    await expect(page.locator('main')).toContainText('no-sheep uninstall codex');
+    await expect(page.locator('main')).toContainText('Claude Code');
     for (const file of ['no-sheep-agent.md','anti-slop-explorer.html','anti-slop-catalog.json']) {
       expect(readFileSync(`dist/${file}`).equals(readFileSync(file))).toBe(true);
     }
@@ -39,4 +133,70 @@ test.describe('static reference',()=>{
     await page.goto('/review/');
     await expect(page.locator('main')).toContainText('saveRecentOrder');
   });
+});
+
+test('brief handoff in both modes', async ({page}) => {
+  await captureCopy(page);
+  for (const [path, mode] of [['/implement/', 'Implement'], ['/review/', 'Review only']]) {
+    await page.goto(path);
+    const prompt = brief.split(`**${mode}**`)[1].split('```text\n')[1].split('\n```')[0];
+    expect(await page.locator('main pre code').first().textContent()).toBe(prompt);
+    await page.getByRole('button',{name:'Copy agent brief'}).click();
+    expect(await page.evaluate(() => window.copied)).toBe(brief);
+  }
+  await page.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error('denied')); });
+  await page.getByRole('button',{name:'Copy agent brief'}).click();
+  await expect(page.getByText(/Copy blocked/)).toBeVisible();
+  await expect(page.locator('#brief')).toBeFocused();
+  expect(await page.locator('#brief').evaluate(t => t.value.slice(t.selectionStart,t.selectionEnd))).toBe(brief);
+});
+
+test('present an order review', async ({page}) => {
+  await captureCopy(page);
+  await page.goto('/');
+  await page.getByRole('link',{name:'Present',exact:true}).click();
+  const slide = page.locator('.slide:visible');
+  await expect(slide).toContainText('delete line 21');
+  await expect(slide.locator('.annotation')).toHaveCount(0);
+  for (const step of ['remove','keep','ask']) {
+    await page.keyboard.press('ArrowRight');
+    await expect(page).toHaveURL(`/present/#${step}`);
+    await expect(slide).toBeFocused();
+    await expect(slide.locator('[data-case]')).toHaveAttribute('data-case',step);
+    expect(await slide.locator('code').allTextContents()).toEqual(proposal);
+    await slide.getByRole('button',{name:'Copy step link'}).click();
+    expect(await page.evaluate(() => window.copied)).toBe(page.url());
+    await fits(page);
+  }
+  await page.keyboard.press('ArrowLeft');
+  await expect(slide).toContainText(order.exception);
+  await expect(page.getByRole('link',{name:'Skip to content'})).toHaveAttribute('href','#keep');
+  await page.keyboard.press('End');
+  await expect(slide.getByRole('link',{name:'Review your diff'})).toHaveAttribute('href','/review/');
+  await expect(slide.getByRole('link',{name:'Plan a pilot'})).toHaveAttribute('href','/pilot/');
+  await page.keyboard.press('Home');
+  await expect(slide).toHaveAttribute('id','question');
+  await page.keyboard.press('Escape');
+  await expect(page).toHaveURL('/');
+});
+
+test('homepage references and preview', async ({page}) => {
+  await page.goto('/');
+  const image = await page.locator('meta[property="og:image"]').getAttribute('content');
+  const response = await page.request.get(image);
+  expect(response.headers()['content-type']).toContain('image/png');
+  const png = await response.body();
+  expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200,630]);
+  for (const width of [1280,320]) {
+    await page.setViewportSize({width,height:800});
+    if (width === 320) await page.getByRole('button',{name:'Menu'}).click();
+    const header = page.getByRole('banner');
+    for (const path of ['/brief/', '/pdd/', '/rules/', '/explorer/']) {
+      await expect(header.locator(`a[href="${path}"]:visible`)).toHaveCount(1);
+    }
+    await fits(page);
+  }
+  await page.getByRole('banner').getByRole('link',{name:'Playbooks'}).click();
+  await expect(page.locator('#pages')).toBeHidden();
+  await expect(page.locator('#task-heading')).toBeInViewport();
 });

@@ -1,0 +1,77 @@
+---
+import { Icon } from '@astrojs/starlight/components';
+import { rule, firstLine, lines } from '../order.js';
+
+const { scenario, question = false } = Astro.props;
+---
+
+<div class="example" data-case={question ? 'question' : scenario.id}>
+  <p class="request">“{scenario.request}”</p>
+  <figure aria-label="Proposed change">
+    <figcaption>
+      <span><Icon name="document" size="1.15rem" /> ui/order.ts</span>
+      {scenario.caller}
+    </figcaption>
+    {lines.map((code,i) => (
+      <div class="line">
+        <span class="number">{firstLine + (i === 2 ? 1 : 0)}</span>
+        <span class="sign">{i ? '+' : '-'}</span>
+        <code>{code.split(/(?<=\()/).map(part => <>{part}<wbr /></>)}</code>
+      </div>
+    ))}
+  </figure>
+  {!question && (
+    <div class="annotation">
+      <h3>
+        <Icon name={scenario.id === 'ask' ? 'question-circle' : scenario.id === 'keep' ? 'approve-check-circle' : 'error'} size="1.25em" />
+        <span><strong>{scenario.decision}</strong> {scenario.subject}</span>
+      </h3>
+      <p>{scenario.reason}</p>
+      <p class="check"><strong>Check:</strong> {scenario.check}</p>
+    </div>
+  )}
+  <div class="case-links">
+    <a href="/rules/#ns01" title={rule.title}>{rule.id} · {rule.family}</a>
+    <a href="/review/#review">Full example <Icon name="right-arrow" /></a>
+  </div>
+</div>
+
+<style>
+  .example { --signal:var(--cut); display:flex; flex-direction:column; }
+  [data-case='keep'] { --signal:var(--ink-accent); }
+  [data-case='ask'], [data-case='question'] { --signal:var(--question); }
+  .request { min-height:3.4em; padding:.85em 0; font-size:1.05em; font-weight:550; color:var(--sl-color-white); }
+  figure { margin-inline:calc(-1 * var(--inset)); border-block:1px solid var(--edge); background:var(--code-bg); }
+  figcaption, figcaption span, .case-links, .case-links a, h3 { display:flex; align-items:center; gap:.5em; }
+  figcaption, .case-links { justify-content:space-between; flex-wrap:wrap; font-size:.85em; }
+  figcaption { padding:.8em var(--inset); color:var(--subtle); }
+  figcaption span, .line { font-family:var(--__sl-font-mono); }
+  figcaption span { color:var(--sl-color-white); }
+  .line { display:grid; grid-template-columns:var(--inset) 1.75em 1fr; align-items:baseline; padding:.44em .6em .44em 0; font-size:clamp(.83rem,1.22vw,1.1rem); line-height:1.48; background:color-mix(in srgb,var(--ink-accent) 9%, transparent); color:var(--sl-color-white); }
+  .line:first-of-type { background:color-mix(in srgb,var(--cut) 8%, transparent); color:var(--subtle); }
+  .line:last-of-type { background:color-mix(in srgb,var(--signal) 15%, transparent); font-weight:600; }
+  .number { text-align:right; font-size:.9em; color:var(--subtle); }
+  .sign { color:var(--ink-accent); text-align:center; font-weight:700; }
+  .line:first-of-type .sign { color:var(--cut); }
+  code { overflow-wrap:anywhere; }
+  .annotation { padding:1.15em 0; position:relative; }
+  .annotation::before { content:''; position:absolute; top:0; left:.7em; height:1.15em; border-inline-start:1px dashed var(--signal); }
+  h3 { color:var(--signal); font-size:1.14em; font-weight:550; letter-spacing:-.015em; line-height:1.3; }
+  h3 span { color:var(--sl-color-white); }
+  h3 strong { color:var(--signal); }
+  .annotation p { margin-top:.52em; font-size:.94em; }
+  .check { color:var(--sl-color-white); }
+  .case-links { margin-top:auto; border-top:1px solid var(--edge); padding-top:1em; }
+  .case-links a { color:var(--ink-accent); font-weight:600; text-decoration:none; }
+  .case-links a:hover { text-decoration:underline; }
+  .case-links a:first-child { color:var(--subtle); }
+  [data-case='question'] .case-links { border:0; }
+  @media(max-width:30rem) {
+    .line { font-size:.78rem; grid-template-columns:1.8em 1.2em 1fr; }
+    .case-links { font-size:.81rem; }
+  }
+  @media(prefers-reduced-motion:no-preference) {
+    .annotation { animation:explain .25s cubic-bezier(.16,1,.3,1); }
+    @keyframes explain { from { opacity:.65; transform:translateY(-.3rem); } }
+  }
+</style>

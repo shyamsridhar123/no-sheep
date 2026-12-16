@@ -1,0 +1,89 @@
+---
+import { Icon } from '@astrojs/starlight/components';
+import Search from '@astrojs/starlight/components/Search.astro';
+import ThemeSelect from '@astrojs/starlight/components/ThemeSelect.astro';
+
+const {entry, hasSidebar} = Astro.locals.starlightRoute;
+const presenting = entry.id === 'present';
+const links = [
+  ['Playbooks', '/#playbooks'], ['Agent brief', '/brief/'], ['PDD', '/pdd/'],
+  ['Rules', '/rules/'], ['Explorer', '/explorer/'],
+];
+---
+
+<div class="masthead">
+  <a class="brand" href="/"><img src="/sheep.svg" width="36" height="34" alt=""/>No-Sheep</a>
+  {presenting ? (
+    <a class="exit" href="/"><Icon name="close" size="1.25rem"/> Exit tour</a>
+  ) : (
+    <>
+      <div class="search"><Search /></div>
+      <nav aria-label="Primary">
+        {links.map(([label,href]) => <a href={href} aria-current={href === `/${entry.id}/` ? 'page' : undefined}>{label}</a>)}
+      </nav>
+      <a class="present" href="/present/">
+        <svg viewBox="0 0 16 16" fill="currentColor" width="15" height="15" aria-hidden="true"><path d="M3.5 2.5a1 1 0 0 1 1.5-.86l9 5.5a1 1 0 0 1 0 1.72l-9 5.5a1 1 0 0 1-1.5-.86z"/></svg>
+        Present
+      </a>
+      <a class="source" href="https://github.com/shyamsridhar123/no-sheep" aria-label="Source on GitHub"><Icon name="github" size="1.3rem"/></a>
+    </>
+  )}
+  <div class="theme"><ThemeSelect /></div>
+  {!hasSidebar && !presenting && (
+    <>
+      <button popovertarget="pages" aria-label="Menu"><Icon name="bars" size="1.5rem" /></button>
+      <nav popover="auto" id="pages" aria-label="Menu">
+        {links.map(([label,href]) => <a href={href}>{label}</a>)}
+        <a href="https://github.com/shyamsridhar123/no-sheep">Source on GitHub</a>
+        <ThemeSelect />
+      </nav>
+    </>
+  )}
+</div>
+
+<script>
+  const pages = document.getElementById('pages');
+  pages?.addEventListener('click', e => {
+    if (e.target instanceof HTMLAnchorElement) pages.hidePopover();
+  });
+</script>
+
+<style>
+  .masthead, nav:not([popover]), a, button { display:flex; align-items:center; gap:.5rem; }
+  .masthead { height:100%; max-width:88rem; margin:auto; gap:clamp(.65rem, 1.8vw, 2rem); }
+  a, button { font-weight:550; font-size:.93rem; color:var(--sl-color-text); text-decoration:none; white-space:nowrap; }
+  a:hover, button:hover, [aria-current] { color:var(--ink-accent); }
+  .brand { font-size:1.28rem; color:var(--sl-color-white); font-weight:720; letter-spacing:-.035em; }
+  .exit, nav:not([popover]) { margin-left:auto; }
+  nav:not([popover]) { gap:clamp(1rem, 2vw, 2.25rem); }
+  .search { flex:1; max-width:15rem; }
+  .source { color:var(--sl-color-white); }
+  .theme { border-inline-start:1px solid var(--edge); padding-left:1rem; }
+  .present { padding:.35rem .85rem; border:1px solid var(--edge); border-radius:.45rem; color:var(--sl-color-white); }
+  .present svg { color:var(--ink-accent); }
+  .present:hover { border-color:var(--ink-accent); }
+  button { display:none; border:none; padding:.25rem; cursor:pointer; background:transparent; }
+  nav[popover] { inset:var(--sl-nav-height) var(--sl-nav-pad-x) auto auto; padding:1rem; width:min(18rem, 100% - 2 * var(--sl-nav-pad-x)); max-height:calc(100dvh - var(--sl-nav-height)); overflow:auto; background:var(--sl-color-bg); border:1px solid var(--edge); border-radius:.75rem; }
+  nav[popover] a { padding:.55rem 0; }
+  @media(max-width:64rem) {
+    nav:not([popover]), .source, .theme { display:none; }
+    button { display:flex; }
+    .search { margin-left:auto; flex:0 1 13rem; }
+    :global([data-has-sidebar]) .theme { display:block; }
+  }
+  @media(max-width:50rem) {
+    .search { flex:none; }
+    :global([data-has-sidebar]) .theme { display:none; }
+    .present { padding:.35rem .6rem; }
+  }
+  @media(max-width:24rem) {
+    .brand { font-size:1.08rem; gap:.3rem; }
+    .brand img { width:1.8rem; height:auto; }
+    .masthead { gap:.45rem; }
+    .present svg { display:none; }
+  }
+  @media(scripting:none) {
+    .search, .theme, :global(starlight-theme-select) { display:none; }
+    .present { margin-left:auto; }
+  }
+</style>

@@ -1,0 +1,172 @@
+---
+import { Icon } from '@astrojs/starlight/components';
+import { cases, firstLine, lines, rule } from '../order.js';
+import OrderDiff from './OrderDiff.astro';
+
+const [remove, keep, ask] = cases;
+const steps = [
+  {
+    id: 'question', scenario: remove, next: 'Reveal the decision',
+    title: `Would you delete line ${firstLine + 1}?`,
+    body: `You asked the agent to format a total. Why did it add ${lines[2]}? Ask the room what the customer would lose if you took it out.`,
+  },
+  {
+    id: 'remove', scenario: remove, next: 'Change the request',
+    title: 'The caller only needs a total.',
+    body: 'The summary view already formats money without side effects. This view runs on every render. Which line changes something outside the page?',
+  },
+  {
+    id: 'keep', scenario: keep, next: 'Hide the caller context',
+    title: 'Now the order must appear in history.',
+    body: 'The handler runs once when the customer opens an order. Without the write, the previous order would still look like the most recent one.',
+  },
+  {
+    id: 'ask', scenario: ask, next: 'Put it into practice',
+    title: 'What if nobody specified history?',
+    body: 'You have the patch, but not the caller. Ask for the one fact that would change your recommendation before reporting a finding.',
+  },
+  {
+    id: 'practice',
+    title: 'Try your own diff.',
+    body: 'Choose one line. Who needs it? What would change if you removed it? Bring the request, the caller and one check to your review.',
+  },
+];
+---
+
+<div class="showcase tour not-content">
+  {steps.map(({id, title, body, scenario, next}, i) => (
+    <section class="slide" id={id} aria-labelledby={`${id}-title`} tabindex="-1">
+      <div class="stage">
+        <div>
+          <h2 id={`${id}-title`}>{title}</h2>
+          <p>{body}</p>
+          {next ? (
+            <div class="actions">
+              <a class="action primary" href={`#${steps[i+1].id}`}>{next} <Icon name="right-arrow" /></a>
+              {scenario && i > 0 && <a href="/review/">Review playbook</a>}
+            </div>
+          ) : (
+            <div class="actions">
+              <a class="action primary" href="/review/">Review your diff <Icon name="right-arrow" /></a>
+              <a class="action" href="/pilot/">Plan a pilot</a>
+            </div>
+          )}
+          {i === 0 && <p class="hint">Use the left and right arrow keys to move. Press Esc to exit.</p>}
+        </div>
+        {scenario ? (
+          <div class="lab"><OrderDiff scenario={scenario} question={id === 'question'} /></div>
+        ) : (
+          <div class="recap">
+            <h3><a href="/rules/#ns01">{rule.id} · {rule.title}</a></h3>
+            {cases.map(c => <a href={`#${c.id}`}><strong>{c.decision}</strong><span>{c.check}</span></a>)}
+            <a href="/review/#review">Full example <Icon name="right-arrow" /></a>
+          </div>
+        )}
+      </div>
+      <nav aria-label="Presentation controls">
+        <div class="move">
+          {i > 0 && <a href={`#${steps[i-1].id}`} aria-label="Previous step" rel="prev"><Icon name="left-arrow" size="1.3rem"/></a>}
+          <a class="permalink" href={`#${id}`} aria-label={`Link to step ${i+1} of ${steps.length}`}>{i+1} / {steps.length}</a>
+          {i < steps.length-1
+            ? <a href={`#${steps[i+1].id}`} rel="next">Next <Icon name="right-arrow" size="1.25rem" /></a>
+            : <a href="#question">Start over</a>}
+        </div>
+        <div class="progress">
+          {steps.map((s,n) => <a href={`#${s.id}`} aria-label={`Step ${n+1}`} aria-current={s.id === id ? 'step' : undefined} />)}
+        </div>
+        <button type="button" aria-label="Copy step link" hidden><Icon name="link" size="1.1rem" /><span aria-live="polite">Copy link</span></button>
+      </nav>
+    </section>
+  ))}
+</div>
+
+<script>
+  const slides = [...document.querySelectorAll<HTMLElement>('.slide')];
+  const skip = document.querySelector<HTMLAnchorElement>('.sl-skip-link')!;
+  function active() {
+    return slides.find(slide => slide.matches(':target')) ?? slides[0];
+  }
+  // A skip link to #_top would reset a shared decision to the opening question.
+  skip.href = `#${active().id}`;
+  for (const slide of slides) {
+    const button = slide.querySelector('button')!;
+    const link = slide.querySelector<HTMLAnchorElement>('.permalink')!;
+    const message = button.querySelector('span')!;
+    button.hidden = false;
+    button.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(link.href);
+        message.textContent = 'Link copied';
+      } catch {
+        link.click();
+        message.textContent = 'Copy the URL';
+      }
+    });
+    button.addEventListener('blur', () => { message.textContent = 'Copy link'; });
+  }
+  window.addEventListener('hashchange', () => {
+    const slide = active();
+    skip.href = `#${slide.id}`;
+    slide.focus();
+  });
+  document.addEventListener('keydown', e => {
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.target instanceof HTMLSelectElement) return;
+    const slide = active();
+    const index = slides.indexOf(slide);
+    if (e.key === 'Escape') return location.assign('/');
+    let destination: HTMLElement | undefined;
+    switch (e.key) {
+      case 'Home': destination = slides[0]; break;
+      case 'End': destination = slides.at(-1); break;
+      case 'ArrowRight': destination = slides[index + 1]; break;
+      case 'ArrowLeft': destination = slides[index - 1]; break;
+      default: return;
+    }
+    e.preventDefault();
+    if (destination) location.hash = destination.id;
+  });
+</script>
+
+<style>
+  .slide { min-height:calc(100svh - var(--sl-nav-height)); display:flex; flex-direction:column; outline:none; }
+  @supports selector(:has(*)) {
+    .slide:not(:first-child,:target), .tour:has(.slide:target) .slide:first-child:not(:target) { display:none; }
+  }
+  .stage { display:grid; grid-template-columns:.93fr 1.07fr; align-items:center; gap:clamp(2rem,5vw,5rem); padding:2.5rem 0; margin-block:auto; }
+  h2 { font-size:clamp(2.5rem,4.4vw,4.4rem); }
+  .stage p { margin-block:1.35rem; font-size:clamp(1.1rem,1.6vw,1.35rem); max-width:40ch; overflow-wrap:anywhere; }
+  .stage .hint { font-size:.95rem; color:var(--subtle); }
+  .stage :global(a) { scroll-margin-bottom:5.5rem; }
+  .lab { font-size:clamp(1rem,1.33vw,1.2rem); padding-top:0; }
+  a:not(.action), button { color:var(--ink-accent); font-weight:570; display:inline-flex; gap:.5rem; align-items:center; }
+  .recap { padding:1rem 0; }
+  .recap a { padding-block:1.2rem; border-bottom:1px solid var(--edge); width:100%; }
+  .recap strong { min-width:5.5rem; }
+  .recap span { color:var(--sl-color-text); font-weight:450; }
+  nav, .move, .progress { display:flex; align-items:center; gap:.8rem; }
+  nav { position:sticky; bottom:0; background:var(--sl-color-bg); justify-content:space-between; border-top:1px solid var(--edge); padding:1rem 0; flex-wrap:wrap; font-variant-numeric:tabular-nums; }
+  nav a, button { min-height:2.75rem; padding:0 .5rem; }
+  .move a[rel='prev'] { min-width:2.75rem; justify-content:center; }
+  .move .permalink { color:var(--sl-color-white); }
+  .progress { gap:.4rem; }
+  .progress a { width:clamp(1.8rem,4vw,3.25rem); padding:0; }
+  .progress a::after { content:''; width:100%; height:.25rem; background:var(--edge); border-radius:.25rem; }
+  .progress a:hover::after, .progress [aria-current]::after { background:var(--ink-accent); }
+  button { border:0; background:none; cursor:pointer; }
+  button:hover { text-decoration:underline; }
+  button[hidden] { display:none; }
+  @media(max-width:60rem) {
+    .stage { grid-template-columns:1fr; width:100%; padding-block:1.75rem; gap:1.5rem; }
+    .slide { max-width:40rem; margin-inline:auto; }
+    .progress { display:none; }
+    .stage p { margin-block:.85rem; }
+  }
+  @media(max-width:35rem) {
+    nav { gap:0; font-size:.88rem; padding-block:.5rem; }
+    .move { gap:0; }
+    .move .permalink, .move a[rel='next'] { padding-inline:.25rem; }
+    .move a[rel='prev'] { min-width:2rem; padding:0; }
+    button { padding-inline:0; }
+    h2 { font-size:2.12rem; }
+  }
+</style>

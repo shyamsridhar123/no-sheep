@@ -1,0 +1,50 @@
+---
+import { Icon } from '@astrojs/starlight/components';
+import brief from '../../no-sheep-agent.md?raw';
+
+interface Props { mode?: 'Implement' | 'Review only' }
+const { mode } = Astro.props;
+const prompt = mode && brief.split(`**${mode}**`)[1]?.match(/```text\r?\n([\s\S]*?)\r?\n```/)?.[1];
+if (mode && !prompt) throw Error(`Missing ${mode} prompt in the portable brief`);
+---
+
+{prompt && <pre><code>{prompt}</code></pre>}
+<div class="brief-tools not-content" data-pagefind-ignore={mode ? '' : undefined}>
+  <div class="actions">
+    <button class="action primary" type="button" hidden>
+      <Icon name="document" size="1.2rem"/> Copy agent brief
+    </button>
+    <a href="/no-sheep-agent.md">Open Markdown</a>
+    <span role="status"></span>
+  </div>
+  <details open={!mode}>
+    <summary>Read the full brief</summary>
+    <textarea id="brief" aria-label="Standalone instructions" readonly rows="25" spellcheck="false">{brief}</textarea>
+  </details>
+</div>
+
+<script>
+  const button = document.querySelector<HTMLButtonElement>('.brief-tools button')!;
+  const text = document.querySelector<HTMLTextAreaElement>('#brief')!;
+  const status = document.querySelector<HTMLElement>('.brief-tools [role="status"]')!;
+  button.hidden = false;
+  button.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(text.value);
+      status.textContent = 'Brief copied.';
+    } catch {
+      text.closest('details')!.open = true;
+      text.focus();
+      text.select();
+      status.textContent = 'Copy blocked. Use your browser’s Copy command on the selected text.';
+    }
+  });
+</script>
+
+<style>
+  .brief-tools { margin-block:1.5rem 2.5rem; }
+  button[hidden] { display:none; }
+  a, span { font-size:.95rem; color:var(--ink-accent); }
+  details { margin-top:1rem; }
+  summary { cursor:pointer; font-weight:550; }
+</style>
