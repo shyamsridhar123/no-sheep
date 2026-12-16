@@ -1,5 +1,7 @@
 mod change;
 mod context;
+mod decision;
+mod locations;
 mod review;
 mod signal;
 
@@ -10,7 +12,8 @@ use std::{
     process::{Command, ExitCode, Stdio},
 };
 
-const USAGE: &str = "usage: no-sheep init | verify | explain <rule-id> | check <catalog-path>\n       no-sheep review (--staged | --base <ref>) [--intent <request>] [--json]";
+const USAGE: &str = "usage: no-sheep init | verify | explain <rule-id> | check <catalog-path>\n       no-sheep review (--staged | --base <ref>) [--intent <request>] [--result <file>] [--json]";
+const CATALOG: &[u8] = include_bytes!("../anti-slop-catalog.json");
 const BRIEF: &[u8] = include_bytes!("../no-sheep-agent.md");
 const MAX_GIT_BYTES: u64 = 2 * 1024 * 1024;
 
@@ -27,6 +30,15 @@ fn read_git_output(reader: impl Read) -> Result<String, String> {
 }
 
 fn git(args: &[&str]) -> Result<String, String> {
+    run_git(args, None)
+}
+
+// Git's blob hash binds exact bytes without writing an object or using a second hash library.
+fn blob_id(data: &[u8]) -> Result<String, String> {
+    run_git(&["hash-object", "--stdin"], Some(data)).map(|s| s.trim_end().to_owned())
+}
+
+fn run_git(args: &[&str], hash_input: Option<&[u8]>) -> Result<String, String> {
     let mut child = Command::new("git")
         .args([
             "--no-pager",
@@ -36,6 +48,8 @@ fn git(args: &[&str]) -> Result<String, String> {
         ])
         .args(args)
         .env_remove("GIT_DIFF_OPTS")
+        .env_remove("GIT_ATTR_SOURCE")
+        .env("LC_ALL", "C")
         .env_remove("GIT_LITERAL_PATHSPECS")
         .env_remove("GIT_GLOB_PATHSPECS")
         .env_remove("GIT_NOGLOB_PATHSPECS")
@@ -43,11 +57,21 @@ fn git(args: &[&str]) -> Result<String, String> {
         .env("GIT_NO_REPLACE_OBJECTS", "1")
         .env("GIT_NO_LAZY_FETCH", "1")
         .env("GIT_ALLOW_PROTOCOL", "")
-        .stdin(Stdio::null())
+        .stdin(if hash_input.is_some() {
+            Stdio::piped()
+        } else {
+            Stdio::null()
+        })
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()
         .map_err(|e| format!("cannot start Git: {e}"))?;
+    if let Some(bytes) = hash_input
+        && let Err(err) = child.stdin.take().unwrap().write_all(bytes)
+    {
+        let _ = child.wait();
+        return Err(format!("git hash-object: {err}"));
+    }
     let result = read_git_output(child.stdout.take().unwrap());
     if result.is_err() {
         let _ = child.kill();
@@ -93,11 +117,14 @@ fn setup(create: bool) -> Result<(), String> {
     Ok(())
 }
 
+fn catalog() -> Result<serde_json::Value, String> {
+    let value = serde_json::from_slice(CATALOG).map_err(|e| e.to_string())?;
+    no_sheep::validate(&value)?;
+    Ok(value)
+}
+
 fn explain(id: &str) -> Result<(), String> {
-    let catalog: serde_json::Value =
-        serde_json::from_str(include_str!("../anti-slop-catalog.json"))
-            .map_err(|e| e.to_string())?;
-    no_sheep::validate(&catalog)?;
+    let catalog = catalog()?;
     let rule = catalog["framework"]["rules"]
         .as_array()
         .unwrap()

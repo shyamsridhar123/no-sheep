@@ -454,3 +454,193 @@ fn staged_packet_identifies_the_reviewed_index_without_creating_one() {
         before["indexFingerprint"]
     );
 }
+
+const FORMAT: &str = "Format the total without touching history";
+const STAGED: [&str; 3] = ["--staged", "--intent", FORMAT];
+
+fn staged_order() -> Repo {
+    let repo = Repo::new();
+    repo.write("AGENTS.md", "Follow the summary view.\n");
+    let total = "showTotal(formatMoney(order.total))\n";
+    repo.write("ui/summary.ts", total);
+    let view = "function show(order) {\n";
+    repo.write(
+        "ui/order.ts",
+        &format!("{view}showTotal(order.total)\n}}\n"),
+    );
+    repo.commit();
+    repo.write(
+        "ui/order.ts",
+        &format!("{view}{total}saveRecentOrder(order.id)\n}}\n"),
+    );
+    repo.git(&["add", "ui/order.ts"]);
+    repo.write("AGENTS.md", "Unstaged instructions\n");
+    repo
+}
+
+fn history_finding() -> Value {
+    json!({
+        "path": "ui/order.ts", "line": 3, "side": "new", "rule": "NS01",
+        "requirement": FORMAT, "precedent": "ui/summary.ts:1 only displays the total",
+        "cost": "Every render writes history", "alternative": "Remove saveRecentOrder",
+        "preserve": "Keep the formatted total", "check": "Render twice and verify unchanged history"
+    })
+}
+
+fn decision(packet: &Value, mut body: Value) -> Value {
+    body["version"] = json!(1);
+    body["evidenceId"] = packet["evidenceId"].clone();
+    body
+}
+
+impl Repo {
+    fn accept_result(&self, args: &[&str], result: &Value) -> Value {
+        self.write("result.json", &result.to_string());
+        let report = self.packet("", &[args, &["--result", "result.json"]].concat());
+        assert_eq!(report["status"], result["outcome"]);
+        report
+    }
+
+    fn reject_result(&self, args: &[&str], result: impl ToString) {
+        self.write("result.json", &result.to_string());
+        let flags = ["--json", "--result", "result.json"];
+        self.run("", CLI, &[&["review"][..], args, &flags].concat(), 1);
+    }
+}
+
+#[test]
+fn ns504_same_patch_supports_remove_keep_and_ask_but_not_swapped_results() {
+    let repo = staged_order();
+    let keep = ["--staged", "--intent", "Remember each opened order"];
+    let display = repo.packet("", &STAGED);
+    let remember = repo.packet("", &keep);
+    assert_eq!(display["patch"], remember["patch"]);
+    for key in ["evidenceId", "catalogId"] {
+        assert!(
+            !display[key].as_str().unwrap_or_default().trim().is_empty(),
+            "{key}"
+        );
+    }
+    assert_eq!(display["catalogId"], remember["catalogId"]);
+    assert_ne!(display["evidenceId"], remember["evidenceId"]);
+    assert_eq!(
+        display["instructionBlobs"],
+        json!({"AGENTS.md": repo.git(&["rev-parse", ":AGENTS.md"])})
+    );
+
+    let finding = history_finding();
+    let edits = json!({"outcome": "findings", "findings": [finding, finding]});
+    let remove = decision(&display, edits.clone());
+    assert_eq!(
+        repo.accept_result(&STAGED, &remove)["findings"],
+        json!([finding])
+    );
+    repo.reject_result(&keep, remove);
+    let retain = json!({"outcome": "keep", "behavior": "Opening an order updates history once"});
+    repo.accept_result(&keep, &decision(&remember, retain.clone()));
+
+    let ask =
+        json!({"outcome": "ask", "question": "Does this handler record the last opened order?"});
+    let unclear = ["--staged", "--intent", "Show total"];
+    repo.accept_result(&unclear, &decision(&repo.packet("", &unclear), ask.clone()));
+    let unspecified = repo.packet("", &["--staged"]);
+    repo.accept_result(&["--staged"], &decision(&unspecified, ask));
+    for body in [
+        edits,
+        retain,
+        json!({"outcome": "no_findings", "reviewedScope": "ui/order.ts"}),
+    ] {
+        repo.reject_result(&["--staged"], decision(&unspecified, body));
+    }
+}
+
+#[test]
+fn ns504_base_accepts_deleted_lines_and_distinguishes_zero_findings_from_no_changes() {
+    let repo = Repo::new();
+    repo.write("AGENTS.md", "Preserve recent orders on open.\n");
+    let total = "showTotal(formatMoney(order.total))\n";
+    repo.write(
+        "ui/order.ts",
+        &format!("{total}saveRecentOrder(order.id)\n"),
+    );
+    let base = repo.commit();
+    repo.write("ui/order.ts", total);
+    repo.commit();
+    let args = ["--base", &base, "--intent", "Keep recent orders"];
+    let packet = repo.packet("", &args);
+    repo.write("AGENTS.md", "Not committed\n");
+    repo.git(&["add", "AGENTS.md"]);
+    assert_eq!(
+        repo.packet("", &args)["instructionBlobs"],
+        json!({"AGENTS.md": repo.git(&["rev-parse", "HEAD:AGENTS.md"])})
+    );
+    let finding = json!({
+        "path": "ui/order.ts", "line": 2, "side": "old", "rule": "NS01",
+        "requirement": args[3], "precedent": "ui/order.ts:2 recorded opened orders",
+        "cost": "History becomes stale", "alternative": "Restore the write",
+        "preserve": "Record once on open", "check": "Open a second order and inspect history",
+        "observed": "The first order remained in history"
+    });
+    let body = json!({"outcome": "findings", "findings": [finding]});
+    let report = repo.accept_result(&args, &decision(&packet, body));
+    assert_eq!(report["findings"], json!([finding]));
+
+    let display = ["--base", &base, "--intent", FORMAT];
+    let empty = ["--base", "HEAD", "--intent", FORMAT];
+    let clean = json!({"outcome": "no_findings", "reviewedScope": "ui/order.ts render"});
+    repo.accept_result(
+        &display,
+        &decision(&repo.packet("", &display), clean.clone()),
+    );
+    repo.reject_result(&empty, decision(&repo.packet("", &empty), clean));
+}
+
+#[test]
+fn ns504_rejects_stale_evidence_even_if_the_finding_still_matches() {
+    let repo = staged_order();
+    let body = json!({"outcome": "findings", "findings": [history_finding()]});
+    let result = decision(&repo.packet("", &STAGED), body);
+    repo.git(&["add", "AGENTS.md"]);
+    repo.reject_result(&STAGED, result);
+}
+
+#[test]
+fn ns504_rejects_malformed_contradictory_or_unsupported_decisions() {
+    let repo = staged_order();
+    let packet = repo.packet("", &STAGED);
+    repo.reject_result(&STAGED, "{");
+    let ask = decision(
+        &packet,
+        json!({"outcome": "ask", "question": "Record opens?"}),
+    );
+    for (key, value) in [
+        ("version", json!(2)),
+        ("evidenceId", json!("wrong")),
+        ("behavior", json!("Record opens")),
+    ] {
+        let mut invalid = ask.clone();
+        invalid[key] = value;
+        repo.reject_result(&STAGED, invalid);
+    }
+    let reject = |items: Value| {
+        let body = json!({"outcome": "findings", "findings": items});
+        repo.reject_result(&STAGED, decision(&packet, body));
+    };
+    reject(json!([]));
+    let mut incomplete = history_finding();
+    incomplete.as_object_mut().unwrap().remove("preserve");
+    reject(json!([incomplete]));
+    for (field, value) in [
+        ("side", json!("old")), // Old line 3 is the unchanged closing brace.
+        ("line", json!(1)),
+        ("line", json!(0)),
+        ("path", json!("ui/summary.ts")),
+        ("rule", json!("NS99")),
+        ("cost", json!("   ")),
+        ("observed", json!(42)),
+    ] {
+        let mut finding = history_finding();
+        finding[field] = value;
+        reject(json!([finding]));
+    }
+}

@@ -23,6 +23,7 @@ pub struct Review<'a> {
     base: Option<&'a str>,
     intent: Option<&'a str>,
     json: bool,
+    result: Option<&'a std::path::Path>,
 }
 
 impl<'a> Review<'a> {
@@ -32,6 +33,7 @@ impl<'a> Review<'a> {
         let mut base = None;
         let mut intent = None;
         let mut json = false;
+        let mut result = None;
         let value = |s: &'a OsString| {
             s.to_str()
                 .filter(|s| !s.starts_with("--") && !s.trim().is_empty())
@@ -41,11 +43,19 @@ impl<'a> Review<'a> {
                 "--staged" if !staged => staged = true,
                 "--base" if base.is_none() => base = Some(value(args.next()?)?),
                 "--intent" if intent.is_none() => intent = Some(value(args.next()?)?),
+                "--result" if result.is_none() => {
+                    result = Some(std::path::Path::new(value(args.next()?)?))
+                }
                 "--json" if !json => json = true,
                 _ => return None,
             }
         }
-        (staged != base.is_some()).then_some(Self { base, intent, json })
+        (staged != base.is_some()).then_some(Self {
+            base,
+            intent,
+            json,
+            result,
+        })
     }
 
     pub fn run(self) -> Result<(), String> {
@@ -79,17 +89,27 @@ impl<'a> Review<'a> {
             "pending_review"
         };
         let questions = crate::signal::questions(&change.files, &change.patch);
-        let text = if self.json {
-            let packet = json!({
-                "status":status, "scope":scope, "intent":self.intent,
-                "from":change.from, "to":change.to, "files":change.files,
-                "indexFingerprint":before, "patch":change.patch, "instructions":instructions,
-                "instructionBlobs":blobs,"questions":questions, "handoff":(!empty).then_some(HANDOFF),
-            });
+        let mut packet = json!({
+            "version":1,"catalogId":crate::blob_id(crate::CATALOG)?,
+            "status":status, "scope":scope, "intent":self.intent,
+            "from":change.from, "to":change.to, "files":change.files,
+            "indexFingerprint":before, "patch":change.patch, "instructions":instructions,
+            "instructionBlobs":blobs,"questions":questions, "handoff":(!empty).then_some(HANDOFF),
+        });
+        let id = crate::blob_id(&serde_json::to_vec(&packet).map_err(|e| e.to_string())?)?;
+        packet["evidenceId"] = json!(id);
+        let text = if let Some(path) = self.result {
+            let report = crate::decision::validate(path, &packet, &change)?;
+            if self.json {
+                format!("{report}\n")
+            } else {
+                format!("Reviewer response · evidence matched, not approval\n{report:#}\n")
+            }
+        } else if self.json {
             format!("{packet}\n")
         } else {
             let mut text = format!(
-                "No-Sheep · {scope} · {status}\n{} → {}\n",
+                "No-Sheep · {scope} · {status}\n{} → {}\nEvidence: {id}\n",
                 change.from, change.to
             );
             if !empty {
