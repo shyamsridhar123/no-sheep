@@ -167,7 +167,7 @@ impl<'a> Review<'a> {
         } else {
             "pending_review"
         };
-        let questions = crate::signal::questions(&change.files, &change.patch);
+        let questions = crate::signal::questions(&change.files, &change.patch, &crate::catalog()?);
         let mut packet = json!({
             "version":1,"catalogId":crate::blob_id(crate::CATALOG)?,
             "status":status, "scope":scope, "intent":self.intent,
