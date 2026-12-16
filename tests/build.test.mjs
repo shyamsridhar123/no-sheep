@@ -16,3 +16,8 @@ test('advisory reviews require complete passes or an observed failing step', () 
   assert.ok(!hasEvidence(build));
   assert.ok(hasEvidence({...build,status:'failed'}));
 });
+
+test('the release build targets the same directory as the simulated workflow even with Cargo overrides', () => {
+  const release = steps.find(([name]) => name === 'Catalog');
+  assert.ok(release.includes('--target-dir=target'));
+});
