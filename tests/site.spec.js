@@ -1,12 +1,21 @@
 import {test,expect} from '@playwright/test';
 import {readFileSync} from 'node:fs';
 import catalog from '../anti-slop-catalog.json' with {type:'json'};
-import {checkFilters, checkRule} from './rules.js';
+import {checkFilters, checkFocus, checkRule} from './rules.js';
 
 for (const width of [320, 1280]) {
   test(`site navigation ${width}`, async ({page}) => {
     await page.setViewportSize({width,height:800});
     await page.goto('/explorer/');
+    const search = page.getByRole('searchbox', {name: 'Find a rule'});
+    await expect(search).toBeVisible();
+    await expect.poll(async () => {
+      await page.keyboard.press('Tab');
+      return search.evaluate(el => el.matches(':focus-visible'));
+    }, {intervals: [50], message: 'Tab reaches Find a rule with keyboard focus'}).toBe(true);
+    await expect(search).toBeInViewport();
+    await checkFocus(search);
+
     await checkFilters(page);
     const select=page.locator('#ns-rule');
     for (const rule of catalog.framework.rules) {

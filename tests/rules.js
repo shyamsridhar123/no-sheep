@@ -1,17 +1,17 @@
 import { expect } from '@playwright/test';
 import catalog from '../anti-slop-catalog.json' with { type: 'json' };
 
-export async function checkFilters(page, outlineStyle = 'auto') {
-  async function checkFocus(control) {
-    await expect(control).toBeFocused();
-    await expect(control).toHaveCSS('outline-style', outlineStyle);
-    expect(await control.evaluate(el => {
-      const style = getComputedStyle(el);
-      return el.matches(':focus-visible') && parseFloat(style.outlineWidth) > 0 &&
-        style.outlineColor !== 'rgba(0, 0, 0, 0)';
-    }), `Visible focus on ${control}`).toBe(true);
-  }
+export async function checkFocus(control, outlineStyle = 'auto') {
+  await expect(control).toBeFocused();
+  await expect(control).toHaveCSS('outline-style', outlineStyle);
+  expect(await control.evaluate(el => {
+    const style = getComputedStyle(el);
+    return el.matches(':focus-visible') && parseFloat(style.outlineWidth) > 0 &&
+      style.outlineColor !== 'rgba(0, 0, 0, 0)';
+  }), `Visible focus on ${control}`).toBe(true);
+}
 
+export async function checkFilters(page, outlineStyle = 'auto') {
   const search = page.getByRole('searchbox', {name: 'Find a rule'});
   const filter = page.getByRole('combobox', {name: 'Rule family', exact: true});
   const count = page.locator('#ns-count');
@@ -41,11 +41,11 @@ export async function checkFilters(page, outlineStyle = 'auto') {
 
   await search.focus();
   await page.keyboard.press('Tab');
-  await checkFocus(filter);
+  await checkFocus(filter, outlineStyle);
   await page.keyboard.press('Tab');
-  await checkFocus(page.getByRole('button',{name:'Reset filters'}));
+  await checkFocus(page.getByRole('button',{name:'Reset filters'}), outlineStyle);
   await page.keyboard.press('Enter');
-  await checkFocus(search);
+  await checkFocus(search, outlineStyle);
   await expect(search).toHaveValue('');
   await expect(filter).toHaveValue('');
   await expect(count).toHaveText(`${rules.length} rules`);
@@ -57,7 +57,7 @@ export async function checkFilters(page, outlineStyle = 'auto') {
   await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
-  await checkFocus(picker);
+  await checkFocus(picker, outlineStyle);
   await page.keyboard.press('End');
   const last = rules.at(-1);
   await expect(picker).toHaveValue(last.id);
