@@ -20,3 +20,16 @@ The [backlog](BACKLOG.md#roadmap) owns detailed acceptance. These checks track r
 - [ ] #9: verify module-specific exceptions, nearby counterexamples and precedence after #8.
 - [ ] #12: verify clean enable → change → review → removal on both Codex and Claude Code, versioned archive contents, provenance, links and standalone offline use after #8, #9 and #11. Do not reuse an old local ZIP.
 - [ ] Release owner: record final version, exact SHA, clean build and evidence review, rollback plan and clearance for remote handoff. Recheck if the SHA changes.
+
+## Local proof log · 2026-12-16
+
+These are development observations, not remote CI or maintainer sign-off. Repeat verification on the release commit.
+
+| Scope | Counterexample and outcome |
+| --- | --- |
+| #15 | A validator that accepted everything failed the broken-reference and CLI tests. The replacement accepts shared S01, justified exclusions and an additional NS100. Missing, malformed and S99-linked inputs exit 1 without a rewrite. |
+| #11, #16 | On a disposable local clone of `9f168d0`, changing NS02’s exception to `Preserve <Widget> {name} & caller` made the non-writing drift check fail. After a deliberate refresh the rebuilt static and interactive views matched the altered value, including literal markup. The restored clone passed in 21 seconds. A locked `npm ci` took 46 seconds on that Windows host; a prior cache-preferred install failed to resolve Vite. |
+| #17 | In that clone, an unclosed MDX component failed the build; redirecting End to the first tab failed the narrow offline focus check. Running just the deep-link test under the required-check reporter failed despite that test passing. A mismatched event SHA was rejected locally at `da2fa85`. Linux artifact transport and hosted timing remain untested. |
+| Independent review | At `d73ca0a` two agents identified diverging reset state. The new test reproduced NS01 instead of NS02 on the site. `bc172e9` preserves the last visible rule, checks keyboard detail and overflow and verifies the visible brief. `da2fa85` rejects incomplete passing evidence. Neither fix changes ADR-001. |
+
+**Release hold:** The interrupted holdout and simulated reviews cannot substitute for #7. Do not promote the twelve candidates, introduce project exceptions as release policy or ship a bundle ahead of the documented dependencies. An alternative approval policy would need explicit maintainer agreement before changing these gates.

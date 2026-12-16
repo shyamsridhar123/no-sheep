@@ -26,7 +26,7 @@ mkdirSync(dir,{recursive:true});
 writeFileSync(join(dir,'build.json'),snapshot);
 console.log(`Advisory reviews: ${dir}`);
 async function review([name, assignment]) {
-  const files = ['BACKLOG.md','CONTRIBUTING.md','CHANGELOG.md','scripts/verify.mjs','scripts/build-plan.mjs',
+  const files = ['BACKLOG.md','CONTRIBUTING.md','CHANGELOG.md','scripts/verify.mjs','scripts/build-plan.mjs','tests/build.test.mjs',
     '.github/workflows/verify.yml','scripts/monitor.mjs','package.json','Cargo.toml'];
   if (name !== 'release') files.push('src/lib.rs','src/main.rs','tests/catalog.rs',
     'scripts/explorer.mjs','anti-slop-explorer.html','astro.config.mjs','src/filter.js',
