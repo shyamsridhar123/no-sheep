@@ -1,4 +1,4 @@
-import { checkoutRoot } from './checkout.mjs';
+import { checkoutRoot, clean } from './checkout.mjs';
 import { hasEvidence } from './build-plan.mjs';
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmdirSync, statSync, writeFileSync } from 'node:fs';
@@ -13,7 +13,7 @@ const snapshot = readFileSync('.monitor/build.json','utf8');
 const build = JSON.parse(snapshot);
 function checkRevision() {
   if (!hasEvidence(build) ||
-      git('rev-parse','HEAD') !== build.revision || git('status','--porcelain') ||
+      git('rev-parse','HEAD') !== build.revision || !clean() ||
       snapshot !== readFileSync('.monitor/build.json','utf8')) {
     throw Error('Stale, dirty or incomplete build. Commit locally and rerun npm run verify.');
   }

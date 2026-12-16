@@ -1,4 +1,4 @@
-import { checkoutRoot } from './checkout.mjs';
+import { checkoutRoot, clean } from './checkout.mjs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
@@ -20,8 +20,7 @@ const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const serialize = manifest => JSON.stringify(manifest, null, 2) + '\n';
 
 function checkCheckout(revision) {
-  if (git('rev-parse', 'HEAD').toString().trim() !== revision ||
-      git('status', '--porcelain', '--untracked-files=normal', '--ignore-submodules=none').length) {
+  if (git('rev-parse', 'HEAD').toString().trim() !== revision || !clean()) {
     throw Error('Expected a clean checkout at the original revision');
   }
 }

@@ -23,11 +23,11 @@ cp.spawn = (exe, args, options) => {
   if (exe !== join(import.meta.dirname, '${program}')) throw Error('Unexpected client: ' + exe);
   return spawn(process.execPath, [join(import.meta.dirname, 'fake.mjs'), ...args], options);
 };
-cp.execFileSync = (cmd, [op, arg]) => {
+cp.execFileSync = (cmd, [op, arg, ...flags]) => {
   if (cmd !== 'git') throw Error(cmd);
   if (op === 'rev-parse') return arg === 'HEAD' ? 'a'.repeat(40) : process.cwd();
   if (op === 'show' && arg.endsWith(':PILOT.md')) return 'EVALUATOR_ONLY\n## Release rubric · set before attempts\nFrozen criteria\n## More\nEVALUATOR_ONLY';
-  if (op === 'status') return '';
+  if (op === 'status') return flags.includes('--untracked-files=normal') && flags.includes('--ignore-submodules=none') ? '' : 'unverified';
   if (op === 'ls-tree') return '100644 blob abc\tsrc/lib.rs\0' + '100644 blob def\ttests/fixture/private.rs\0';
   if (op === 'show' && arg.startsWith('a'.repeat(40) + ':')) return arg.endsWith(':README.md') ? 'Committed text\n' + 'x'.repeat(2001) : 'Source';
   throw Error(op);

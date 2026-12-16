@@ -5,7 +5,7 @@ import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from '
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-function verify(t, steps, { dirty = false, actions = false } = {}) {
+function verify(t, steps, { dirty = false, actions = false, untracked = false } = {}) {
   const cwd = mkdtempSync(join(tmpdir(), 'no-sheep verify-'));
   t.after(() => rmSync(cwd, { recursive: true, force: true, maxRetries: 3 }));
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^GIT_|^GITHUB_(SHA|ACTIONS)$/i.test(key)));
@@ -24,6 +24,8 @@ function verify(t, steps, { dirty = false, actions = false } = {}) {
   commit('-qm', 'Fixture');
   commit('--allow-empty', '-qm', 'Same tree, different revision');
   const revision = git('rev-parse', 'HEAD');
+  git('config','status.showUntrackedFiles','no');
+  if (untracked) writeFileSync(join(cwd, 'extra.rs'), 'new');
   if (dirty) writeFileSync(join(cwd, 'input'), 'local edit');
   if (actions) Object.assign(env, { GITHUB_ACTIONS: 'true', GITHUB_SHA: revision,
     GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'color.ui', GIT_CONFIG_VALUE_0: 'never' });
@@ -31,7 +33,7 @@ function verify(t, steps, { dirty = false, actions = false } = {}) {
   assert.ifError(result.error);
   const build = JSON.parse(readFileSync(join(cwd, '.monitor/build.json'), 'utf8'));
   assert.equal(build.revision, revision);
-  assert.equal(build.clean, !dirty);
+  assert.equal(build.clean, !dirty && !untracked);
   assert.ok(Number.isFinite(Date.parse(build.finished)));
   return { result, build, cwd, env };
 }
@@ -100,4 +102,14 @@ test('a clean second checkout cannot lend its revision to a dirty build', t => {
   assert.match(run.stderr, /GIT_DIR|GIT_WORK_TREE/);
   assert.doesNotMatch(run.stdout, /Unchanged/);
   assert.deepEqual(JSON.parse(readFileSync(join(local.cwd, '.monitor/build.json'))), local.build);
+});
+
+test('Git display preferences cannot hide untracked build inputs', t => {
+  const before = verify(t, [unchanged], { actions: true, untracked: true });
+  assert.equal(before.build.status, 'failed');
+  assert.equal(before.build.steps.length, 0);
+  const write = ['New input', process.execPath, '-e', "require('node:fs').writeFileSync('extra.rs','new')"];
+  const during = verify(t, [write, unchanged], { actions: true });
+  assert.equal(during.build.status, 'invalidated');
+  assert.equal(during.build.steps.length, 1);
 });

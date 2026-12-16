@@ -13,3 +13,7 @@ export function checkoutRoot() {
   if (relative(root, realpathSync.native('.'))) throw Error('Run from the worktree root');
   return root;
 }
+
+export function clean() {
+  return execFileSync('git', ['status', '--porcelain', '--untracked-files=normal', '--ignore-submodules=none']).length === 0;
+}

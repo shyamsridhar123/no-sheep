@@ -1,4 +1,4 @@
-import { checkoutRoot } from './checkout.mjs';
+import { checkoutRoot, clean } from './checkout.mjs';
 import { steps } from './build-plan.mjs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -6,7 +6,6 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 checkoutRoot();
 const git = (...args) => execFileSync('git',args,{encoding:'utf8'}).trim();
 const head = () => git('rev-parse','HEAD');
-const clean = () => !git('status','--porcelain');
 const revision = head();
 const build = {revision, clean:clean(), started:new Date(), status:'running', steps:[]};
 function checkRevision() {
