@@ -1,3 +1,4 @@
+import { hasEvidence } from './build-plan.mjs';
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -8,7 +9,7 @@ const git = (...args) => execFileSync('git', args, {encoding:'utf8'}).trim();
 const snapshot = readFileSync('.monitor/build.json','utf8');
 const build = JSON.parse(snapshot);
 function checkRevision() {
-  if (!build.clean || !['passed','failed'].includes(build.status) ||
+  if (!hasEvidence(build) ||
       git('rev-parse','HEAD') !== build.revision || git('status','--porcelain') ||
       snapshot !== readFileSync('.monitor/build.json','utf8')) {
     throw Error('Stale, dirty or incomplete build. Commit locally and rerun npm run verify.');
@@ -25,7 +26,7 @@ mkdirSync(dir,{recursive:true});
 writeFileSync(join(dir,'build.json'),snapshot);
 console.log(`Advisory reviews: ${dir}`);
 async function review([name, assignment]) {
-  const files = ['BACKLOG.md','CONTRIBUTING.md','CHANGELOG.md','scripts/verify.mjs',
+  const files = ['BACKLOG.md','CONTRIBUTING.md','CHANGELOG.md','scripts/verify.mjs','scripts/build-plan.mjs',
     '.github/workflows/verify.yml','scripts/monitor.mjs','package.json','Cargo.toml'];
   if (name !== 'release') files.push('src/lib.rs','src/main.rs','tests/catalog.rs',
     'scripts/explorer.mjs','anti-slop-explorer.html','astro.config.mjs','src/filter.js',

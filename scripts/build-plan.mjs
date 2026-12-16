@@ -1,0 +1,19 @@
+const node = process.execPath;
+export const steps = [
+  ['Rust tests', 'cargo','test','--locked'],
+  ['Catalog', 'cargo','run','--locked','--release','--','check','anti-slop-catalog.json'],
+  ['Offline drift',node,'scripts/explorer.mjs','--check'],
+  ['Refresh and evidence invariants',node,'--test','tests/drift.test.mjs','tests/build.test.mjs'],
+  ['Static docs',node,process.env.npm_execpath,'run','build'],
+  ['Browser parity',node,process.env.npm_execpath,'run','test:browser'],
+];
+
+export function hasEvidence(build) {
+  if (!build.clean || !build.finished || !Array.isArray(build.steps)) return false;
+  const count = build.steps.length;
+  if (count === 0 || count > steps.length) return false;
+  if (!build.steps.every((step,i) => step?.name === steps[i][0])) return false;
+  if (build.status === 'passed') return count === steps.length && build.steps.every(s => s.exit === 0);
+  return build.status === 'failed' && build.steps.slice(0,-1).every(s => s.exit === 0)
+    && (build.steps.at(-1).exit === null || build.steps.at(-1).exit > 0);
+}

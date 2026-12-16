@@ -1,3 +1,4 @@
+import { steps } from './build-plan.mjs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 
@@ -10,21 +11,13 @@ mkdirSync('.monitor',{recursive:true});
 const record = () => writeFileSync('.monitor/build.json',JSON.stringify(build,null,2)+'\n');
 record();
 console.log(`Verifying ${revision}${build.clean ? '' : ' (working tree only)'}`);
-const node = process.execPath;
 process.env.ASTRO_TELEMETRY_DISABLED = '1';
 process.env.NO_SHEEP_VERIFY = '1';
 try {
   if (process.env.GITHUB_ACTIONS && (!build.clean || revision !== process.env.GITHUB_SHA)) {
     throw Error('Checkout does not match the event revision');
   }
-  for (const [name,cmd,...args] of [
-    ['Rust tests', 'cargo','test','--locked'],
-    ['Catalog', 'cargo','run','--locked','--release','--','check','anti-slop-catalog.json'],
-    ['Offline drift',node,'scripts/explorer.mjs','--check'],
-    ['Refresh invariants',node,'--test','tests/drift.test.mjs'],
-    ['Static docs',node,process.env.npm_execpath,'run','build'],
-    ['Browser parity',node,process.env.npm_execpath,'run','test:browser'],
-  ]) {
+  for (const [name,cmd,...args] of steps) {
     console.log(`\n${name}`);
     const start=performance.now();
     const result=spawnSync(cmd,args,{stdio:'inherit',windowsHide:true});
