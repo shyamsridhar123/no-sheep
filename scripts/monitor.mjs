@@ -62,7 +62,7 @@ async function review([name, assignment]) {
     'scripts/package.mjs','tests/package.test.mjs','.github/workflows/verify.yml','scripts/monitor.mjs','package.json','Cargo.toml'];
   if (name !== 'verification') files.push('docs/adr/003-experimental-agent-review.md');
   if (name === 'release') files.push('PILOT.md');
-  else files.push(...rustFiles, 'tests/revision.test.mjs','tests/monitor.test.mjs',
+  else files.push(...rustFiles, 'tests/revision.test.mjs','tests/monitor.test.mjs','tests/pr-evidence.test.mjs',
     'playwright.config.js','scripts/explorer.mjs','anti-slop-explorer.html','astro.config.mjs','src/filter.js',
     'src/components/Rule.astro','src/components/Filters.jsx','src/components/Guide.astro',
     'src/content/docs/explorer.mdx','src/content/docs/brief.mdx','tests/offline.spec.js',
