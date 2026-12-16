@@ -48,7 +48,7 @@ fn check_attributes(staged: bool) {
     fs::create_dir(repo.0.join("app")).unwrap();
     let file = repo.0.join("app/test.js");
     let attrs = repo.0.join("app/.gitattributes");
-    fs::write(&file, "before\n").unwrap();
+    fs::write(&file, "start\n\nbefore\n").unwrap();
     repo.git(&["add", "-A"]);
     repo.git(&["commit", "-m", "initial"]);
     let base = repo.git(&["rev-parse", "HEAD"]);
@@ -57,7 +57,7 @@ fn check_attributes(staged: bool) {
     } else {
         &["review", "--base", base.trim(), "--json"][..]
     };
-    fs::write(&file, "after\n").unwrap();
+    fs::write(&file, "start\n\nafter\n").unwrap();
     for binary in [false, true] {
         if binary {
             fs::write(&attrs, "test.js -diff\n").unwrap();
@@ -71,6 +71,7 @@ fn check_attributes(staged: bool) {
         } else {
             repo.git(&["diff", base.trim(), "HEAD"])
         };
+        repo.git(&["config", "diff.suppressBlankEmpty", "true"]);
         let override_rule = if binary {
             "test.js diff\n"
         } else {

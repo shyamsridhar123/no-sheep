@@ -46,6 +46,8 @@ fn run_git(args: &[&str], hash_input: Option<&[u8]>) -> Result<String, String> {
             "--no-optional-locks",
             "-c",
             "core.fsmonitor=false",
+            "-c",
+            "diff.suppressBlankEmpty=false",
         ])
         .args(args)
         .env_remove("GIT_DIFF_OPTS")
