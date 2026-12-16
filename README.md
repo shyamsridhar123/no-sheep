@@ -2,16 +2,22 @@
 
 A language-agnostic anti-slop framework for AI-assisted software development.
 
+**[Draft vision · #13](https://github.com/shyamsridhar123/no-sheep/issues/13)**
+
+> Help developers use AI to make the smallest sufficient change that delivers their intent, fits the codebase, and preserves the behavior people rely on.
+
 **What could we remove from this change and still meet the requirement?**
 
 Code can work and still add unnecessary maintenance. No-Sheep helps authors and reviewers spot changes that obscure intent, duplicate policy, or add behavior without a current requirement, a supported contract, or a concrete operational need.
 
 ## Try it on your next change
 
+No-Sheep requires [Proof-Driven Development (PDD) · #14](https://github.com/shyamsridhar123/no-sheep/issues/14) for every backlog item. Follow the [eight stages](BACKLOG.md#ns-104). Keep the evidence proportional to the risk and reuse the issue, diff, and existing checks.
+
 1. Give your coding assistant the [agent instructions](no-sheep-agent.md) alongside a specific task. Name the behavior you need and any compatibility constraints.
 2. Before editing, find the nearest working example in the repository. Identify where the relevant policy already lives.
-3. Write the smallest change that serves the request. Review the diff against the rules below.
-4. For each candidate simplification, name the location, cost, smaller alternative, and behavior to preserve. Keep the code when the evidence supports it.
+3. Name a plausible wrong result and how you would detect it. Write the smallest change that serves the request. Review the diff against the rules below.
+4. For each candidate simplification, name the location, rule, local precedent, cost, smaller alternative and behavior to preserve. Keep the code when the evidence supports it.
 
 For example, a request to trim a customer name might yield a new normalization service, a factory, and a second copy of the trimming policy. If the existing customer parser already owns normalization, change it there. Keep the adapter if it also translates an external format that callers rely on.
 
@@ -48,4 +54,16 @@ Download or clone the repository and open [anti-slop-explorer.html](anti-slop-ex
 
 ## Project status
 
-The guide, agent instructions, and explorer are ready for manual use. The first development milestone turns them into a repeatable authoring and review workflow. The [backlog](BACKLOG.md) tracks proposed work and how to tell when each item is complete. The framework's impact on real changes still needs evaluation.
+**Available now:** the Markdown guide, copyable agent instructions, JSON catalog and standalone HTML explorer. No Rust or Node installation is needed for manual use. The 12 rules are candidates, not pilot-validated release decisions.
+
+The [backlog](BACKLOG.md#roadmap) covers 16 delivery issues. The planned [paired pilot](BACKLOG.md#ns-301) will compare ordinary and guided changes on at least six tasks across two repositories. Maintainers will review shuffled diffs without knowing which guidance was used. [Release decisions](BACKLOG.md#ns-302) consider regressions first, then useful simplifications, false positives and effort. The pilot does not depend on the planned tools.
+
+### Planned tooling · ADR-001
+
+The [architecture decision in #13](https://github.com/shyamsridhar123/no-sheep/issues/13) keeps the framework language-agnostic. The following work is planned, not required setup:
+
+| Work | Purpose |
+| --- | --- |
+| [Rust CLI · #15](https://github.com/shyamsridhar123/no-sheep/issues/15) | Validate the canonical JSON catalog and its references without modifying it or judging developer intent. |
+| [Astro, Starlight and MDX · #16](https://github.com/shyamsridhar123/no-sheep/issues/16) | Build static pages from the catalog and existing Markdown. Use Astro Islands for interactive controls and keep the [offline explorer](BACKLOG.md#ns-403) independent. |
+| [GitHub Actions · #17](https://github.com/shyamsridhar123/no-sheep/issues/17) | Run Cargo tests, catalog checks, the site build and Playwright checks on the same revision. Produce review artifacts, not an automatic release. |

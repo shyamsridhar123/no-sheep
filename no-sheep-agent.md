@@ -4,13 +4,21 @@ Use these instructions when implementing a request or simplifying an existing ch
 
 **What could we remove from this change and still meet the requirement?**
 
+> Help developers use AI to make the smallest sufficient change that delivers their intent, fits the codebase, and preserves the behavior people rely on.
+
+Use the [draft vision](https://github.com/shyamsridhar123/no-sheep/issues/13) to decide what belongs in scope. [Proof-Driven Development (PDD)](https://github.com/shyamsridhar123/no-sheep/issues/14) is mandatory for No-Sheep backlog work. Reuse the issue, diff and checks as evidence. For new work, identify the waste, the smaller local alternative, when the extra code is justified and whether the effort is worth it.
+
 ## Before editing
 
-- Identify the requested outcome and a concrete example of how a caller will use it. Keep your assumptions explicit when they affect behavior.
-- Find the nearest working example and the code that owns the decision. Look at actual callers and supported data before changing an interface.
-- Resolve small choices using local conventions. Ask only when competing interpretations would materially change the result and the repo cannot settle them.
+1. **Intent** — Name the requested outcome, a caller example and what is outside scope.
+2. **Discovery** — Read the instructions for the affected paths. Trace the entry point to the policy owner, nearby callers and tests. Cite a comparable implementation before proposing reuse. When precedents conflict, prefer the applicable contract; ask a focused question if a material difference remains unresolved.
+3. **Specification** — State observable success and what must survive, including errors and supported data. Make assumptions that affect behavior explicit.
+4. **Counterexamples** — Name a plausible wrong result and an independent check that would catch it. A new reader and writer can agree while losing old data.
+5. **Justification** — Explain what would fail without each proposed dependency, abstraction, file, option, layer, behavioral assumption or scope expansion. Drop additions without a current need.
 
-## As you write
+If a project note names a rule ID, path and reason, honor the exception only where that reason applies. Project instructions take precedence. Without a note, use the normal rules and their exceptions. A matching path alone is not a waiver.
+
+## 6. Implementation
 
 - Implement the direct path. Leave unrelated cleanup, settings and hypothetical variants out of the diff. Stop once the current need is met.
 - Reuse an existing implementation when its semantics match. Give each business rule one owner. Keep independent policies separate even if they look alike today.
@@ -19,10 +27,24 @@ Use these instructions when implementing a request or simplifying an existing ch
 - Prefer existing facilities when they meet the need. Justify a dependency by the capability it supplies and the maintenance it saves.
 - Follow the project's module boundaries. Explain surprising constraints in comments. Remove comments that simply narrate the code.
 
-## Before handing back the change
+## 7. Simplification
 
 Read the diff as a maintainer. For each addition, ask what would break if it disappeared. Remove avoidable side effects, speculative branches, redundant checks and pass-through layers within scope. Preserve compatibility paths when caller or data requirements justify them. If ownership is unclear, identify the uncertainty before deleting anything.
 
+## 8. Evidence
+
 Keep tests focused on observable behavior, including meaningful failure cases. Use the project's usual checks for what changed. Keep independent expectations intact.
 
-For a review, lead with the location, the concrete cost, the smaller alternative and the behavior to preserve. If a simpler-looking version would break a supported case, say which one. For an implementation, summarize what changed and any material assumption or remaining gap. Skip ritual checklists and numeric slop scores.
+Scale the check to the risk. Inspect the diff for a typo. For compatibility, decode a frozen v1 record and check that label `AB` survives. For the reservation example, simulate a lost response after commit, retry with a fresh transport ID and independently verify one reservation per tenant and business reference.
+
+For a review, compare the request, diff and surrounding code. Report each distinct edit once: location, rule, local precedent, concrete cost, smaller alternative and behavior to preserve. Keep justified complexity. If the contract is missing, ask rather than recommend deletion. A clean change needs no findings.
+
+For an implementation, summarize what changed, what you checked and any remaining uncertainty. Keep routine reasoning out of the diff. Skip ritual checklists and numeric slop scores.
+
+## Only when contributing to No-Sheep
+
+[ADR-001 in #13](https://github.com/shyamsridhar123/no-sheep/issues/13) describes planned tooling, not requirements for other repositories. Keep `anti-slop-catalog.json` authoritative for structured rule data. Preserve stable IDs, the standalone Markdown guide, this copyable brief and the offline HTML explorer.
+
+- [Rust CLI #15](https://github.com/shyamsridhar123/no-sheep/issues/15): check structure and references without modifying inputs. Do not infer intent from a passing check.
+- [Astro, Starlight and MDX #16](https://github.com/shyamsridhar123/no-sheep/issues/16): reuse the catalog and Markdown. Keep guidance readable without JavaScript and reserve Astro Islands for interactive controls.
+- [GitHub Actions #17](https://github.com/shyamsridhar123/no-sheep/issues/17): check for stale offline data before refreshing it. Tie Cargo, site and Playwright results to the tested revision. Never substitute CI for maintainer reviews or release approval.
