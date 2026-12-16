@@ -98,6 +98,9 @@ for (const width of [320, 1280]) {
       await page.goto('./anti-slop-explorer.html');
       const fallback = page.getByRole('link', {name:'anti-slop-field-guide.md'});
       await expect(fallback).toBeVisible();
+      await page.keyboard.press('Tab');
+      await expect(fallback).toBeFocused();
+      await expect(page.locator('button:visible, select:visible, input:visible')).toHaveCount(0);
       await expect(fallback).toHaveAttribute('href','anti-slop-field-guide.md');
       const response = await page.request.get('./anti-slop-field-guide.md');
       expect(response.ok()).toBe(true);
