@@ -39,7 +39,7 @@ writeFileSync(join(dir,'build.json'),snapshot);
 console.log(`Advisory reviews: ${dir}`);
 async function review([name, assignment]) {
   const files = ['BACKLOG.md','CONTRIBUTING.md','CHANGELOG.md','docs/adr/002-developer-tool.md',
-    'no-sheep-agent.md','README.md','AGENTS.md','scripts/verify.mjs','scripts/build-plan.mjs','tests/build.test.mjs',
+    'no-sheep-agent.md','README.md','AGENTS.md','scripts/verify.mjs','scripts/build-plan.mjs','tests/build.test.mjs','tests/workflow.test.mjs',
     '.github/workflows/verify.yml','scripts/monitor.mjs','package.json','Cargo.toml'];
   if (name !== 'release') files.push(...rustFiles,
     'scripts/explorer.mjs','anti-slop-explorer.html','astro.config.mjs','src/filter.js',

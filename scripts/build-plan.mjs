@@ -2,6 +2,7 @@ const node = process.execPath;
 export const steps = [
   ['Rust tests', 'cargo','test','--locked'],
   ['Catalog', 'cargo','run','--locked','--release','--','check','anti-slop-catalog.json'],
+  ['Developer workflow (simulated)',node,'--test','tests/workflow.test.mjs'],
   ['Offline drift',node,'scripts/explorer.mjs','--check'],
   ['Refresh and evidence invariants',node,'--test','tests/drift.test.mjs','tests/build.test.mjs'],
   ['Static docs',node,process.env.npm_execpath,'run','build'],
