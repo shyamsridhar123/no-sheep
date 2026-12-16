@@ -131,7 +131,7 @@ impl<'a> Review<'a> {
         )
     }
 
-    fn collect(&self) -> Result<(Value, change::Change), String> {
+    fn collect(&self) -> Result<(Value, change::Change, Option<u64>), String> {
         let event = self.event.map(Event::read).transpose()?;
         let base = self.base.or_else(|| event.as_ref().map(Event::base));
         let index = if base.is_none() {
@@ -174,15 +174,12 @@ impl<'a> Review<'a> {
         });
         let id = crate::blob_id(&serde_json::to_vec(&packet).map_err(|e| e.to_string())?)?;
         packet["evidenceId"] = json!(id);
-        // The PR number labels the evidence, not its identity: local --base results are portable.
-        if let Some(e) = &event {
-            packet["pullRequest"] = json!(e.number);
-        }
-        Ok((packet, change))
+        // The PR label is outside the evidence ID and disclosure consent. Keep it local.
+        Ok((packet, change, event.map(|e| e.number)))
     }
 
     pub fn run(self) -> Result<(), String> {
-        let (packet, change) = self.collect()?;
+        let (mut packet, change, pr) = self.collect()?;
         let empty = change.files.is_empty();
         let response = if let Some(path) = self.result {
             Some(input(path, "review result")?)
@@ -197,14 +194,17 @@ impl<'a> Review<'a> {
             }
             let bytes = crate::reviewer::request(client, &packet)?;
             // The selected refs, instructions, or index can move while a client runs.
-            let (current, _) = self.collect()?;
-            if current != packet {
+            let (current, _, current_pr) = self.collect()?;
+            if current != packet || current_pr != pr {
                 return Err("evidence changed during review; run a new review".into());
             }
             Some(bytes)
         } else {
             None
         };
+        if let Some(number) = pr {
+            packet["pullRequest"] = json!(number);
+        }
         let text = if let Some(bytes) = response {
             let mut report = crate::decision::validate(&bytes, &packet, &change)?;
             if let Some((client, _)) = self.reviewer {
