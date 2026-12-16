@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { lstatSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
@@ -19,6 +20,17 @@ const git = (...args) => read('git', '--no-optional-locks', '-c', 'core.fsmonito
   '-c', 'diff.suppressBlankEmpty=false', ...args);
 const oid = id => typeof id === 'string' && /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(id);
 const text = value => typeof value === 'string' && value.trim() !== '';
+
+// serde_json sorts object keys by UTF-8 bytes, including numeric-looking filenames.
+function evidenceJson(value) {
+  if (Array.isArray(value)) return '[' + value.map(evidenceJson).join(',') + ']';
+  if (value === null || typeof value !== 'object') return JSON.stringify(value);
+  const keys = Object.keys(value).map(key => Buffer.from(key)).sort(Buffer.compare);
+  return '{' + keys.map(bytes => {
+    const key = bytes.toString();
+    return JSON.stringify(key) + ':' + evidenceJson(value[key]);
+  }).join(',') + '}';
+}
 
 function context(files, head) {
   // Read committed metadata once, not worktree contents or one Git process per file.
@@ -84,7 +96,8 @@ function main() {
 
   const { pullRequest, ...review } = packet('--pr-event', event);
   if (pullRequest !== number || !isDeepStrictEqual(review, packet('--base', base))) throw Error('Packets differ');
-  const { files, questions, handoff, evidenceId, catalogId, from, patch, instructions, instructionBlobs, ...metadata } = review;
+  const { evidenceId, ...evidence } = review;
+  const { files, questions, handoff, catalogId, from, patch, instructions, instructionBlobs, ...metadata } = evidence;
   if (!Array.isArray(files) || !Array.isArray(questions) || typeof patch !== 'string' ||
       ![from, evidenceId, catalogId].every(id => oid(id) && id.length === head.length) ||
       (files.length ? !text(handoff) : handoff !== null)) throw Error('Invalid packet');
@@ -94,7 +107,8 @@ function main() {
     throw Error('Invalid metadata');
   }
   const paths = new Set(files);
-  const catalog = JSON.parse(readFileSync(join(import.meta.dirname, '../anti-slop-catalog.json')));
+  const catalogBytes = readFileSync(join(import.meta.dirname, '../anti-slop-catalog.json'));
+  const catalog = JSON.parse(catalogBytes);
   const rules = new Set(catalog.framework.rules.map(r => r.id));
   const fields = ['precedent', 'question', 'cost', 'alternative', 'preserve', 'check'];
   if (!questions.every(q => rules.has(q.rule) && paths.has(q.path) && Number.isSafeInteger(q.line) && q.line > 0 &&
@@ -114,6 +128,10 @@ function main() {
   if (!isDeepStrictEqual({ instructions, instructionBlobs }, context(files, head))) {
     throw Error('Invalid instructions');
   }
+  // The verified HEAD fixes the repository hash format. Neither PR label nor evidenceId is hashed.
+  const blobId = data => createHash(head.length === 40 ? 'sha1' : 'sha256')
+    .update(`blob ${Buffer.byteLength(data)}\0`).update(data).digest('hex');
+  if (catalogId !== blobId(catalogBytes) || evidenceId !== blobId(evidenceJson(evidence))) throw Error('Invalid identity');
   console.log(`PR #${number} ${base} ... ${head}: ${files.length} files, ${questions.length} questions. ${status}; not approval.`);
 }
 

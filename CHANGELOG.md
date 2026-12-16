@@ -4,6 +4,7 @@
 
 Target: **v0.1.0**. Development build only; no tag or published bundle.
 
+- PR checks independently verify packet and catalog hashes (NS-507). The PR number stays local because the consent ID does not cover it (NS-509). The static download includes the standalone explorer's linked Markdown fallback (#11, #16).
 - Local `--base` now rejects shallow history like PR review; `--staged` still works. PR questions must point to added lines (NS-507). Verification and monitoring reject linked evidence destinations (#17).
 - The PR check compares both packets with Git's unique merge base, files, patch and scoped instruction identities (NS-507). CLI questions now require a bundled rule before using the question budget (NS-508). No change to candidate membership.
 - Added keyboard family selection, desktop no-JS checks and literal recipe diffs with protected caller examples on the review page (#5, #11, #16).

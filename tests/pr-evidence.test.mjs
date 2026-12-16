@@ -82,7 +82,14 @@ function repo(t, format = 'sha1') {
     assert.equal(result.status, 0, 'expected local packet');
     try { return JSON.parse(result.stdout); } catch { assert.fail('malformed local packet'); }
   }
-  return { git, write, base, fork, head, event, run, reject, local };
+  // Edited fixtures use nonnumeric BMP keys. Sort added fields, then let Git hash the bytes.
+  function rehash({ evidenceId, ...body }) {
+    const input = JSON.stringify(body, (_, v) => v && typeof v === 'object' && !Array.isArray(v)
+      ? Object.fromEntries(Object.keys(v).sort().map(key => [key, v[key]])) : v);
+    const id = execFileSync('git', ['hash-object', '--stdin'], { cwd, env, input, encoding: 'utf8' }).trim();
+    return { ...body, evidenceId: id };
+  }
+  return { git, write, base, fork, head, event, run, reject, local, rehash };
 }
 
 function outputs(local, pr = { ...local, pullRequest: 17 }) {
@@ -90,7 +97,7 @@ function outputs(local, pr = { ...local, pullRequest: 17 }) {
 }
 
 test('NS-507 accepts real PR and base packets at a fork, not the dirty index or upstream tip', t => {
-  const { base, head, run, event, git, local, reject } = repo(t, 'sha256');
+  const { base, head, run, event, git, local, reject, rehash } = repo(t, 'sha256');
   const result = run();
   assert.equal(result.status, 0);
   assert.equal(result.stdout, `PR #17 ${base} ... ${head}: 2 files, 1 questions. pending_review; not approval.\n`);
@@ -105,12 +112,31 @@ test('NS-507 accepts real PR and base packets at a fork, not the dirty index or 
   git('switch', '--detach', right);
   assert.equal(git('merge-base', '--all', left, right).split('\n').length, 2);
   const chosen = local(git('merge-base', left, right));
-  reject('ambiguous merge base', outputs({ ...chosen, baseTip: left }),
+  reject('ambiguous merge base', outputs(rehash({ ...chosen, baseTip: left })),
     { number: 17, pull_request: { base: { sha: left }, head: { sha: right } } });
 });
 
+test('NS-507 accepts real evidence with numeric and Unicode path keys in Rust order', t => {
+  const { write, git, event, run } = repo(t);
+  const names = ['10', '2', '\ue000', '\u{10000}'];
+  for (const name of names) write(name, 'text\n');
+  git('add', ...names);
+  git('commit', '-qm', 'path ordering', '--', ...names);
+  event.pull_request.head.sha = git('rev-parse', 'HEAD');
+  assert.equal(run().status, 0);
+});
+
+test('NS-507 rejects plausible but incorrect IDs shared by both packets', async t => {
+  const { base, head, local, rehash, reject } = repo(t);
+  const packet = local(base);
+  assert.equal(rehash(packet).evidenceId, packet.evidenceId);
+  await t.test('wrong evidence ID', () => reject('evidence', outputs({ ...packet, evidenceId: head })));
+  await t.test('wrong catalog ID with matching evidence ID', () =>
+    reject('catalog', outputs(rehash({ ...packet, catalogId: head }))));
+});
+
 test('NS-507 requires additions at the claimed path and line in matching packets', async t => {
-  const { base, git, write, event, local, run, reject } = repo(t);
+  const { base, git, write, event, local, run, reject, rehash } = repo(t);
   const path = 'src/caf\u00e9 file.js';
   write(path, '++ PRIVATE');
   git('add', path);
@@ -119,7 +145,7 @@ test('NS-507 requires additions at the claimed path and line in matching packets
   const packet = local(base);
   assert.ok(packet.patch.includes('diff --git "a/src/'));
   const [question] = packet.questions;
-  const at = change => outputs({ ...packet, questions: [question, { ...question, ...change }] });
+  const at = change => outputs(rehash({ ...packet, questions: [question, { ...question, ...change }] }));
   assert.equal(run(at({ path, line: 1 })).status, 0); // +++ inside a hunk is content.
   for (const [label, change] of [
     ['out of range', { line: 4 }],
@@ -129,7 +155,7 @@ test('NS-507 requires additions at the claimed path and line in matching packets
 });
 
 test('NS-507 checks matching packets independently and keeps failures private', t => {
-  const { local, git, write, base, fork, head, run, reject, event } = repo(t);
+  const { local, git, write, base, fork, head, run, reject, event, rehash } = repo(t);
   const packet = local(base);
   assert.equal(packet.questions.length, 1);
   const good = outputs(packet);
@@ -137,8 +163,9 @@ test('NS-507 checks matching packets independently and keeps failures private', 
   for (const field of Object.keys(packet)) {
     const incomplete = { ...packet };
     delete incomplete[field];
-    reject('missing ' + field, outputs(incomplete));
+    reject('missing ' + field, outputs(field === 'evidenceId' ? incomplete : rehash(incomplete)));
   }
+  reject('invalid evidenceId', outputs({ ...packet, evidenceId: true }));
   for (const changes of [
     { from: base }, { baseTip: fork }, { to: base }, { patch: packet.patch.slice(0, -1) },
     { patch: packet.patch.replace('PRIVATE', 'altered') },
@@ -148,18 +175,18 @@ test('NS-507 checks matching packets independently and keeps failures private', 
     { instructionBlobs: { ...packet.instructionBlobs, 'AGENTS.md': head } },
     { instructions: { ...packet.instructions, 'src/order.js': ['src/CLAUDE.md', 'AGENTS.md'] } },
     { files: [], patch: '', instructions: {}, instructionBlobs: {}, questions: [], handoff: null, status: 'no_changes' },
-    { evidenceId: true }, { catalogId: 'short' }, { status: 'keep' }, { version: 2 }, { scope: 'staged' },
+    { catalogId: 'short' }, { status: 'keep' }, { version: 2 }, { scope: 'staged' },
     { intent: 'guessed' }, { indexFingerprint: base }, { handoff: ' ' }, { questions: [null] },
     ...[{ rule: 'NS99' }, { line: 0 }, { path: 'upstream' }, { check: '' }, { observed: 'passed' }]
       .map(change => ({ questions: [{ ...packet.questions[0], ...change }] })),
-  ]) reject('invalid ' + Object.keys(changes).join(', '), outputs({ ...packet, ...changes }));
+  ]) reject('invalid ' + Object.keys(changes).join(', '), outputs(rehash({ ...packet, ...changes })));
   reject('failed command', { ...good, exit: 1 });
   reject('malformed PR output', { ...good, pr: '{PRIVATE' });
   reject('non-object PR output', { ...good, pr: 'null' });
   reject('malformed local output', { ...good, local: '{PRIVATE' });
   reject('missing PR label', outputs(packet, packet));
   reject('wrong PR number', outputs(packet, { ...packet, pullRequest: 18 }));
-  reject('local differs', { ...good, local: JSON.stringify({ ...packet, questions: [] }) });
+  reject('local differs', { ...good, local: JSON.stringify(rehash({ ...packet, questions: [] })) });
   reject('malformed event', good, { number: 'PRIVATE' });
   reject('unsafe event number', outputs(packet, { ...packet, pullRequest: 'PRIVATE' }), { ...event, number: 'PRIVATE' });
   git('commit', '-qm', 'advance checkout');
