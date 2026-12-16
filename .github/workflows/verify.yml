@@ -25,6 +25,14 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Check catalog, offline drift, production site and browser behavior
         run: npm run verify
+      - name: Check the Pages project path without deploying
+        env:
+          ASTRO_TELEMETRY_DISABLED: '1'
+          NO_SHEEP_PAGES_URL: https://shyamsridhar123.github.io/no-sheep
+          NO_SHEEP_VERIFY: '1'
+        run: |
+          npm run build
+          npm run test:browser
       - name: Pack Linux review build
         run: |
           test -s dist/index.html

@@ -7,15 +7,6 @@ template: splash
 tableOfContents: false
 prev: false
 next: false
-head:
-  - tag: meta
-    attrs:
-      property: og:image
-      content: /order-preview.png
-  - tag: meta
-    attrs:
-      property: og:image:alt
-      content: A display-only change keeps the formatter and removes an unexpected order history write.
 ---
 import { Icon } from '@astrojs/starlight/components';
 import { cases, firstLine } from '../../order.js';
@@ -29,9 +20,9 @@ import OrderDiff from '../../components/OrderDiff.astro';
       <p>Your agent formatted the total and updated order history. <span>No-Sheep’s</span> review brief helps you cut only what the caller doesn’t need.</p>
       <div class="actions">
         <a class="action primary" href="#playbooks">Try it on a change <Icon name="right-arrow" class="forward" /></a>
-        <a class="action" href="/brief/"><Icon name="document" /> Get the brief</a>
+        <a class="action" href="./brief/"><Icon name="document" /> Get the brief</a>
       </div>
-      <a class="tour-link" href="/present/"><Icon name="desktop" /> Present to your team</a>
+      <a class="tour-link" href="./present/"><Icon name="desktop" /> Present to your team</a>
     </div>
     <section class="lab" aria-label="Interactive order review">
       <h3 id="context-label">Change the request</h3>
@@ -55,15 +46,15 @@ import OrderDiff from '../../components/OrderDiff.astro';
       <h2 id="task-heading">What are you working on?</h2>
     </div>
     <nav aria-label="Task playbooks">
-      <a href="/implement/" id="prevent">
+      <a href="./implement/" id="prevent">
         <Icon name="pencil" /><strong>A new request</strong>
         <span>Find a local precedent before your agent edits.</span><b>Implement <Icon name="right-arrow" class="forward" /></b>
       </a>
-      <a href="/review/">
+      <a href="./review/">
         <Icon name="code-branch" /><strong>A code diff</strong>
         <span>Check a patch against the request without editing it.</span><b>Review only <Icon name="right-arrow" class="forward" /></b>
       </a>
-      <a href="/pilot/">
+      <a href="./pilot/">
         <Icon name="list-format" /><strong>A team trial</strong>
         <span>Compare two attempts with independent reviewers.</span><b>Plan a pilot <Icon name="right-arrow" class="forward" /></b>
       </a>
@@ -71,6 +62,6 @@ import OrderDiff from '../../components/OrderDiff.astro';
   </section>
   <div class="more">
     <p>Development preview · These rules are candidates for review, not automatic findings.</p>
-    <a href="/pdd/">PDD</a><a href="/rules/">Rules</a><a href="/explorer/">Explorer</a><a href="/guide/">Research</a>
+    <a href="./pdd/">PDD</a><a href="./rules/">Rules</a><a href="./explorer/">Explorer</a><a href="./guide/">Research</a>
   </div>
 </div>

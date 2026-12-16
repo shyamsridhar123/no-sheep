@@ -1,5 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {readFileSync} from 'node:fs';
+import {pathToFileURL} from 'node:url';
 import catalog from '../anti-slop-catalog.json' with {type:'json'};
 import {checkFilters, checkRule} from './rules.js';
 
@@ -21,7 +22,7 @@ function captureCopy(page) {
 for (const width of [320, 1280]) {
   test(`order decisions ${width}`, async ({page}) => {
     await page.setViewportSize({width,height:800});
-    await page.goto('/');
+    await page.goto('./');
     await expect(page.getByRole('heading',{name:'Would you keep line 21?'})).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     await page.getByRole('link',{name:'Present to your team'}).focus();
@@ -49,14 +50,14 @@ for (const width of [320, 1280]) {
     }
     await expect(page.getByRole('radio',{name:'Display only'})).toBeChecked();
     await example.getByRole('link',{name:'Full example'}).click();
-    await expect(page).toHaveURL('/review/#review');
+    await expect(page).toHaveURL('./review/#review');
     await expect(page.getByRole('heading',{name:'One-pass review'})).toBeInViewport();
     await expect(page.locator('main')).toContainText('Open once and rerender twice: one update');
   });
 
   test(`site navigation ${width}`, async ({page}) => {
     await page.setViewportSize({width,height:800});
-    await page.goto('/explorer/');
+    await page.goto('./explorer/');
     await checkFilters(page);
     const select=page.locator('#ns-rule');
     for (const rule of catalog.framework.rules) {
@@ -70,13 +71,14 @@ for (const width of [320, 1280]) {
 
 test.describe('static reference',()=>{
   test.use({javaScriptEnabled:false,viewport:{width:320,height:800}});
-  test('playbooks and shared steps without JavaScript', async ({page}) => {
-    await page.goto('/');
+  test('playbooks and shared steps without JavaScript', async ({page,baseURL}) => {
+    const root = new URL(baseURL).pathname;
+    await page.goto('./');
     await page.getByRole('radio',{name:'Unclear'}).check();
     await expect(page.getByRole('heading',{name:'Ask who owns history'})).toBeVisible();
     await page.getByRole('radio',{name:'Track opens'}).check();
     await expect(page.getByRole('heading',{name:'Keep the write in onOpen'})).toBeVisible();
-    for (const [label,path] of [['A new request','/implement/'],['A code diff','/review/'],['A team trial','/pilot/']]) {
+    for (const [label,path] of [['A new request','./implement/'],['A code diff','./review/'],['A team trial','./pilot/']]) {
       await page.getByRole('link',{name:'Try it on a change'}).click();
       await expect(page.getByRole('heading',{name:'What are you working on?'})).toBeInViewport();
       await page.getByRole('link',{name:new RegExp(label)}).click();
@@ -84,12 +86,12 @@ test.describe('static reference',()=>{
       await page.reload();
       const content = page.locator('main');
       await expect(content).toContainText('When to stop');
-      if (path === '/pilot/') {
+      if (path === './pilot/') {
         await expect(content).toContainText('protocol, not a verdict');
         await expect(content).toContainText('20-minute limit per arm');
         await expect(content).not.toContainText('Evaluator key · keep out of sessions');
       } else {
-        if (path === '/implement/') {
+        if (path === './implement/') {
           expect(await content.locator('code').allTextContents()).toContain('"  Ada  Li "');
           await expect(content).toContainText('unchanged stored input');
         } else {
@@ -99,17 +101,17 @@ test.describe('static reference',()=>{
         await content.getByText('Read the full brief').click();
         await expect(page.locator('#brief')).toBeVisible();
         expect(await page.locator('#brief').inputValue()).toBe(brief);
-        await expect(content.getByRole('link',{name:'Open Markdown'})).toHaveAttribute('href','/no-sheep-agent.md');
+        await expect(content.getByRole('link',{name:'Open Markdown'})).toHaveAttribute('href',root + 'no-sheep-agent.md');
       }
       await fits(page);
-      await page.goto('/');
+      await page.goto('./');
     }
-    await page.goto('/present/#keep');
+    await page.goto('./present/#keep');
     const step = page.locator('.slide:visible');
     await expect(step).toContainText(order.exception);
     await expect(step).toContainText('1 history write');
-    await expect(step.getByRole('link',{name:'Full example'})).toHaveAttribute('href','/review/#review');
-    await expect(step.getByRole('link',{name:'Review playbook'})).toHaveAttribute('href','/review/');
+    await expect(step.getByRole('link',{name:'Full example'})).toHaveAttribute('href',root + 'review/#review');
+    await expect(step.getByRole('link',{name:'Review playbook'})).toHaveAttribute('href',root + 'review/');
     await step.getByRole('link',{name:'Next'}).press('Enter');
     await expect(step).toHaveAttribute('id','ask');
     await step.getByRole('link',{name:'Previous step'}).press('Enter');
@@ -120,30 +122,31 @@ test.describe('static reference',()=>{
   });
 
   test('deep link, exact brief and portable files', async ({page})=>{
-    await page.goto('/rules/#ns02');
+    await page.goto('./rules/#ns02');
     await expect(page.locator('#ns02')).toBeInViewport();
     for (const rule of catalog.framework.rules) await checkRule(page.locator('#'+rule.id.toLowerCase()),rule);
-    await page.goto('/brief/');
+    await page.goto('./brief/');
     await expect(page.locator('#brief')).toBeVisible();
     expect(await page.locator('#brief').inputValue()).toBe(brief);
     await expect(page.locator('main')).toContainText('no-sheep uninstall codex');
     await expect(page.locator('main')).toContainText('Claude Code');
     for (const file of ['no-sheep-agent.md','anti-slop-explorer.html','anti-slop-catalog.json']) {
-      expect(readFileSync(`dist/${file}`).equals(readFileSync(file))).toBe(true);
+      const response = await page.request.get(file);
+      expect((await response.body()).equals(readFileSync(file)),file).toBe(true);
     }
-    await page.goto('/explorer/');
+    await page.goto('./explorer/');
     await expect(page.locator('article.rule:visible')).toHaveCount(catalog.framework.rules.length);
     for (const rule of catalog.framework.rules) await checkRule(page.locator('#'+rule.id.toLowerCase()),rule);
-    await page.goto('/pdd/');
+    await page.goto('./pdd/');
     await expect(page.locator('main')).toContainText('Counterexamples');
-    await page.goto('/review/');
+    await page.goto('./review/');
     await expect(page.locator('main')).toContainText('saveRecentOrder');
   });
 });
 
 test('brief handoff in both modes', async ({page}) => {
   await captureCopy(page);
-  for (const [path, mode] of [['/implement/', 'Implement'], ['/review/', 'Review only']]) {
+  for (const [path, mode] of [['./implement/', 'Implement'], ['./review/', 'Review only']]) {
     await page.goto(path);
     const prompt = brief.split(`**${mode}**`)[1].split('```text\n')[1].split('\n```')[0];
     expect(await page.locator('main pre code').first().textContent()).toBe(prompt);
@@ -157,16 +160,17 @@ test('brief handoff in both modes', async ({page}) => {
   expect(await page.locator('#brief').evaluate(t => t.value.slice(t.selectionStart,t.selectionEnd))).toBe(brief);
 });
 
-test('present an order review', async ({page}) => {
+test('present an order review', async ({page,baseURL}) => {
+  const root = new URL(baseURL).pathname;
   await captureCopy(page);
-  await page.goto('/');
+  await page.goto('./');
   await page.getByRole('link',{name:'Present',exact:true}).click();
   const slide = page.locator('.slide:visible');
   await expect(slide).toContainText('delete line 21');
   await expect(slide.locator('.annotation')).toHaveCount(0);
   for (const step of ['remove','keep','ask']) {
     await page.keyboard.press('ArrowRight');
-    await expect(page).toHaveURL(`/present/#${step}`);
+    await expect(page).toHaveURL(`./present/#${step}`);
     await expect(slide).toBeFocused();
     await expect(slide.locator('[data-case]')).toHaveAttribute('data-case',step);
     expect(await slide.locator('code').allTextContents()).toEqual(proposal);
@@ -178,21 +182,25 @@ test('present an order review', async ({page}) => {
   await expect(slide).toContainText(order.exception);
   await expect(page.getByRole('link',{name:'Skip to content'})).toHaveAttribute('href','#keep');
   await page.keyboard.press('End');
-  await expect(slide.getByRole('link',{name:'Review your diff'})).toHaveAttribute('href','/review/');
-  await expect(slide.getByRole('link',{name:'Plan a pilot'})).toHaveAttribute('href','/pilot/');
+  await expect(slide.getByRole('link',{name:'Review your diff'})).toHaveAttribute('href',root + 'review/');
+  await expect(slide.getByRole('link',{name:'Plan a pilot'})).toHaveAttribute('href',root + 'pilot/');
   await page.keyboard.press('Home');
   await expect(slide).toHaveAttribute('id','question');
   await slide.getByRole('link',{name:'Step 3',exact:true}).click();
   await expect(slide).toHaveAttribute('id','keep');
   await expect(slide.getByRole('link',{name:'Step 3',exact:true})).toHaveAttribute('aria-current','step');
   await page.keyboard.press('Escape');
-  await expect(page).toHaveURL('/');
+  await expect(page).toHaveURL('./');
 });
 
-test('homepage references and preview', async ({page}) => {
-  await page.goto('/');
+test('homepage references and preview', async ({page,baseURL}) => {
+  const root = new URL(baseURL).pathname;
+  await page.goto('./');
   const image = await page.locator('meta[property="og:image"]').getAttribute('content');
-  const response = await page.request.get(image);
+  const published = process.env.NO_SHEEP_PAGES_URL?.replace(/\/$/, '') ?? '';
+  expect(image).toBe(published + '/order-preview.png');
+  if (published) await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href',published + '/');
+  const response = await page.request.get('order-preview.png');
   expect(response.headers()['content-type']).toContain('image/png');
   const png = await response.body();
   expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200,630]);
@@ -201,12 +209,39 @@ test('homepage references and preview', async ({page}) => {
     if (width === 320) await page.getByRole('button',{name:'Menu'}).click();
     const header = page.getByRole('banner');
     await expect(header.getByRole('button',{name:'Search'})).toBeVisible();
-    for (const path of ['/brief/', '/pdd/', '/rules/', '/explorer/']) {
-      await expect(header.locator(`a[href="${path}"]:visible`)).toHaveCount(1);
+    for (const path of ['brief/', 'pdd/', 'rules/', 'explorer/']) {
+      await expect(header.locator(`a[href="${root}${path}"]:visible`)).toHaveCount(1);
     }
     await fits(page);
   }
   await page.getByRole('banner').getByRole('link',{name:'Playbooks'}).click();
   await expect(page.locator('#pages')).toBeHidden();
   await expect(page.locator('#task-heading')).toBeInViewport();
+});
+
+test('project assets, search and offline download', async ({page,baseURL}, testInfo) => {
+  const root = new URL(baseURL).pathname;
+  if (root !== '/') expect((await page.request.get('/brief/')).status()).toBe(404);
+  const loaded = new Set();
+  page.on('response', response => {
+    if (response.ok()) loaded.add(response.url());
+  });
+  await page.goto('./');
+  await page.evaluate(() => document.fonts.ready);
+  for (const file of ['sheep.svg','pasture.png','fonts/geist-latin.woff2']) {
+    expect(loaded).toContain(baseURL + file);
+  }
+  await page.getByRole('button',{name:'Search'}).click();
+  const dialog = page.getByRole('dialog',{name:'Search'});
+  await dialog.getByPlaceholder('Search').fill('Rule explorer');
+  await dialog.locator(`a[href="${root}explorer/"]`).click();
+  await expect(page).toHaveURL('./explorer/');
+  const download = page.waitForEvent('download');
+  await page.getByRole('link',{name:'download the offline explorer'}).click();
+  const file = testInfo.outputPath('anti-slop-explorer.html');
+  await (await download).saveAs(file);
+  expect(readFileSync(file).equals(readFileSync('anti-slop-explorer.html'))).toBe(true);
+  await page.context().setOffline(true);
+  await page.goto(pathToFileURL(file).href);
+  await checkFilters(page);
 });

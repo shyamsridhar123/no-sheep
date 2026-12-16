@@ -1,0 +1,68 @@
+name: Publish GitHub Pages
+on:
+  workflow_dispatch:
+    inputs:
+      approved_sha:
+        description: Full main SHA cleared by the release owner for public Pages hosting
+        type: string
+        required: true
+permissions: {}
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pages: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.21.0'
+          cache: npm
+      - name: Refuse an unapproved revision or open v0.1.0 gates
+        env:
+          APPROVED_SHA: ${{ inputs.approved_sha }}
+        run: |
+          test "$GITHUB_REF" = refs/heads/main
+          test "$APPROVED_SHA" = "$GITHUB_SHA"
+          node --input-type=module <<'JS'
+          import { readFileSync } from 'node:fs';
+          const gates = readFileSync('CHANGELOG.md','utf8').split(/^## Release gates$/m)[1]
+            ?.split(/^## /m)[0].match(/^- .+$/gm);
+          if (gates?.length !== 9 || !gates.every(line => line.startsWith('- [x] '))) {
+            throw Error('Missing, changed or incomplete release checklist. See CHANGELOG.md.');
+          }
+          JS
+      - id: pages
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - name: Verify the exact Pages build
+        env:
+          NO_SHEEP_PAGES_URL: ${{ steps.pages.outputs.base_url }}
+        run: |
+          test -n "$NO_SHEEP_PAGES_URL"
+          npm ci
+          npx playwright install --with-deps chromium
+          npm run verify
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: dist-pages
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

@@ -2,15 +2,16 @@
 import { createMarkdownProcessor } from '@astrojs/markdown-remark';
 import { guideSection } from '../guide.js';
 import brief from '../../no-sheep-agent.md?raw';
+const base = import.meta.env.BASE_URL;
 const {from,to} = Astro.props;
 const pdd = brief.split('## Proof-Driven Development')[1]?.split('## Only when contributing')[0];
 if (!pdd) throw Error('Missing PDD instructions');
 const markdown = (from === 'evidence-budget' ? pdd : '') + guideSection(from,to);
-const source = markdown.replaceAll('](no-sheep-agent.md)', '](/brief/)')
-  .replace(/\]\(((?:anti-slop|pdd-kit|antithesis)-[\w-]+\.(?:md|html|json))\)/g, '](/$1)')
-  .replaceAll('](BACKLOG.md#ns-104)', '](/pdd/)')
+const source = markdown.replaceAll('](no-sheep-agent.md)', `](${base}brief/)`)
+  .replace(/\]\(((?:anti-slop|pdd-kit|antithesis)-[\w-]+\.(?:md|html|json))\)/g, `](${base}$1)`)
+  .replaceAll('](BACKLOG.md#ns-104)', `](${base}pdd/)`)
   .replaceAll('](BACKLOG.md#', '](https://github.com/shyamsridhar123/no-sheep/blob/main/BACKLOG.md#')
-  .replace(/\]\(#(experiment|examples)\)/g, '](/guide/#$1)');
+  .replace(/\]\(#(experiment|examples)\)/g, `](${base}guide/#$1)`);
 const processor = await createMarkdownProcessor({syntaxHighlight:false,smartypants:false});
 const {code} = await processor.render(source);
 ---

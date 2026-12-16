@@ -2,7 +2,9 @@ import { defineConfig } from '@playwright/test';
 
 // Never reuse a developer’s running demo (4387) as evidence for a different checkout.
 const port = 4388;
-const baseURL = `http://127.0.0.1:${port}`;
+const pages = process.env.NO_SHEEP_PAGES_URL;
+const prefix = pages ? new URL(pages).pathname.replace(/\/$/, '') : '';
+const baseURL = `http://127.0.0.1:${port}${prefix}/`;
 
 export default defineConfig({
   testDir: './tests',

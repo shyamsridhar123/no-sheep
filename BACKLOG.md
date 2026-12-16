@@ -474,8 +474,9 @@ Checks here record local implementation, not sign-off. See [how to rehearse the 
 
 ### NS-605 · P2 · Rehearse GitHub Pages delivery locally
 
-- [ ] Preview the [Astro/Starlight build](#ns-406) at both the root and a Pages-style project path. Check navigation, search, assets, shared steps, rule anchors and portable downloads.
-- [ ] Document the release owner’s version, revision and rollback checks. Link only a matching approved [bundle](#ns-404), never a CI artifact or an old local ZIP.
+- [x] Preview the [Astro/Starlight build](#ns-406) at both the root and the `/no-sheep/` project path. Check navigation, search, assets, shared steps, rule anchors and portable downloads.
+- [x] Document [version, revision and rollback checks](CONTRIBUTING.md#github-pages--ns-605) for the release owner. Keep PRs and pushes review-only.
+- [ ] Verify the matching approved [bundle](#ns-404) before linking it, never a CI artifact or an old local ZIP. The brief must work without a bundle.
 
 **Required PDD acceptance** ([NS-104](#ns-104)) — A root-only preview can hide a broken `/brief/` link under a project path. An unavailable bundle must not block copying the brief.
 

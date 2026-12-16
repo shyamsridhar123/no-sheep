@@ -3,6 +3,7 @@ import { Icon } from '@astrojs/starlight/components';
 import { cases, firstLine, lines, rule } from '../order.js';
 import OrderDiff from './OrderDiff.astro';
 
+const base = import.meta.env.BASE_URL;
 const [remove, keep, ask] = cases;
 const steps = [
   {
@@ -44,12 +45,12 @@ const steps = [
           {next ? (
             <div class="actions">
               <a class="action primary" href={`#${steps[i+1].id}`}>{next} <Icon name="right-arrow" class="forward" /></a>
-              {scenario && i > 0 && <a href="/review/">Review playbook</a>}
+              {scenario && i > 0 && <a href={base + 'review/'}>Review playbook</a>}
             </div>
           ) : (
             <div class="actions">
-              <a class="action primary" href="/review/">Review your diff <Icon name="right-arrow" class="forward" /></a>
-              <a class="action" href="/pilot/">Plan a pilot</a>
+              <a class="action primary" href={base + 'review/'}>Review your diff <Icon name="right-arrow" class="forward" /></a>
+              <a class="action" href={base + 'pilot/'}>Plan a pilot</a>
             </div>
           )}
           {i === 0 && <p class="hint"><kbd>←</kbd> <kbd>→</kbd> Change step <kbd>Esc</kbd> Exit tour</p>}
@@ -58,9 +59,9 @@ const steps = [
           <div class="lab"><OrderDiff scenario={scenario} question={id === 'question'} /></div>
         ) : (
           <div class="recap">
-            <h3><a href="/rules/#ns01">{rule.id} · {rule.title}</a></h3>
+            <h3><a href={base + 'rules/#ns01'}>{rule.id} · {rule.title}</a></h3>
             {cases.map(c => <a href={`#${c.id}`}><strong>{c.decision}</strong><span>{c.check}</span></a>)}
-            <a href="/review/#review">Full example <Icon name="right-arrow" class="forward" /></a>
+            <a href={base + 'review/#review'}>Full example <Icon name="right-arrow" class="forward" /></a>
           </div>
         )}
       </div>
@@ -114,7 +115,7 @@ const steps = [
     if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.target instanceof HTMLSelectElement) return;
     const slide = active();
     const index = slides.indexOf(slide);
-    if (e.key === 'Escape') return location.assign('/');
+    if (e.key === 'Escape') return location.assign(import.meta.env.BASE_URL);
     let destination: HTMLElement | undefined;
     switch (e.key) {
       case 'Home': destination = slides[0]; break;

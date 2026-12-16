@@ -19,7 +19,7 @@ if (mode && !prompt) throw Error(`Missing ${mode} prompt in the portable brief`)
     <button class="action primary" type="button" hidden>
       <Icon name="document" size="1.2rem"/> Copy agent brief
     </button>
-    <a href="/no-sheep-agent.md">Open Markdown <Icon name="external" /></a>
+    <a href={import.meta.env.BASE_URL + 'no-sheep-agent.md'}>Open Markdown <Icon name="external" /></a>
     <span role="status"></span>
   </div>
   <details open={!mode}>

@@ -10,6 +10,7 @@ Target: **v0.1.0**. Development build only; no tag or published bundle.
 - Added static Astro/Starlight documentation with MDX, a progressively enhanced explorer and a selectable Markdown brief (#16).
 - Added local verification, a GitHub Actions candidate workflow (#17) and an independent advisory review pipeline. No deployment.
 - Implemented the [order-history example, task playbooks and team tour](BACKLOG.md#ns-601) locally (NS-601–603). The homepage, presentation and link image use the same diff. Switching requests keeps line 21 in place, the playbooks highlight when to stop, and presenters can jump to a numbered step. The teammate walkthrough and public launch remain separate.
+- Added [Pages project-path checks and a manual publishing workflow](CONTRIBUTING.md#github-pages--ns-605) (NS-605). PRs and pushes verify only. Publication still requires release-owner clearance.
 
 ## Release gates
 
