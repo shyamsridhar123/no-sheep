@@ -21,6 +21,7 @@ if (from === 'recipes') {
 }
 const source = markdown.replaceAll('](no-sheep-agent.md)', '](/brief/)')
   .replace(/\]\(((?:anti-slop|pdd-kit|antithesis)-[\w-]+\.(?:md|html|json))\)/g, '](/$1)')
+  .replaceAll('](https://github.com/shyamsridhar123/no-sheep/issues/14)', '](/pdd/)')
   .replaceAll('](BACKLOG.md#ns-104)', '](/pdd/)')
   .replace(/\]\(#(experiment|examples)\)/g, '](/guide/#$1)');
 const processor = await createMarkdownProcessor({syntaxHighlight:false,smartypants:false});
