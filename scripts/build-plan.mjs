@@ -9,7 +9,11 @@ export const steps = [
 ];
 
 export function hasEvidence(build) {
-  if (!build.clean || !build.finished || !Array.isArray(build.steps)) return false;
+  if (build?.clean !== true || !Array.isArray(build.steps)) return false;
+  for (const time of [build.started, build.finished]) {
+    if (typeof time !== 'string' || !Number.isFinite(Date.parse(time)) || new Date(time).toISOString() !== time) return false;
+  }
+  if (Date.parse(build.started) > Date.parse(build.finished)) return false;
   const count = build.steps.length;
   if (count === 0 || count > steps.length) return false;
   if (!build.steps.every((step,i) => step?.name === steps[i][0])) return false;

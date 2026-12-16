@@ -4,8 +4,11 @@ import { steps, hasEvidence } from '../scripts/build-plan.mjs';
 
 test('advisory reviews require complete passes or an observed failing step', () => {
   const results = steps.map(([name]) => ({name, exit:0}));
-  const build = {clean:true, finished:new Date(), status:'passed', steps:results};
+  const build = {clean:true, started:'2026-12-16T10:00:00.000Z', finished:'2026-12-16T10:00:01.000Z', status:'passed', steps:results};
   assert.ok(hasEvidence(build));
+  for (const bad of [{clean:'false'}, {finished:'not a date'}, {started:null}, {started:build.finished, finished:build.started}]) {
+    assert.ok(!hasEvidence({...build,...bad}));
+  }
   assert.ok(!hasEvidence({...build, steps:[]}));
   assert.ok(!hasEvidence({...build, steps:results.filter(s => s.name !== 'Browser parity')}));
   assert.ok(!hasEvidence({...build, steps:results.toReversed()}));
