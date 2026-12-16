@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { realpathSync } from 'node:fs';
+import { lstatSync, realpathSync } from 'node:fs';
 import { relative } from 'node:path';
 
 // Status may omit skip-worktree (S) and assume-unchanged (lowercase) entries.
@@ -25,4 +25,17 @@ export function checkoutRoot() {
 export function clean() {
   return execFileSync('git', ['status', '--porcelain', '--untracked-files=normal', '--ignore-submodules=none']).length === 0 &&
     !hasHiddenEntries();
+}
+
+// Never follow pre-existing links when saving local evidence in a trusted checkout.
+export function checkDirectory(dir) {
+  if (!lstatSync(dir).isDirectory()) throw Error('Expected unlinked evidence directory');
+}
+
+export function evidenceFile() {
+  checkDirectory('.monitor');
+  const file = '.monitor/build.json';
+  const entry = lstatSync(file, { throwIfNoEntry: false });
+  if (entry && (!entry.isFile() || entry.nlink !== 1)) throw Error('Expected unlinked evidence file');
+  return file;
 }

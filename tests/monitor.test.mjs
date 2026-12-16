@@ -173,3 +173,13 @@ test('refuses unexpected private fields in local evidence before launching a cli
     for (const role of roles) assert.ok(!existsSync(join(root, `${role}.json`)));
   }
 });
+
+test('refuses a linked revision directory before writing or launching clients', t => {
+  const { cwd, root, temp, revision, run } = fixture(t);
+  symlinkSync(temp, join(cwd, '.monitor', revision), 'junction');
+  const result = run();
+  assert.equal(result.status, 1, result.stderr);
+  assert.match(result.stderr, /Expected unlinked evidence/);
+  assert.deepEqual(readdirSync(temp), []);
+  for (const role of roles) assert.ok(!existsSync(join(root, role + '.json')));
+});

@@ -1,4 +1,4 @@
-import { checkoutRoot, clean, hasHiddenEntries } from './checkout.mjs';
+import { checkoutRoot, clean, evidenceFile, hasHiddenEntries } from './checkout.mjs';
 import { steps } from './build-plan.mjs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -15,7 +15,7 @@ function checkRevision() {
   }
 }
 mkdirSync('.monitor',{recursive:true});
-const record = () => writeFileSync('.monitor/build.json',JSON.stringify(build,null,2)+'\n');
+const record = () => writeFileSync(evidenceFile(),JSON.stringify(build,null,2)+'\n');
 record();
 console.log(`Verifying ${revision}${build.clean ? '' : ' (working tree only)'}`);
 process.env.ASTRO_TELEMETRY_DISABLED = '1';

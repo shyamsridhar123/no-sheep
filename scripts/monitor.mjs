@@ -1,4 +1,4 @@
-import { checkoutRoot, clean } from './checkout.mjs';
+import { checkDirectory, checkoutRoot, clean, evidenceFile } from './checkout.mjs';
 import { hasEvidence } from './build-plan.mjs';
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmdirSync, statSync, writeFileSync } from 'node:fs';
@@ -9,12 +9,12 @@ import { delimiter, isAbsolute, join, relative, sep } from 'node:path';
 if ('CI' in process.env || 'GITHUB_ACTIONS' in process.env) throw Error('Local reviews only');
 const checkout = checkoutRoot();
 const git = (...args) => execFileSync('git', args, {encoding:'utf8'}).trim();
-const snapshot = readFileSync('.monitor/build.json','utf8');
+const snapshot = readFileSync(evidenceFile(),'utf8');
 const build = JSON.parse(snapshot);
 function checkRevision() {
   if (!hasEvidence(build) ||
       git('rev-parse','HEAD') !== build.revision || !clean() ||
-      snapshot !== readFileSync('.monitor/build.json','utf8')) {
+      snapshot !== readFileSync(evidenceFile(),'utf8')) {
     throw Error('Stale, dirty or incomplete build. Commit locally and rerun npm run verify.');
   }
 }
@@ -48,9 +48,12 @@ for (const entry of git('ls-tree','-z',build.revision,'--','src/','tests/').spli
   const source = entry.match(/^100(?:644|755) blob \w+\t((?:src|tests)\/[^/]+\.rs)$/);
   if (source) rustFiles.push(source[1]);
 }
-const dir = join('.monitor',build.revision,Date.now().toString());
-mkdirSync(dir,{recursive:true});
-writeFileSync(join(dir,'build.json'),snapshot);
+const parent = join('.monitor', build.revision);
+mkdirSync(parent, {recursive:true});
+checkDirectory(parent);
+const dir = join(parent, Date.now().toString());
+mkdirSync(dir);
+writeFileSync(join(dir,'build.json'),snapshot,{flag:'wx'});
 console.log(`Advisory reviews: ${dir}`);
 async function review([name, assignment]) {
   if (!client) throw Error(`${program} not found on PATH`);
@@ -128,6 +131,8 @@ const sections=reviews.map((r,i)=>{
   return `## ${Object.keys(roles)[i]} · incomplete\n\n${r.reason.message}`;
 });
 const report=`# Advisory build review · ${build.revision}\n\nBuild: ${build.status}. Not release approval.\n\n${sections.join('\n\n')}\n`;
-writeFileSync(join(dir,'review.md'),report);
+checkDirectory(parent);
+checkDirectory(dir);
+writeFileSync(join(dir,'review.md'),report,{flag:'wx'});
 console.log(report);
 if (build.status!=='passed') process.exitCode=1;

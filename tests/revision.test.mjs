@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, linkSync, mkdtempSync, renameSync, symlinkSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -143,3 +143,24 @@ test('Git display preferences cannot hide untracked build inputs', t => {
   assert.equal(during.build.status, 'invalidated');
   assert.equal(during.build.steps.length, 1);
 });
+
+for (const target of ['directory', 'file']) {
+  test(`verification refuses a linked evidence ${target} without touching the original`, t => {
+    const { cwd, env } = verify(t, [unchanged]);
+    const dir = join(cwd, '.monitor');
+    const file = join(dir, 'build.json');
+    const original = join(cwd, '.git', 'saved');
+    if (target === 'directory') {
+      renameSync(dir, original);
+      symlinkSync(original, dir, 'junction');
+    } else {
+      renameSync(file, original);
+      linkSync(original, file);
+    }
+    const before = readFileSync(file);
+    const result = spawnSync(process.execPath, ['verify.mjs'], { cwd, env, encoding: 'utf8' });
+    assert.equal(result.status, 1, result.stderr);
+    assert.match(result.stderr, /Expected unlinked evidence/);
+    assert.deepEqual(readFileSync(file), before);
+  });
+}
