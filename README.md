@@ -16,7 +16,7 @@ The v0.1.0 CLI targets Linux and Windows. Run `cargo build --locked --release` i
 
 ### Try one review
 
-Use `--staged` to review the index against HEAD. For committed changes since the common ancestor with local `main`, use `--base main` instead (requires Git with `--attr-source`). In the [order history example](anti-slop-field-guide.md#review), keep the formatter. Remove a history write on render, keep it once on open if required, or ask when the contract is unclear.
+Use `--staged` to review the index against HEAD. For committed changes since the common ancestor with local `main`, use `--base main` instead (requires full history and Git with `--attr-source`). In the [order history example](anti-slop-field-guide.md#review), keep the formatter. Remove a history write on render, keep it once on open if required, or ask when the contract is unclear.
 
 With a staged change, try this **PowerShell 7** handoff. Keep the packet local: it includes your patch. Inspect it before sharing with your chosen reviewer.
 

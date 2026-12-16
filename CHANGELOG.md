@@ -4,6 +4,7 @@
 
 Target: **v0.1.0**. Development build only; no tag or published bundle.
 
+- Local `--base` now rejects shallow history like PR review; `--staged` still works. PR questions must point to added lines (NS-507). Verification and monitoring reject linked evidence destinations (#17).
 - The PR check compares both packets with Git's unique merge base, files, patch and scoped instruction identities (NS-507). CLI questions now require a bundled rule before using the question budget (NS-508). No change to candidate membership.
 - Added keyboard family selection, desktop no-JS checks and literal recipe diffs with protected caller examples on the review page (#5, #11, #16).
 - The standalone explorer no longer imports or exports host widget state. Tab enters the selected panel directly; arrows switch tabs. Browser checks now exercise keyboard-only search entry on the site (#11, #16).
