@@ -2,6 +2,7 @@ use super::git;
 use std::{env, fs, path::Path};
 
 pub struct Change {
+    pub base_tip: Option<String>,
     pub from: String,
     pub to: String,
     pub files: Vec<String>,
@@ -61,6 +62,7 @@ pub fn select(base: Option<&str>) -> Result<Change, String> {
     let head = info
         .strip_prefix("true\n")
         .ok_or("expected a Git worktree")?;
+    let mut base_tip = None;
     let (from, to) = match base {
         None if head.is_empty() => ("empty".to_owned(), "index".to_owned()),
         None => (oid(head)?.to_owned(), "index".to_owned()),
@@ -97,6 +99,7 @@ pub fn select(base: Option<&str>) -> Result<Change, String> {
                 &format!("{base}^{{commit}}"),
             ])
             .map_err(|e| format!("invalid local base: {e}"))?;
+            base_tip = Some(oid(&rev)?.to_owned());
             let bases = git(&["merge-base", "--all", oid(&rev)?, head])
                 .map_err(|e| format!("cannot find a common ancestor: {e}"))?;
             let fork = oid(&bases).map_err(|_| "expected a unique merge base")?;
@@ -140,6 +143,7 @@ pub fn select(base: Option<&str>) -> Result<Change, String> {
     };
     let (files, patch) = parse(&output)?;
     Ok(Change {
+        base_tip,
         from,
         to,
         files,

@@ -5,7 +5,7 @@ use serde::{
     de::{MapAccess, Visitor, value::MapAccessDeserializer},
 };
 use serde_json::{Value, json};
-use std::{collections::HashMap, fs::File, io::Read, path::Path};
+use std::collections::HashMap;
 
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -153,24 +153,12 @@ fn validate_findings(
     Ok(unique)
 }
 
-pub fn validate(path: &Path, packet: &Value, change: &Change) -> Result<Value, String> {
-    const LIMIT: u64 = 1024 * 1024;
+pub fn validate(bytes: &[u8], packet: &Value, change: &Change) -> Result<Value, String> {
     if change.files.is_empty() {
         return Err("no changes to review".into());
     }
-    let file = File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    if !file.metadata().map_err(|e| e.to_string())?.is_file() {
-        return Err("expected a regular result file".into());
-    }
-    let mut bytes = Vec::new();
-    file.take(LIMIT + 1)
-        .read_to_end(&mut bytes)
-        .map_err(|e| e.to_string())?;
-    if bytes.len() as u64 > LIMIT {
-        return Err("review result exceeds 1 MiB".into());
-    }
     let decision: Decision =
-        serde_json::from_slice(&bytes).map_err(|e| format!("invalid review result: {e}"))?;
+        serde_json::from_slice(bytes).map_err(|e| format!("invalid review result: {e}"))?;
     let (version, id) = match &decision {
         Decision::Ask {
             version,
@@ -218,6 +206,7 @@ pub fn validate(path: &Path, packet: &Value, change: &Change) -> Result<Value, S
         "version",
         "evidenceId",
         "scope",
+        "baseTip",
         "from",
         "to",
         "intent",
@@ -225,6 +214,9 @@ pub fn validate(path: &Path, packet: &Value, change: &Change) -> Result<Value, S
         "indexFingerprint",
     ] {
         report[field] = packet[field].clone();
+    }
+    if let Some(pr) = packet.get("pullRequest") {
+        report["pullRequest"] = pr.clone();
     }
     Ok(report)
 }

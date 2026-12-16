@@ -1,0 +1,25 @@
+# Only a read-only evidence check. Never invoke a model, upload the packet or post a review.
+name: PR evidence (advisory)
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+permissions:
+  contents: read
+concurrency:
+  group: pr-evidence-${{ github.event.number }}
+  cancel-in-progress: true
+jobs:
+  evidence:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Compare PR and local evidence without publishing code
+        run: |
+          cargo build --locked --release
+          node scripts/pr-evidence.mjs

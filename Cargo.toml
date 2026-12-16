@@ -24,3 +24,7 @@ path = "tests/attributes.rs"
 [[test]]
 name = "install"
 path = "tests/install.rs"
+
+[[test]]
+name = "pr"
+path = "tests/pr.rs"
