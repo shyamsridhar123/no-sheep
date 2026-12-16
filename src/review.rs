@@ -64,9 +64,6 @@ impl Event {
         {
             return Err("expected a positive PR number and full commit IDs".into());
         }
-        if crate::git(&["rev-parse", "--is-shallow-repository"])?.trim() != "false" {
-            return Err("PR review requires complete Git history".into());
-        }
         Ok(event)
     }
     fn base(&self) -> &str {

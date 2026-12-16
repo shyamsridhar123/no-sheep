@@ -67,6 +67,9 @@ pub fn select(base: Option<&str>) -> Result<Change, String> {
         None if head.is_empty() => ("empty".to_owned(), "index".to_owned()),
         None => (oid(head)?.to_owned(), "index".to_owned()),
         Some(base) => {
+            if git(&["rev-parse", "--is-shallow-repository"])?.trim() != "false" {
+                return Err("Base or PR review requires complete Git history".into());
+            }
             let head = oid(head).map_err(|_| "expected a committed HEAD")?;
             // Plain rev-parse can silently prefer a tag over a same-named branch.
             let name;
