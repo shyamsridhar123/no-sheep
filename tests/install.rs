@@ -46,6 +46,24 @@ impl Repo {
         assert_eq!(out.status.code(), Some(code), "{args:?}: {out:?}");
         String::from_utf8(out.stdout).unwrap()
     }
+
+    fn blob(&self, text: &str) -> String {
+        fs::write(self.0.join("hash-input"), text).unwrap();
+        self.run("git", &["hash-object", "--no-filters", "hash-input"], 0)
+            .trim_end()
+            .to_owned()
+    }
+
+    fn refuse(&self, client: &str, file: &str, text: &str) {
+        let path = self.0.join(file);
+        fs::write(&path, text).unwrap();
+        for action in ["uninstall", "install"] {
+            for args in [&[action, client][..], &[action, client, "--apply"]] {
+                self.run(CLI, args, 1);
+                assert_eq!(fs::read_to_string(&path).unwrap(), text);
+            }
+        }
+    }
 }
 
 #[test]
@@ -56,6 +74,123 @@ fn codex_round_trip() {
 #[test]
 fn claude_round_trip() {
     round_trip("claude", "CLAUDE.md", "AGENTS.md");
+}
+
+const OLD: &str = "From [NO-SHEEP.md](NO-SHEEP.md):\n\n# No-Sheep · Coding instructions\n\nPrior portable guidance.";
+
+fn current_reference() -> String {
+    let portable = include_str!("../no-sheep-agent.md")
+        .split_once("## Only when contributing to No-Sheep")
+        .unwrap()
+        .0
+        .trim();
+    format!("From [NO-SHEEP.md](NO-SHEEP.md):\n\n{portable}")
+}
+
+// Build the on-disk record independently of the CLI and its bundled brief.
+fn codex_v2(repo: &Repo, original: Option<&str>, reference: &str) -> String {
+    let (prefix, owner) = match original {
+        None => (String::new(), "created".to_owned()),
+        Some(text) => (format!("{text}\n\n"), repo.blob(text)),
+    };
+    let id = repo.blob(&format!("{owner}\n{reference}"));
+    format!("{prefix}<!-- no-sheep:v2 codex {owner} {id} -->\n{reference}\n<!-- /no-sheep -->\n")
+}
+
+#[test]
+fn upgraded_codex_previews_and_removes_the_exact_previous_projection() {
+    let repo = Repo::new();
+    let path = repo.0.join("AGENTS.md");
+    let brief = repo.0.join(BRIEF);
+    fs::write(&brief, "prior brief").unwrap();
+    for original in [None, Some(""), Some("café\r\n東京")] {
+        let old = codex_v2(&repo, original, OLD);
+        fs::write(&path, &old).unwrap();
+        let preview = repo.run(CLI, &["uninstall", "codex"], 0);
+        let suffix = old.strip_prefix(original.unwrap_or_default()).unwrap();
+        assert_eq!(
+            preview,
+            format!("Preview only: remove from AGENTS.md (use --apply to confirm)\n{suffix}\n")
+        );
+        assert_eq!(fs::read_to_string(&path).unwrap(), old);
+        repo.run(CLI, &["uninstall", "codex", "--apply"], 0);
+        match original {
+            Some(text) => assert_eq!(fs::read(&path).unwrap(), text.as_bytes()),
+            None => assert!(!path.try_exists().unwrap()),
+        }
+        assert_eq!(fs::read(&brief).unwrap(), b"prior brief");
+    }
+}
+
+#[test]
+fn stale_codex_is_not_silently_kept_or_migrated() {
+    let repo = Repo::new();
+    let path = repo.0.join("AGENTS.md");
+    repo.run(CLI, &["init"], 0);
+    let old = codex_v2(&repo, None, OLD);
+    fs::write(&path, &old).unwrap();
+    for args in [&["install", "codex"][..], &["install", "codex", "--apply"]] {
+        repo.run(CLI, args, 1);
+        assert_eq!(fs::read_to_string(&path).unwrap(), old);
+    }
+    repo.run(CLI, &["uninstall", "codex", "--apply"], 0);
+    assert!(!path.try_exists().unwrap());
+}
+
+#[test]
+fn codex_rejects_edited_or_ambiguous_previous_projections() {
+    let repo = Repo::new();
+    repo.run(CLI, &["init"], 0);
+    let refuse = |text: &str| repo.refuse("codex", "AGENTS.md", text);
+    let old = codex_v2(&repo, Some("keep me"), OLD);
+    refuse(&old.replace("keep me", "keep ME"));
+    refuse(&old.replace("Prior", "Other"));
+    let absent = codex_v2(&repo, None, OLD);
+    refuse(&format!(
+        "\n\n{}",
+        absent.replace("created", &repo.blob(""))
+    ));
+    refuse(&old.replace("v2", "v3"));
+    refuse(&format!("{old}more instructions"));
+    refuse(&format!("{old}{old}"));
+    refuse(&codex_v2(
+        &repo,
+        None,
+        &format!("{OLD}\n<!-- /no-sheep -->"),
+    ));
+    refuse(&codex_v2(&repo, None, "user instructions"));
+    refuse(&format!(
+        "<!-- no-sheep:v1 codex created -->\n{OLD}\n<!-- /no-sheep -->\n"
+    ));
+}
+
+#[test]
+fn codex_v1_preserves_current_blocks_and_removes_the_original_link_only_format() {
+    let repo = Repo::new();
+    repo.run(CLI, &["init"], 0);
+    let path = repo.0.join("AGENTS.md");
+    let current = format!(
+        "<!-- no-sheep:v1 codex created -->\n{}\n<!-- /no-sheep -->\n",
+        current_reference()
+    );
+    fs::write(&path, &current).unwrap();
+    repo.run(CLI, &["install", "codex", "--apply"], 0);
+    assert_eq!(fs::read_to_string(&path).unwrap(), current);
+    repo.run(CLI, &["uninstall", "codex", "--apply"], 0);
+    assert!(!path.try_exists().unwrap());
+
+    repo.refuse(
+        "codex",
+        "AGENTS.md",
+        &current.replace("\n<!-- /no-sheep", "!\n<!-- /no-sheep"),
+    );
+
+    // Frozen output of 0c53b9f for a previously absent AGENTS.md.
+    let link = "<!-- no-sheep:v1 codex created -->\nBefore implementing or reviewing a change, read NO-SHEEP.md at the repository root and apply its portable instructions.\n<!-- /no-sheep -->\n";
+    fs::write(&path, link).unwrap();
+    assert!(repo.run(CLI, &["uninstall", "codex"], 0).contains(link));
+    repo.run(CLI, &["uninstall", "codex", "--apply"], 0);
+    assert!(!path.try_exists().unwrap());
 }
 
 fn round_trip(client: &str, file: &str, other: &str) {
@@ -99,11 +234,7 @@ fn round_trip(client: &str, file: &str, other: &str) {
         let installed = fs::read_to_string(&path).unwrap();
         assert!(installed.contains(BRIEF) && installed.contains(original.unwrap_or_default()));
         if client == "codex" {
-            let portable = include_str!("../no-sheep-agent.md")
-                .split_once("## Only when contributing to No-Sheep")
-                .unwrap()
-                .0;
-            assert!(installed.contains(portable.trim()));
+            assert_eq!(installed, codex_v2(&repo, original, &current_reference()));
             assert!(!installed.contains("## Only when contributing to No-Sheep"));
         }
         run(&["install", client, "--apply"]);
@@ -145,15 +276,7 @@ fn manual_references_and_edited_blocks_are_not_owned() {
         let repo = Repo::new();
         repo.run(CLI, &["init"], 0);
         let path = repo.0.join(file);
-        let refuse = |text: &str| {
-            fs::write(&path, text).unwrap();
-            for action in ["uninstall", "install"] {
-                for args in [&[action, client][..], &[action, client, "--apply"]] {
-                    repo.run(CLI, args, 1);
-                    assert_eq!(fs::read_to_string(&path).unwrap(), text);
-                }
-            }
-        };
+        let refuse = |text: &str| repo.refuse(client, file, text);
         refuse("Read [local guidance](NO-SHEEP.md).\n");
         fs::remove_file(&path).unwrap();
         repo.run(CLI, &["install", client, "--apply"], 0);

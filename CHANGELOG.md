@@ -4,7 +4,14 @@
 
 Target: **v0.1.0**. Development build only; no tag or published bundle.
 
-- Implemented the [developer workflow](BACKLOG.md#developer-tool) through NS-506 under [ADR-002](docs/adr/002-developer-tool.md): portable setup, scoped Git evidence, explicit reviewer-result validation, reversible Codex and Claude Code integration and offline rehearsal. No automatic reviewer, edits to application code or release approval.
+- The standalone explorer no longer imports or exports host widget state. Tab enters the selected panel directly; arrows switch tabs. Browser checks now exercise keyboard-only search entry on the site (#11, #16).
+- Verification, packaging and monitoring reject Git index flags that hide tracked changes. Browser checks run separately from the developer preview (#17).
+- Proposed [ADR-003](docs/adr/003-experimental-agent-review.md) for independent agent assessment of one experimental v0.1.0 pilot. No change to release gates or approval status.
+- Hardened checkout and Cargo host selection, isolated advisory sessions and stripped directory hints from reviewer launches (#17, NS-509). Added keyboard and empty-filter recovery checks for both explorers (#11, #16). Verification now checks [worksheet coverage](docs/release/0.1.0-readiness.md) separately from approval (NS-511).
+- Added [read-only PR parity](.github/workflows/pr-evidence.yml), JS/TS rethrow and repeated-comment questions, and one explicitly authorized Codex or Claude Code review with no automatic fallback (NS-507–509). Base-tip binding changes packet identities; regenerate pending packets before submitting decisions.
+- Added cross-version client removal, revision-bound development archives, extraction controls and a Linux and Windows CI matrix (NS-510). [All twelve release decisions](docs/release/0.1.0-readiness.md) remain on hold (NS-511).
+- Implemented the [developer workflow](BACKLOG.md#developer-tool) through NS-506 under [ADR-002](docs/adr/002-developer-tool.md): portable setup, scoped Git evidence, explicit reviewer-result validation, reversible Codex and Claude Code integration and offline rehearsal. No implicit review, application edits or release approval.
+- The portable review prompt now asks for preserved behavior and separates proposed checks from observed results (#4). Older installations need the [manual brief upgrade](CONTRIBUTING.md#client-setup-and-proof--ns-505) rather than overwriting local changes.
 - Revised the portable proof guidance for option boundaries, scaling and review effort (#7, #14).
 - Added a read-only Rust catalog checker (#15), deterministic offline refresh and rule filtering (#11).
 - Added static Astro/Starlight documentation with MDX, a progressively enhanced explorer and a selectable Markdown brief (#16).
@@ -52,3 +59,9 @@ On December 16, 2026, the Windows build at `8737301` completed four live review 
 - NS-502/503: unselected attributes could hide a text diff. Both scopes now isolate project attributes and retain instruction blob IDs. The selected binary control still fails without changing the index or object database.
 - NS-504: `--result` previously returned usage. Tests now reject wrong requests, stale data, contradictory outcomes and unchanged lines, validate old-side deletions, and preserve observations when merging repeated edits. A check at exactly 1 MiB passed; one byte over failed. IDs bind evidence, not reviewer identity or correctness.
 - NS-505/506: a reference alone did not let the restricted Codex client read the brief. Its managed block now includes the portable excerpt from the same source. Claude Code used its Markdown import and a compatible model. The [offline rehearsal](tests/workflow.test.mjs) covers interruption, clean and justified cases, and a smaller patch that loses required behavior. Neither rehearsal replaces #7, #8, #9 or #12.
+
+## PR and assisted review proof
+
+Two different base tips previously produced identical evidence when the common ancestor stayed fixed. The PR and local paths now agree for the same commits but reject that replay. A stale head, shallow checkout and a positional array in place of a GitHub object all failed the new controls.
+
+Both authorized live clients identified the same forbidden history write on a synthetic staged change, without changing the staged evidence. Fake clients cover no consent, CI, nonzero exit, bad JSON, oversized output and mid-review index drift without contacting a provider. JS/TS controls retain translation and explanatory comments. Upgrade fixtures distinguish user-edited blocks from intact older projections. These checks test delivery and validation, not the comparative pilot or human approval.

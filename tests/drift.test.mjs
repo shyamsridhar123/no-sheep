@@ -28,3 +28,22 @@ test('drift fails without repair; refresh escapes literals and reaches a fixed p
   assert.equal(read(),updated);
   assert.equal(run('--check').status,0);
 });
+
+test('NS-511 provisional worksheet covers each catalog candidate once, without promoting it', () => {
+  const read = path => readFileSync(path, 'utf8');
+  const ids = JSON.parse(read('anti-slop-catalog.json')).framework.rules.map(rule => rule.id);
+  const guide = read('anti-slop-field-guide.md');
+  const worksheet = read('docs/release/0.1.0-readiness.md');
+  const rows = worksheet.split(/\r?\n/).filter(line => line.startsWith('| [NS'));
+  const listed = rows.map(row => {
+    const [, label, evidence, counterexample, status] = row.split('|').map(cell => cell.trim());
+    const id = label.match(/^\[(NS\d+) /)?.[1];
+    assert.ok(id && label.endsWith(`](../../anti-slop-field-guide.md#${id.toLowerCase()})`), label);
+    assert.ok(guide.includes(`<a id="${id.toLowerCase()}"></a>`), id);
+    assert.ok(evidence && counterexample, id);
+    // Replace this guard alongside the evidence-backed #8 decision, never on build success.
+    assert.equal(status, 'Hold', id);
+    return id;
+  });
+  assert.deepEqual(listed.sort(), ids.sort());
+});

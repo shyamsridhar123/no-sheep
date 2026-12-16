@@ -1,0 +1,136 @@
+import { checkoutRoot, clean } from './checkout.mjs';
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import {
+  constants, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync,
+  readdirSync, readFileSync, realpathSync, rmSync, writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+
+const brief = 'no-sheep-agent.md';
+const catalog = 'anti-slop-catalog.json';
+const guide = 'anti-slop-field-guide.md';
+const portable = [brief, catalog, guide, 'anti-slop-explorer.html'];
+const binary = process.platform === 'win32' ? 'no-sheep.exe' : 'no-sheep';
+const files = [...portable, binary];
+const git = (...args) => execFileSync('git', ['--no-replace-objects', ...args], { maxBuffer: 16 * 1024 * 1024 });
+const run = (cwd, cmd, ...args) => execFileSync(cmd, args, { cwd, encoding: 'utf8', stdio: 'pipe' });
+const hash = bytes => createHash('sha256').update(bytes).digest('hex');
+const serialize = manifest => JSON.stringify(manifest, null, 2) + '\n';
+
+function checkCheckout(revision) {
+  if (git('rev-parse', 'HEAD').toString().trim() !== revision || !clean()) {
+    throw Error('Expected a clean checkout at the original revision');
+  }
+}
+
+// Build from committed bytes, not checkout filters, ignored files or a pre-existing Cargo target.
+function snapshot(root, revision) {
+  const inputs = [...portable, 'Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml',
+    'package.json', 'scripts/explorer.mjs', 'src/filter.js'];
+  const sha256 = {};
+  const tree = git('ls-tree', '-rz', revision, '--', ...inputs, 'src', 'build.rs');
+  for (const entry of tree.toString().split('\0').filter(Boolean)) {
+    const [info, name] = entry.split('\t');
+    if (!inputs.includes(name) && !name.endsWith('.rs')) continue;
+    const [mode, , oid] = info.split(' ');
+    if (!mode.startsWith('100')) throw Error(`Expected regular file: ${name}`);
+    const path = join(root, name);
+    mkdirSync(dirname(path), { recursive: true });
+    const bytes = git('cat-file', 'blob', oid);
+    writeFileSync(path, bytes, { flag: 'wx' });
+    if (portable.includes(name)) sha256[name] = hash(bytes);
+  }
+  for (const name of inputs) if (!lstatSync(join(root, name)).size) throw Error(`Empty ${name}`);
+  return sha256;
+}
+
+function build(root) {
+  const host = run(root, 'rustc', '-vV').match(/^host: (\S+)/m)?.[1];
+  const cpu = { x64: 'x86_64', arm64: 'aarch64' }[process.arch];
+  const os = { win32: 'windows', linux: 'linux' }[process.platform];
+  if (!cpu || !os || !host?.startsWith(`${cpu}-`) || !host.split('-').includes(os)) {
+    throw Error(`Rust host ${host} does not match ${process.platform}-${process.arch}`);
+  }
+  const metadata = run(root, 'cargo', 'metadata', '--locked', '--no-deps', '--format-version=1');
+  const pkg = JSON.parse(metadata).packages.find(p => p.name === 'no-sheep');
+  const target = join(root, 'target');
+  // Cargo can cache intermediate build state separately from --target-dir.
+  process.env.CARGO_BUILD_BUILD_DIR = target;
+  const messages = run(root, 'cargo', 'build', '--locked', '--release', '--bin', 'no-sheep',
+    '--target', host, '--target-dir', target, '--message-format=json-render-diagnostics');
+  const path = join(target, host, 'release', binary);
+  const artifact = messages.trim().split(/\r?\n/).map(line => JSON.parse(line)).find(m =>
+    m.reason === 'compiler-artifact' && m.package_id === pkg.id && m.executable === path);
+  if (artifact?.fresh !== false || !lstatSync(path).isFile()) throw Error('Missing fresh host build');
+  copyFileSync(path, join(root, binary), constants.COPYFILE_EXCL);
+  return { host, version: pkg.version, build: { locked: true, profile: 'release', rebuilt: true, binary } };
+}
+
+export function verifyExtracted(out, manifest, checker) {
+  const names = [...files, 'manifest.json'];
+  if (readdirSync(out).length !== names.length || !names.every(name => lstatSync(join(out, name)).isFile())) {
+    throw Error('Unexpected candidate contents');
+  }
+  if (readFileSync(join(out, 'manifest.json'), 'utf8') !== serialize(manifest)) {
+    throw Error('Candidate manifest changed');
+  }
+  for (const name of files) {
+    if (hash(readFileSync(join(out, name))) !== manifest.sha256[name]) throw Error(`Hash mismatch: ${name}`);
+  }
+  run(out, process.execPath, checker, '--check');
+  const cli = join(out, binary);
+  run(out, cli, 'check', catalog);
+  const { framework } = JSON.parse(readFileSync(join(out, catalog)));
+  const rule = framework.rules.find(r => r.id === 'NS04');
+  if (!run(out, cli, 'explain', 'NS04').includes(`Exception: ${rule.exception}`)) throw Error('Wrong bundled rule');
+  if (!readFileSync(join(out, brief), 'utf8').includes('Proof-Driven Development') ||
+      !readFileSync(join(out, guide), 'utf8').includes('id="examples"')) throw Error('Missing PDD brief or examples');
+}
+
+function main() {
+  if (process.argv.length !== 2) throw Error('Usage: node scripts/package.mjs');
+  checkoutRoot();
+  const revision = git('rev-parse', 'HEAD').toString().trim();
+  if ((process.env.GITHUB_ACTIONS || process.env.GITHUB_SHA !== undefined) && process.env.GITHUB_SHA !== revision) {
+    throw Error('Checkout revision does not match GITHUB_SHA');
+  }
+  checkCheckout(revision);
+  const { platform, arch } = process;
+  const output = `target/candidates/no-sheep-${platform}-${arch}-${revision}.tar.gz`;
+  git('check-ignore', '-q', output);
+  if (existsSync(output)) throw Error(`Refusing to overwrite ${output}`);
+  const root = mkdtempSync(join(realpathSync(tmpdir()), 'no-sheep-candidate-'));
+  try {
+    const sha256 = snapshot(root, revision);
+    const checker = join(root, 'scripts/explorer.mjs');
+    run(root, process.execPath, checker, '--check');
+    const built = build(root);
+    sha256[binary] = hash(readFileSync(join(root, binary)));
+    const manifest = { kind: 'developer-candidate', revision, platform, arch, ...built, sha256 };
+    writeFileSync(join(root, 'manifest.json'), serialize(manifest));
+    run(root, 'tar', '-czf', 'candidate.tar.gz', 'manifest.json', ...files);
+    const out = join(root, 'extracted');
+    mkdirSync(out);
+    run(out, 'tar', '-xzf', '../candidate.tar.gz');
+    verifyExtracted(out, manifest, checker);
+    checkCheckout(revision);
+    for (const dir of ['target', dirname(output)]) {
+      mkdirSync(dir, { recursive: true });
+      if (!lstatSync(dir).isDirectory()) throw Error('Expected real output directories');
+    }
+    copyFileSync(join(root, 'candidate.tar.gz'), output, constants.COPYFILE_EXCL);
+    console.log(output);
+  } finally {
+    rmSync(root, { recursive: true, force: true, maxRetries: 3 });
+  }
+}
+
+if (import.meta.main) {
+  try { main(); }
+  catch (error) {
+    console.error(error.message);
+    process.exitCode = 1;
+  }
+}

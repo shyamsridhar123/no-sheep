@@ -1,11 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const cli = join(import.meta.dirname, '../target/release', process.platform === 'win32' ? 'no-sheep.exe' : 'no-sheep');
+// Verification pins Cargo's host even when build.target is configured. Standalone tests use a normal release build.
+const target = process.env.NO_SHEEP_VERIFY === '1'
+  ? execFileSync('rustc', ['--print', 'host-tuple'], { encoding: 'utf8' }).trim() : '';
+const cli = join(import.meta.dirname, '../target', target, 'release', process.platform === 'win32' ? 'no-sheep.exe' : 'no-sheep');
 const required = 'Show the formatted total and remember the order once on open, never on render.';
 
 // Stage these functions verbatim and call them directly. Never execute a packet or response.

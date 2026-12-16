@@ -5,7 +5,7 @@ use serde::{
     de::{MapAccess, Visitor, value::MapAccessDeserializer},
 };
 use serde_json::{Value, json};
-use std::{collections::HashMap, fs::File, io::Read, path::Path};
+use std::collections::HashMap;
 
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -39,23 +39,23 @@ impl Finding {
 
 // Serde also accepts structs as positional sequences. Require a map, then
 // delegate field types, duplicate keys and unknown fields to the derive.
-struct FindingObject(Finding);
+pub struct Named<T>(pub T);
 
-impl<'de> Deserialize<'de> for FindingObject {
+impl<'de, T: Deserialize<'de>> Deserialize<'de> for Named<T> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        struct Object;
-        impl<'de> Visitor<'de> for Object {
-            type Value = FindingObject;
+        struct Object<T>(std::marker::PhantomData<T>);
+        impl<'de, T: Deserialize<'de>> Visitor<'de> for Object<T> {
+            type Value = Named<T>;
 
             fn expecting(&self, fmt: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-                fmt.write_str("a finding object")
+                fmt.write_str("a JSON object")
             }
 
             fn visit_map<M: MapAccess<'de>>(self, map: M) -> Result<Self::Value, M::Error> {
-                Finding::deserialize(MapAccessDeserializer::new(map)).map(FindingObject)
+                T::deserialize(MapAccessDeserializer::new(map)).map(Named)
             }
         }
-        deserializer.deserialize_map(Object)
+        deserializer.deserialize_map(Object(std::marker::PhantomData))
     }
 }
 
@@ -87,7 +87,7 @@ enum Decision {
     Findings {
         version: u8,
         evidence_id: String,
-        findings: Vec<FindingObject>,
+        findings: Vec<Named<Finding>>,
     },
 }
 
@@ -97,7 +97,7 @@ fn present(s: &str) -> bool {
 
 fn validate_findings(
     change: &Change,
-    findings: Vec<FindingObject>,
+    findings: Vec<Named<Finding>>,
 ) -> Result<Vec<Finding>, String> {
     if findings.is_empty() {
         return Err("findings must not be empty".into());
@@ -113,7 +113,7 @@ fn validate_findings(
     let edits = changed_lines(&change.files, &change.patch)?;
     let mut seen = HashMap::new();
     let mut unique: Vec<Finding> = Vec::new();
-    for FindingObject(f) in findings {
+    for Named(f) in findings {
         let new = match f.side.as_str() {
             "new" => true,
             "old" => false,
@@ -153,24 +153,12 @@ fn validate_findings(
     Ok(unique)
 }
 
-pub fn validate(path: &Path, packet: &Value, change: &Change) -> Result<Value, String> {
-    const LIMIT: u64 = 1024 * 1024;
+pub fn validate(bytes: &[u8], packet: &Value, change: &Change) -> Result<Value, String> {
     if change.files.is_empty() {
         return Err("no changes to review".into());
     }
-    let file = File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    if !file.metadata().map_err(|e| e.to_string())?.is_file() {
-        return Err("expected a regular result file".into());
-    }
-    let mut bytes = Vec::new();
-    file.take(LIMIT + 1)
-        .read_to_end(&mut bytes)
-        .map_err(|e| e.to_string())?;
-    if bytes.len() as u64 > LIMIT {
-        return Err("review result exceeds 1 MiB".into());
-    }
     let decision: Decision =
-        serde_json::from_slice(&bytes).map_err(|e| format!("invalid review result: {e}"))?;
+        serde_json::from_slice(bytes).map_err(|e| format!("invalid review result: {e}"))?;
     let (version, id) = match &decision {
         Decision::Ask {
             version,
@@ -218,6 +206,7 @@ pub fn validate(path: &Path, packet: &Value, change: &Change) -> Result<Value, S
         "version",
         "evidenceId",
         "scope",
+        "baseTip",
         "from",
         "to",
         "intent",
@@ -225,6 +214,9 @@ pub fn validate(path: &Path, packet: &Value, change: &Change) -> Result<Value, S
         "indexFingerprint",
     ] {
         report[field] = packet[field].clone();
+    }
+    if let Some(pr) = packet.get("pullRequest") {
+        report["pullRequest"] = pr.clone();
     }
     Ok(report)
 }

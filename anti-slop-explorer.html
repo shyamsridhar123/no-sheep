@@ -168,14 +168,14 @@ html[data-standalone] body{width:min(calc(100% - 24px),880px);margin:clamp(12px,
   const data = JSON.parse(document.getElementById("research-data").textContent);
   const mapOf = rows => new Map(rows.map(row => [row.id, row]));
   const families = mapOf(data.families), checks = mapOf(data.checks), patterns = mapOf(data.patterns);
-  const repos = mapOf(data.repositories), sources = mapOf(data.sources), groups = mapOf(data.repositoryGroups);
+  const repos = mapOf(data.repositories), sources = mapOf(data.sources);
   const notes = mapOf([...data.deepDives, data.localExperiment, ...data.researchFindings]);
   const tabs = ["framework", "patterns", "repos", "research", "inventory"];
   const inventory = data.antithesisIndex;
   const itemIndex = mapOf(inventory.items);
   const collectionButtons = new Map();
   const fmt = new Intl.NumberFormat("en-US");
-  const state = {tab:"framework", rule:data.framework.rules[0].id, pattern:patterns.has("R02") ? "R02" : data.patterns[0].id, group:"dedicated", repo:"original", note:"pddkit", item:inventory.initial};
+  const state = {rule:data.framework.rules[0].id, pattern:patterns.has("R02") ? "R02" : data.patterns[0].id, group:"dedicated", repo:"original", note:"pddkit", item:inventory.initial};
   const cellKey = (f, c) => f + "/" + c;
   const cells = new Map(), cellButtons = new Map(), repoButtons = new Map();
   for (const p of data.patterns) {
@@ -211,18 +211,12 @@ html[data-standalone] body{width:min(calc(100% - 24px),880px);margin:clamp(12px,
     row.append(el("dt", label), dd); dl.append(row);
   }
   function announce(message) { byId("field-announcement").textContent = message; }
-  function save() {
-    const api = window.openai;
-    if (api && typeof api.setWidgetState === "function") {
-      const result = api.setWidgetState({modelContent:{...state},privateContent:null});
-      if (result && typeof result.catch === "function") result.catch(() => {});
-    }
-  }
   function showTab(id, focus) {
-    state.tab = id;
     for (const tab of tabs) {
       const active = tab === id;
-      byId("nav-" + tab).setAttribute("aria-selected", String(active));
+      const button = byId("nav-" + tab);
+      button.tabIndex = active ? 0 : -1;
+      button.setAttribute("aria-selected", String(active));
       byId("panel-" + tab).hidden = !active;
     }
     if (focus) byId("nav-" + id).focus();
@@ -238,7 +232,7 @@ html[data-standalone] body{width:min(calc(100% - 24px),880px);margin:clamp(12px,
       const p = patterns.get(id);
       wrap.append(jump(id + " · " + p.title, () => {
         state.pattern = id; updatePattern(); showTab("patterns", true);
-        announce("Showing " + p.title); save();
+        announce("Showing " + p.title);
       }));
     }
     return wrap;
@@ -247,7 +241,7 @@ html[data-standalone] body{width:min(calc(100% - 24px),880px);margin:clamp(12px,
     const note = notes.get(id);
     return jump(note.title, () => {
       state.note = id; updateResearch(); showTab("research", true);
-      announce("Showing " + note.title); save();
+      announce("Showing " + note.title);
     });
   }
   function updateFramework() {
@@ -306,7 +300,7 @@ html[data-standalone] body{width:min(calc(100% - 24px),880px);margin:clamp(12px,
           b.setAttribute("aria-label", f.label + ", " + c.label + ", " + list.length + (list.length === 1 ? " pattern" : " patterns"));
           b.addEventListener("click", () => {
             if (!list.some(p => p.id === state.pattern)) state.pattern = list[0].id;
-            updatePattern(); announce(f.label + ", " + c.label + ", " + byId("pattern-pick").selectedOptions[0].textContent); save();
+            updatePattern(); announce(f.label + ", " + c.label + ", " + byId("pattern-pick").selectedOptions[0].textContent);
           });
           cellButtons.set(key, b); td.append(b);
         } else {
@@ -335,7 +329,7 @@ html[data-standalone] body{width:min(calc(100% - 24px),880px);margin:clamp(12px,
         const r = repos.get(relation.id), row = el("span");
         row.append(jump(r.slug, () => {
           state.group = r.group; state.repo = r.id; buildRepoRows(); updateRepo(); showTab("repos",true);
-          announce("Showing " + r.slug); save();
+          announce("Showing " + r.slug);
         }),document.createTextNode(" — " + relation.use));
         list.append(row);
       }
@@ -357,7 +351,7 @@ html[data-standalone] body{width:min(calc(100% - 24px),880px);margin:clamp(12px,
       b.type = "button"; b.setAttribute("aria-label",r.slug + ", " + fmt.format(r.stars) + " GitHub stars");
       track.setAttribute("aria-hidden","true"); fill.style.width = (100 * r.stars / max) + "%"; track.append(fill);
       b.append(el("span",r.slug,"rank-name"),track,el("span",fmt.format(r.stars),"rank-stars"));
-      b.addEventListener("click",() => { state.repo = r.id; updateRepo(); announce(r.slug + " selected. " + r.mechanism); save(); });
+      b.addEventListener("click",() => { state.repo = r.id; updateRepo(); announce(r.slug + " selected. " + r.mechanism); });
       repoButtons.set(r.id,b); li.append(b); rank.append(li);
     }
   }
@@ -383,7 +377,7 @@ html[data-standalone] body{width:min(calc(100% - 24px),880px);margin:clamp(12px,
     field(dl,"Limit",n.limit);
     if (n.patternIds) field(dl,"Patterns",patternLinks(n.patternIds));
     field(dl,"Sources",sourceLinks(n.sourceIds));
-    if (n.id === "antithesis") field(dl,"Inventory",jump("Browse repositories and publications",() => {showTab("inventory",true); announce("Antithesis inventory"); save();}));
+    if (n.id === "antithesis") field(dl,"Inventory",jump("Browse repositories and publications",() => {showTab("inventory",true); announce("Antithesis inventory");}));
     if (location.protocol === "file:" && n.report) {
       const reading = el("span", null, "links"); reading.append(link("Full review",n.report));
       if (n.inventory) reading.append(link("Machine-readable inventory",n.inventory));
@@ -425,27 +419,14 @@ html[data-standalone] body{width:min(calc(100% - 24px),880px);margin:clamp(12px,
       b.append(el("span",g.label,"rank-name"),track,el("span",fmt.format(n),"rank-stars"));
       b.addEventListener("click",() => {
         if (itemIndex.get(state.item).group !== g.id) state.item = inventory.items.find(x => x.group === g.id).id;
-        selectCollection(); announce(g.label + ", " + n + " entries."); save();
+        selectCollection(); announce(g.label + ", " + n + " entries.");
       });
       collectionButtons.set(g.id,b); li.append(b); list.append(li);
     }
     byId("inventory-pick").addEventListener("change",e => {
-      state.item = e.target.value; updateInventoryItem(); announce(itemIndex.get(state.item).title); save();
+      state.item = e.target.value; updateInventoryItem(); announce(itemIndex.get(state.item).title);
     });
     selectCollection();
-  }
-  function restore(snapshot) {
-    const saved = snapshot && snapshot.modelContent;
-    if (!saved || typeof saved !== "object") return;
-    if (data.framework.rules.some(rule=>rule.id===saved.rule)) state.rule = saved.rule;
-    if (patterns.has(saved.pattern)) state.pattern = saved.pattern;
-    if (groups.has(saved.group) || saved.group === "all") state.group = saved.group;
-    if (repos.has(saved.repo)) state.repo = saved.repo;
-    if (notes.has(saved.note)) state.note = saved.note;
-    if (itemIndex.has(saved.item)) {state.item = saved.item; selectCollection();}
-    if (tabs.includes(saved.tab)) state.tab = saved.tab;
-    search.value = family.value = "";
-    filterRules(); updatePattern(); buildRepoRows(); updateRepo(); updateResearch(); showTab(state.tab,false);
   }
   const ruleSelect = byId('ns-rule');
   /* filter:start */
@@ -478,26 +459,23 @@ function matchingRules(rules, query, family) {
   ruleSelect.addEventListener('change', () => {
     state.rule = ruleSelect.value;
     updateFramework();
-    save();
   });
   buildMatrix(); buildInventory();
   choice(byId("group-pick"),"all","All 24 repositories");
   for (const g of data.repositoryGroups) choice(byId("group-pick"),g.id,g.label);
   for (const n of notes.values()) choice(byId("research-pick"),n.id,n.title);
-  byId("pattern-pick").addEventListener("change",e => { state.pattern=e.target.value; updatePattern(); announce(patterns.get(state.pattern).title); save(); });
-  byId("group-pick").addEventListener("change",e => { state.group=e.target.value; buildRepoRows(); updateRepo(); announce(byId("rank-scale").textContent); save(); });
-  byId("research-pick").addEventListener("change",e => { state.note=e.target.value; updateResearch(); announce(notes.get(state.note).title); save(); });
+  byId("pattern-pick").addEventListener("change",e => { state.pattern=e.target.value; updatePattern(); announce(patterns.get(state.pattern).title); });
+  byId("group-pick").addEventListener("change",e => { state.group=e.target.value; buildRepoRows(); updateRepo(); announce(byId("rank-scale").textContent); });
+  byId("research-pick").addEventListener("change",e => { state.note=e.target.value; updateResearch(); announce(notes.get(state.note).title); });
   tabs.forEach((tab,i) => {
     const b = byId("nav-" + tab);
-    b.addEventListener("click",() => { showTab(tab,false); save(); });
+    b.addEventListener("click",() => showTab(tab,false));
     b.addEventListener("keydown",e => {
       const keys = {ArrowRight:(i+1)%tabs.length,ArrowLeft:(i+tabs.length-1)%tabs.length,Home:0,End:tabs.length-1};
-      if (Object.hasOwn(keys,e.key)) { e.preventDefault(); showTab(tabs[keys[e.key]],true); save(); }
+      if (Object.hasOwn(keys,e.key)) { e.preventDefault(); showTab(tabs[keys[e.key]],true); }
     });
   });
-  filterRules(); updatePattern(); buildRepoRows(); updateRepo(); updateResearch(); showTab(state.tab,false);
-  if (window.openai) restore(window.openai.widgetState);
-  window.addEventListener("openai:set_globals",e => {const g=e.detail && e.detail.globals;if(g && g.widgetState) restore(g.widgetState);});
+  filterRules(); updatePattern(); buildRepoRows(); updateRepo(); updateResearch(); showTab(tabs[0],false);
 })();
 </script>
 </body>

@@ -2,7 +2,7 @@ import {test,expect} from '@playwright/test';
 import {readFileSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
 import catalog from '../anti-slop-catalog.json' with {type:'json'};
-import {checkFilters, checkRule} from './rules.js';
+import {checkFilters, checkFocus, checkRule} from './rules.js';
 
 const brief = readFileSync('no-sheep-agent.md','utf8').replaceAll('\r\n','\n');
 const order = catalog.framework.rules.find(r => r.id === 'NS01');
@@ -58,7 +58,16 @@ for (const width of [320, 1280]) {
   test(`site navigation ${width}`, async ({page}) => {
     await page.setViewportSize({width,height:800});
     await page.goto('./explorer/');
-    await checkFilters(page);
+    const search = page.getByRole('searchbox', {name: 'Find a rule'});
+    await expect(search).toBeVisible();
+    await expect.poll(async () => {
+      await page.keyboard.press('Tab');
+      return search.evaluate(el => el.matches(':focus-visible'));
+    }, {intervals: [50], message: 'Tab reaches Find a rule with keyboard focus'}).toBe(true);
+    await expect(search).toBeInViewport();
+    await checkFocus(search, 'solid');
+
+    await checkFilters(page, 'solid');
     const select=page.locator('#ns-rule');
     for (const rule of catalog.framework.rules) {
       await select.selectOption(rule.id);
@@ -243,5 +252,5 @@ test('project assets, search and offline download', async ({page,baseURL}, testI
   expect(readFileSync(file).equals(readFileSync('anti-slop-explorer.html'))).toBe(true);
   await page.context().setOffline(true);
   await page.goto(pathToFileURL(file).href);
-  await checkFilters(page);
+  await checkFilters(page, 'solid');
 });
