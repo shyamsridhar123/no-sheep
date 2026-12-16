@@ -7,8 +7,10 @@ import { isDeepStrictEqual } from 'node:util';
 const cli = join(import.meta.dirname, '../target/release', process.platform === 'win32' ? 'no-sheep.exe' : 'no-sheep');
 const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 const env = { ...process.env, LC_ALL: 'C', GIT_NO_REPLACE_OBJECTS: '1', GIT_NO_LAZY_FETCH: '1', GIT_ALLOW_PROTOCOL: '' };
-delete env.GIT_DIFF_OPTS;
-delete env.GIT_ATTR_SOURCE;
+// Match the CLI's selection semantics, including case-insensitive Windows environment names.
+for (const key of Object.keys(env)) {
+  if (/^GIT_(DIFF_OPTS|ATTR_SOURCE|(?:LITERAL|GLOB|NOGLOB|ICASE)_PATHSPECS)$/i.test(key)) delete env[key];
+}
 
 function read(program, ...args) {
   const run = spawnSync(program, args, { env, maxBuffer: 16 * 1024 * 1024 });
@@ -118,7 +120,7 @@ function main() {
     throw Error('Invalid metadata');
   }
   const paths = new Set(files);
-  const catalogBytes = readFileSync(join(import.meta.dirname, '../anti-slop-catalog.json'));
+  const catalogBytes = git('cat-file', 'blob', `${head}:anti-slop-catalog.json`);
   const catalog = JSON.parse(catalogBytes);
   const rules = new Set(catalog.framework.rules.map(r => r.id));
   const fields = ['precedent', 'question', 'cost', 'alternative', 'preserve', 'check'];
