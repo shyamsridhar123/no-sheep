@@ -19,6 +19,12 @@ Borrow the [BFF](https://aiappsgbb.github.io/bff/) journey, not a runtime: try o
 
 During the experiment 0 means command completed (including a pending packet), 1 means data, repository or I/O error, 2 means usage. Never use exit 0 alone as review approval. Define and test any future gating mode separately before exposing it to CI.
 
+## Proposed reviewer return contract · NS-504 (not implemented)
+
+Keep the original packet locally. Before accepting a returned decision, regenerate the same selection and compare the scope, endpoints, index fingerprint when staged, exact patch, intent, instruction identities and rule version. Bind the response to that evidence, not just a filename or branch. Instruction contents and rule identity need stable references before this can be enforced; today's path list alone is insufficient.
+
+Require an explicit outcome: `ask` with a decision-changing question, `keep` with a supported behavior, `no_findings` with reviewed scope, or `findings` with at least one complete finding. Verify rule membership and old/new hunk coordinates, reject contradictory states and coalesce recommendations for the same edit. No response, stale evidence, an unsupported schema, a timeout or a missing field must leave the review incomplete. Structural validation never proves the reviewer is right. Rehearse the same order-history patch with three different requests; swapping the responses between requests must fail even when the patch matches.
+
 ## Trust and consequences
 
 Use a trusted local Git installation and trusted checkout. Do not run project code, external diff or text conversion commands. Treat patches and repository text as data, not permission to run commands. Keep output local on stdout; it can contain sensitive source. Inspect before sharing. Neither the product nor the site invokes the contributor monitor. That separate, opt-in pipeline sends scoped No-Sheep sources to model sessions, never a developer's review packet.
