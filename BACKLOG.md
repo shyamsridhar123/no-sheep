@@ -1,6 +1,6 @@
 # No-Sheep backlog
 
-The first release should help a developer or coding agent prevent unnecessary work and simplify a real change. Start with the [agent instructions](no-sheep-agent.md) and [field guide](anti-slop-field-guide.md). The [catalog](anti-slop-catalog.json) holds the rule IDs and examples.
+**v0.1.0 product test:** In an existing Git repo, a developer can enable No-Sheep, make an agent-assisted change, and get a contextual review that shows what to remove, keep or ask about without losing required behavior. Start with the [developer tool](#developer-tool), not the site build. The [brief](no-sheep-agent.md) also works manually.
 
 ## Draft vision [#13](https://github.com/shyamsridhar123/no-sheep/issues/13)
 
@@ -9,6 +9,77 @@ The first release should help a developer or coding agent prevent unnecessary wo
 **What could we remove from this change and still meet the requirement?**
 
 Apply the four questions in [the vision issue](https://github.com/shyamsridhar123/no-sheep/issues/13) when proposing or prioritizing work. Identify the waste, the simpler approach that fits this repository, a case where the extra complexity is justified, and the cost to developers.
+
+## Developer tool
+
+[ADR-002](docs/adr/002-developer-tool.md) is a **draft**. NS-501–507 are local issue IDs, not GitHub numbers. Build the reversible P0 slices in this order; review and accept the contract before adoption. Open boxes mean sign-off is still needed. [NS-104](#ns-104) applies throughout.
+
+| Priority | Developer outcome | Depends on | Local work |
+| --- | --- | --- | --- |
+| P0 | Start and understand a rule | [brief](#ns-102), [catalog](#ns-405) | [NS-501](#ns-501) |
+| P0 | Select the exact change | NS-501 | [NS-502](#ns-502) |
+| P0 | Identify relevant project instructions | NS-502, [local conventions](#ns-103) | [NS-503](#ns-503) |
+| P0 | Get a contextual decision with evidence | NS-503, [review contract](#ns-201) | [NS-504](#ns-504) |
+| P0 | Enable and remove the tool in both clients | NS-504 | [NS-505](#ns-505) |
+| P0 | Prove the workflow on real repositories | NS-505, [pilot](#ns-301) | [NS-506](#ns-506) |
+| P1 | Review a PR without a second engine | NS-506, [CI](#ns-407) | [NS-507](#ns-507) |
+
+<a id="ns-501"></a>
+
+### NS-501 · P0 · Initialize without taking over the repository
+
+- [ ] `init` creates the canonical brief once at the worktree root. `verify` checks it without repair. `explain <id>` shows the candidate rule, smaller alternative and exception without requiring a checkout. Preserve `check` and its exit codes.
+
+**PDD proof:** Run twice from a nested directory in an unborn repo. Compare bytes, modification time, agent files and index. Reject conflicting files, links, non-repos and unknown IDs. A green setup is not an installation or test pass.
+
+<a id="ns-502"></a>
+
+### NS-502 · P0 · Review exactly what the author selected
+
+- [ ] Accept exactly one of `--staged` or `--base <ref>` and report scope, endpoints, paths and unified patch. Work from subdirectories. No writes, fetching, external diff tools or text conversion.
+
+**PDD proof:** Stage one value, then edit it again. Compare against Git, including an initial commit, space in a name, delete/add and a diverged base. Ignore untracked and unstaged bytes. Fail visibly on unsupported binary data, oversized output, unresolved index or missing base; distinguish an empty diff.
+
+<a id="ns-503"></a>
+
+### NS-503 · P0 · Scope context to each changed path
+
+- [ ] Identify tracked instruction paths from root through the file's parent at the selected index or commit. Supply local patch context. Do not treat an instruction in a sibling or an edited worktree file as evidence.
+
+**PDD proof:** Compare two sibling modules with a common root and conflicting nested instructions. Verify missing and non-regular files, staged-only changes and a different HEAD. Surface uncertainty to the reviewer. Do not implement exception waivers ahead of [#9](#ns-401).
+
+<a id="ns-504"></a>
+
+### NS-504 · P0 · Turn the patch into a defensible review
+
+- [ ] Give a reviewer intent, patch, applicable instructions and location-backed questions in text and JSON. A local signal without contract evidence is not a finding. No model call by default.
+- [ ] Complete the reviewer round trip: validate evidence against the selected change, reject stale or malformed results and deduplicate edits. Distinguish pending, ask, keep, zero findings and actionable results. Include the [finding fields](docs/adr/002-developer-tool.md) and show proposed versus executed checks.
+
+**PDD proof:** Compare a new private forwarder with a nearby direct call, a supported public facade, and a wrapper translating an error. Reuse the [same NS01 patch](#ns-601) under three requirements. Missing intent must not become a removal. A reviewer failure must not become approval.
+
+<a id="ns-505"></a>
+
+### NS-505 · P0 · Enable and undo Codex and Claude Code integration
+
+- [ ] Preview a project-only reference to the existing brief. Require explicit installation. Repeated enable and removal preserve user-owned bytes. No global settings, hooks, automatic staging or silent client execution.
+
+**PDD proof:** Exercise both clients with absent, existing, edited and conflicting instructions. Compare files before/after, require evidence each client actually consumed the brief, and refuse to remove edited content. Packaging stays in [#12](#ns-404).
+
+<a id="ns-506"></a>
+
+### NS-506 · P0 · Rehearse a first useful decision end to end
+
+- [ ] In two disposable repositories run enable → change → review → caller check → removal on both clients. Record revision, observed behavior, reviewer, effort and limitations privately. No raw customer patches in telemetry.
+
+**PDD proof:** Include a clean control, justified complexity, a regression that would look smaller, and an interrupted review. Confirm zero writes on render vs one on open, and compare checkout state after removal. Keep [rule decisions](#ns-302), human sign-off and [release gates](CHANGELOG.md#release-gates) independent.
+
+<a id="ns-507"></a>
+
+### NS-507 · P1 · Reuse local review for pull requests
+
+- [ ] After separate approval, bind the same report to reviewed commits with minimal read permissions. No public posting, model disclosure or merge gate by default.
+
+**PDD proof:** Compare local and PR evidence on identical commits. Reject stale heads, shallow missing bases and incomplete reviews; a fork must not gain credentials.
 
 ## Delivery and marketing north star
 
@@ -24,7 +95,7 @@ Proof-Driven Development (PDD) is mandatory for every backlog item, including ne
 
 ## Roadmap
 
-See [local v0.1.0 progress and release gates](CHANGELOG.md) and [contributor verification](CONTRIBUTING.md). Milestones 1–5 mirror 16 GitHub delivery issues and their sign-off checklists. Milestone 6 contains **local proposals only**, not new GitHub issues or v0.1.0 release gates. An open box is not a passing result.
+**Execution order:** [Developer tool P0](#developer-tool) first. The following supporting tracks retain their original priorities and dependencies. See [local v0.1.0 progress and release gates](CHANGELOG.md) and [contributor verification](CONTRIBUTING.md). Milestones 1–5 mirror 16 GitHub delivery issues and their sign-off checklists. Milestone 6 contains **local proposals only**, not new GitHub issues or v0.1.0 release gates. An open box is not a passing result.
 
 | Milestone | Outcome | Work |
 | --- | --- | --- |
@@ -35,7 +106,7 @@ See [local v0.1.0 progress and release gates](CHANGELOG.md) and [contributor ver
 | [5 · Tooling and documentation](#ns-405) | Validate one catalog and publish consistent views for review | NS-405–407 |
 | [6 · Delivery and marketing](#ns-601) | Help a visitor try one change and show the decision to a team | NS-601–605 |
 
-P0 defines the first usable release. P1 extends coverage, tooling and guided use. P2 covers packaging, CI and distribution. Follow the prerequisites rather than treating milestones as a strict sequence. The manual workflow and pilot do not depend on the CLI, site or CI.
+The manual P0 work alone does not deliver the executable product. P1 extends coverage, tooling and guided use. P2 covers packaging, CI and distribution. Follow the prerequisites rather than treating milestones as a strict sequence. The manual workflow and pilot do not depend on the CLI, site or CI.
 
 ## ADR-001 · Tooling and documentation
 
@@ -47,7 +118,7 @@ P0 defines the first usable release. P1 extends coverage, tooling and guided use
 
 **Cross-check:** Change one exception in a disposable catalog and compare the rebuilt site and refreshed offline detail. Detect a stale copy even when both builds succeed. Separately, verify manual use without either toolchain.
 
-## P0 work products
+## Manual P0 work products
 
 The [rule contract](anti-slop-field-guide.md#contract) and [portable prompts](no-sheep-agent.md) lead into the [prevention walkthrough](anti-slop-field-guide.md#prevent), [review cases](anti-slop-field-guide.md#review) and [five recipes](anti-slop-field-guide.md#recipes). The [pilot plan](PILOT.md) records starting behavior and a release rubric, not comparative results. Simulated reviews are not human sign-off. Isolated PDD timing, human review and release decisions remain outstanding.
 
