@@ -12,7 +12,7 @@ Apply the four questions in [the vision issue](https://github.com/shyamsridhar12
 
 ## Developer tool
 
-[ADR-002](docs/adr/002-developer-tool.md) was **accepted on December 16, 2026**. NS-501–507 are local issue IDs, not GitHub numbers. Build and verify the P0 slices in this order. Open boxes mean sign-off is still needed. [NS-104](#ns-104) applies throughout.
+[ADR-002](docs/adr/002-developer-tool.md) was **accepted on December 16, 2026**. NS-501–507 are local issue IDs, not GitHub numbers. Build and verify the P0 slices in this order. In this local queue a check means development evidence, not release or GitHub sign-off. See the [checkpoint proof](CHANGELOG.md#developer-workflow-checkpoint). [NS-104](#ns-104) applies throughout.
 
 | Priority | Developer outcome | Depends on | Local work |
 | --- | --- | --- | --- |
@@ -21,14 +21,14 @@ Apply the four questions in [the vision issue](https://github.com/shyamsridhar12
 | P0 | Identify relevant project instructions | NS-502, [local conventions](#ns-103) | [NS-503](#ns-503) |
 | P0 | Get a contextual decision with evidence | NS-503, [review contract](#ns-201) | [NS-504](#ns-504) |
 | P0 | Enable and remove the tool in both clients | NS-504 | [NS-505](#ns-505) |
-| P0 | Prove the workflow on real repositories | NS-505, [pilot](#ns-301) | [NS-506](#ns-506) |
+| P0 | Prove the workflow on real repositories | NS-505, [pilot protocol](#ns-301) | [NS-506](#ns-506) |
 | P1 | Review a PR without a second engine | NS-506, [CI](#ns-407) | [NS-507](#ns-507) |
 
 <a id="ns-501"></a>
 
 ### NS-501 · P0 · Initialize without taking over the repository
 
-- [ ] `init` creates the canonical brief once at the worktree root. `verify` checks it without repair. `explain <id>` shows the candidate rule, smaller alternative and exception without requiring a checkout. Preserve `check` and its exit codes.
+- [x] `init` creates the canonical brief once at the worktree root. `verify` checks it without repair. `explain <id>` shows the candidate rule, smaller alternative and exception without requiring a checkout. Preserve `check` and its exit codes.
 
 **PDD proof:** Run twice from a nested directory in an unborn repo. Compare bytes, modification time, agent files and index. Reject conflicting files, links, non-repos and unknown IDs. A green setup is not an installation or test pass.
 
@@ -36,7 +36,7 @@ Apply the four questions in [the vision issue](https://github.com/shyamsridhar12
 
 ### NS-502 · P0 · Review exactly what the author selected
 
-- [ ] Accept exactly one of `--staged` or `--base <ref>` and report scope, endpoints, paths and unified patch. Work from subdirectories. No writes, fetching, external diff tools or text conversion.
+- [x] Accept exactly one of `--staged` or `--base <ref>` and report scope, endpoints, paths and unified patch. Work from subdirectories. No target-repository writes, fetching, external diff tools or text conversion.
 
 **PDD proof:** Stage one value, then edit it again. Compare against Git, including an initial commit, space in a name, delete/add and a diverged base. Ignore untracked and unstaged bytes. Fail visibly on unsupported binary data, oversized output, unresolved index or missing base; distinguish an empty diff.
 
@@ -44,7 +44,7 @@ Apply the four questions in [the vision issue](https://github.com/shyamsridhar12
 
 ### NS-503 · P0 · Scope context to each changed path
 
-- [ ] Identify tracked instruction paths from root through the file's parent at the selected index or commit. Supply local patch context. Do not treat an instruction in a sibling or an edited worktree file as evidence.
+- [x] Identify tracked instruction paths from root through the file's parent at the selected index or commit. Supply local patch context. Do not treat an instruction in a sibling or an edited worktree file as evidence.
 
 **PDD proof:** Compare two sibling modules with a common root and conflicting nested instructions. Verify missing and non-regular files, staged-only changes and a different HEAD. Surface uncertainty to the reviewer. Do not implement exception waivers ahead of [#9](#ns-401).
 
@@ -52,8 +52,8 @@ Apply the four questions in [the vision issue](https://github.com/shyamsridhar12
 
 ### NS-504 · P0 · Turn the patch into a defensible review
 
-- [ ] Give a reviewer intent, patch, applicable instructions and location-backed questions in text and JSON. A local signal without contract evidence is not a finding. No model call by default.
-- [ ] Complete the reviewer round trip: validate evidence against the selected change, reject stale or malformed results and deduplicate edits. Distinguish pending, ask, keep, zero findings and actionable results. Include the [finding fields](docs/adr/002-developer-tool.md) and show proposed versus executed checks.
+- [x] Give a reviewer intent, patch, applicable instructions and location-backed questions in text and JSON. A local signal without contract evidence is not a finding. No model call by default.
+- [x] Complete the reviewer round trip: validate evidence against the selected change, reject stale or malformed results and deduplicate edits. Distinguish pending, ask, keep, zero findings and actionable results. Include the [finding fields](docs/adr/002-developer-tool.md) and show proposed versus executed checks.
 
 **PDD proof:** Compare a new private forwarder with a nearby direct call, a supported public facade, and a wrapper translating an error. Reuse the [same NS01 patch](#ns-601) under three requirements. Missing intent must not become a removal. A reviewer failure must not become approval.
 
@@ -61,7 +61,7 @@ Apply the four questions in [the vision issue](https://github.com/shyamsridhar12
 
 ### NS-505 · P0 · Enable and undo Codex and Claude Code integration
 
-- [ ] Preview a project-only reference to the existing brief. Require explicit installation. Repeated enable and removal preserve user-owned bytes. No global settings, hooks, automatic staging or silent client execution.
+- [x] Preview a project-only reference to the existing brief. Require explicit installation. Repeated enable and removal preserve user-owned bytes. No global settings, hooks, automatic staging or silent client execution.
 
 **PDD proof:** Exercise both clients with absent, existing, edited and conflicting instructions. Compare files before/after, require evidence each client actually consumed the brief, and refuse to remove edited content. Packaging stays in [#12](#ns-404).
 
@@ -69,7 +69,7 @@ Apply the four questions in [the vision issue](https://github.com/shyamsridhar12
 
 ### NS-506 · P0 · Rehearse a first useful decision end to end
 
-- [ ] In two disposable repositories run enable → change → review → caller check → removal on both clients. Record revision, observed behavior, reviewer, effort and limitations privately. No raw customer patches in telemetry.
+- [x] In two disposable repositories run enable → change → review → caller check → removal on both clients. Record revision, observed behavior, reviewer, effort and limitations privately. No raw customer patches in telemetry.
 
 **PDD proof:** Include a clean control, justified complexity, a regression that would look smaller, and an interrupted review. Confirm zero writes on render vs one on open, and compare checkout state after removal. Keep [rule decisions](#ns-302), human sign-off and [release gates](CHANGELOG.md#release-gates) independent.
 

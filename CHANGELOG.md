@@ -4,7 +4,7 @@
 
 Target: **v0.1.0**. Development build only; no tag or published bundle.
 
-- Started the [developer tool](BACKLOG.md#developer-tool) under [ADR-002](docs/adr/002-developer-tool.md). NS-501–503 have local implementations: `init`, `verify`, `explain` and read-only Git review with scoped instruction paths. NS-504 produces pending packets and one NS04 question type, not completed reviews. Reviewer-result validation and NS-505–506 are outstanding.
+- Implemented the [developer workflow](BACKLOG.md#developer-tool) through NS-506 under [ADR-002](docs/adr/002-developer-tool.md): portable setup, scoped Git evidence, explicit reviewer-result validation, reversible Codex and Claude Code integration and offline rehearsal. No automatic reviewer, edits to application code or release approval.
 - Revised the portable proof guidance for option boundaries, scaling and review effort (#7, #14).
 - Added a read-only Rust catalog checker (#15), deterministic offline refresh and rule filtering (#11).
 - Added static Astro/Starlight documentation with MDX, a progressively enhanced explorer and a selectable Markdown brief (#16).
@@ -16,7 +16,7 @@ Target: **v0.1.0**. Development build only; no tag or published bundle.
 The [backlog](BACKLOG.md#roadmap) owns detailed acceptance. These checks track release readiness, not issue closure. Record evidence against the candidate SHA before marking a gate complete.
 
 - [x] ADR-002 accepted for implementation on December 16, 2026, with a topic-branch push authorized separately from release.
-- [ ] Verify [NS-501–506](BACKLOG.md#developer-tool) end to end before calling this a developer-tool release. No waiver of existing gates.
+- [ ] Repeat [NS-501–506](BACKLOG.md#developer-tool) against the final release candidate. Development rehearsal is not release or pilot sign-off.
 - [ ] Confirm the P0 contract and workflows (#1–5, #14) with maintainer review.
 - [ ] Verify #15 → #11 → #16 → #17 in a clean checkout and reconcile the independent build reviews. Hosted checks run after the authorized branch push, before merge.
 - [ ] #7: obtain blinded maintainer reviews and resolve missing effort evidence. Agent simulations and interrupted trials are not human approval.
@@ -43,3 +43,11 @@ At `17fb76e`, an unknown `firstCheck` passed the validator. It now fails with th
 ### Developer CLI proof · 2026-12-16
 
 The catalog-only binary returned usage for all new commands. Disposable Git tests then exposed missing instruction scopes and a missing NS04 question. An independent check found a same-named tag could hide branch changes and `GIT_DIFF_OPTS=--unified=0` suppressed local precedent. The regression tests reject ambiguous shorthand with warnings on or off, match the qualified branch to its full commit ID, and retain the question even under that setting. The public export control remains pending with no question. This is local CLI evidence, not a client trial.
+
+## Developer workflow checkpoint
+
+On December 16, 2026, the Windows build at `8737301` completed four live review trials: Codex and Claude Code each reviewed the same staged patch under two different requirements in disposable Git repositories. Both identified the history write at `orders.js:5` as NS01 when forbidden and returned `no_findings` when required once per open. Both reproduced a per-repository code and the opening brief question. Independent Node probes showed one write on open and none on two re-renders; the alternative produced the same three formatted totals and zero writes. Removal restored user instruction bytes and retained the application change and index. Raw packets, timings and client logs stay private.
+
+- NS-502/503: unselected attributes could hide a text diff. Both scopes now isolate project attributes and retain instruction blob IDs. The selected binary control still fails without changing the index or object database.
+- NS-504: `--result` previously returned usage. Tests now reject wrong requests, stale data, contradictory outcomes and unchanged lines, validate old-side deletions, and preserve observations when merging repeated edits. A check at exactly 1 MiB passed; one byte over failed. IDs bind evidence, not reviewer identity or correctness.
+- NS-505/506: a reference alone did not let the restricted Codex client read the brief. Its managed block now includes the portable excerpt from the same source. Claude Code used its Markdown import and a compatible model. The [offline rehearsal](tests/workflow.test.mjs) covers interruption, clean and justified cases, and a smaller patch that loses required behavior. Neither rehearsal replaces #7, #8, #9 or #12.
