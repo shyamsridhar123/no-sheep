@@ -1,0 +1,46 @@
+name: Verify candidate
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.21.0'
+          cache: npm
+      - name: Install locked tools
+        run: |
+          git rev-parse HEAD
+          rustc -V
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Check catalog, offline drift, production site and browser behavior
+        run: npm run verify
+      - name: Pack Linux review build
+        run: |
+          test -s dist/index.html
+          test -x target/release/no-sheep
+          tar czf candidate.tar.gz dist target/release/no-sheep .monitor/build.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: candidate-linux-x64-${{ github.sha }}
+          path: candidate.tar.gz
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: diagnostics-${{ github.sha }}
+          path: |
+            test-results/
+            .monitor/build.json
+          include-hidden-files: true
+          retention-days: 7

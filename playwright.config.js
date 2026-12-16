@@ -5,6 +5,7 @@ export default defineConfig({
   testMatch: '**/*.spec.js',
   forbidOnly: true,
   retries: 0,
+  reporter: process.env.NO_SHEEP_VERIFY ? [['list'], ['./tests/required.js']] : 'list',
   use: { baseURL: 'http://127.0.0.1:4387', trace: 'retain-on-failure' },
   webServer: {
     command: 'npm run preview',
