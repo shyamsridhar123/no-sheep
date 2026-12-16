@@ -9,13 +9,23 @@ for (const width of [320, 1280]) {
     await page.context().setOffline(true);
     await page.goto(pathToFileURL('anti-slop-explorer.html').href);
     if (width === 1280) await page.locator('body').evaluate(el => el.style.zoom='200%');
+    await page.keyboard.press('Tab');
+    await expect(page.locator('#nav-framework')).toBeFocused();
+    for (let i=0; i<5; i++) await page.keyboard.press('Tab');
+    await expect(page.locator('#ns-search')).toBeFocused();
     await checkFilters(page);
     const pick = page.locator('#ns-rule');
     for (const rule of catalog.framework.rules) {
       await pick.selectOption(rule.id);
       await checkRule(page.locator('#ns-detail'), rule);
     }
-    await page.locator('#ns-detail button').first().click();
+    await expect(pick).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(page.locator('#ns-detail button').first()).toBeFocused();
+    await page.keyboard.press('Enter');
+    const id = catalog.framework.rules.at(-1).patternIds[0];
+    await expect(page.locator('#pattern-detail')).toContainText(catalog.patterns.find(p=>p.id===id).symptom);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await expect(page.locator('#nav-patterns')).toBeFocused();
     await page.keyboard.press('End');
     await expect(page.locator('#nav-inventory')).toBeFocused();

@@ -33,7 +33,7 @@ test.describe('static reference',()=>{
     }
     await page.goto('/explorer/');
     await expect(page.locator('article.rule:visible')).toHaveCount(catalog.framework.rules.length);
-    await checkRule(page.locator('#ns02'),catalog.framework.rules[1]);
+    for (const rule of catalog.framework.rules) await checkRule(page.locator('#'+rule.id.toLowerCase()),rule);
     await page.goto('/pdd/');
     await expect(page.locator('main')).toContainText('Counterexamples');
     await page.goto('/review/');

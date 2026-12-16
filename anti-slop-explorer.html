@@ -329,7 +329,7 @@ html[data-standalone] body{width:min(calc(100% - 24px),880px);margin:clamp(12px,
     byId("pattern-name").classList.toggle("only",select.disabled);
     const dl = byId("pattern-detail"); dl.replaceChildren();
     field(dl,"Failure signal",p.symptom); field(dl,"First check",p.intervention); field(dl,"Passing evidence",p.evidence);
-    if (p.relatedRepositories.length) {
+    if (p.relatedRepositories?.length) {
       const list = el("div", null, "repo-use");
       for (const relation of p.relatedRepositories) {
         const r = repos.get(relation.id), row = el("span");
@@ -367,7 +367,7 @@ html[data-standalone] body{width:min(calc(100% - 24px),880px);margin:clamp(12px,
     const dl = byId("repo-detail"); dl.replaceChildren();
     field(dl,"Repository",link(r.slug,r.sourceAtRevision)); field(dl,"Scope",r.scope);
     field(dl,"How it helps",r.mechanism); field(dl,"Limit",r.limit);
-    const ids = data.patterns.filter(p => p.relatedRepositories.some(m=>m.id===r.id)).map(p=>p.id);
+    const ids = data.patterns.filter(p => p.relatedRepositories?.some(m=>m.id===r.id)).map(p=>p.id);
     field(dl,"Try it for",patternLinks(ids));
   }
   function updateResearch() {

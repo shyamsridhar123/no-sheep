@@ -6,3 +6,8 @@ publish = false
 
 [dependencies]
 serde_json = "1"
+
+# An absent catalog suite must not silently become a zero-test build.
+[[test]]
+name = "catalog"
+path = "tests/catalog.rs"
