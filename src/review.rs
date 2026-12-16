@@ -1,4 +1,4 @@
-use crate::change;
+use crate::{change, decision::Named};
 use serde_json::{Value, json};
 use std::{
     ffi::OsString,
@@ -41,12 +41,12 @@ fn input(path: &Path, kind: &str) -> Result<Vec<u8>, String> {
 #[derive(serde::Deserialize)]
 struct Event {
     number: u64,
-    pull_request: PullRequest,
+    pull_request: Named<PullRequest>,
 }
 #[derive(serde::Deserialize)]
 struct PullRequest {
-    base: Tip,
-    head: Tip,
+    base: Named<Tip>,
+    head: Named<Tip>,
 }
 #[derive(serde::Deserialize)]
 struct Tip {
@@ -55,11 +55,10 @@ struct Tip {
 
 impl Event {
     fn read(path: &Path) -> Result<Self, String> {
-        let event: Self = serde_json::from_slice(&input(path, "pull request event")?)
+        let Named(event): Named<Self> = serde_json::from_slice(&input(path, "pull request event")?)
             .map_err(|e| format!("invalid pull request event: {e}"))?;
-        let pr = &event.pull_request;
         if event.number == 0
-            || [&pr.base.sha, &pr.head.sha]
+            || [event.base(), event.head()]
                 .iter()
                 .any(|s| !matches!(s.len(), 40 | 64) || !s.bytes().all(|b| b.is_ascii_hexdigit()))
         {
@@ -69,6 +68,12 @@ impl Event {
             return Err("PR review requires complete Git history".into());
         }
         Ok(event)
+    }
+    fn base(&self) -> &str {
+        &self.pull_request.0.base.0.sha
+    }
+    fn head(&self) -> &str {
+        &self.pull_request.0.head.0.sha
     }
 }
 
@@ -129,9 +134,7 @@ impl<'a> Review<'a> {
 
     fn collect(&self) -> Result<(Value, change::Change), String> {
         let event = self.event.map(Event::read).transpose()?;
-        let base = self
-            .base
-            .or_else(|| event.as_ref().map(|e| e.pull_request.base.sha.as_str()));
+        let base = self.base.or_else(|| event.as_ref().map(Event::base));
         let index = if base.is_none() {
             Some(crate::git(&["rev-parse", "--git-path", "index"])?)
         } else {
@@ -144,8 +147,7 @@ impl<'a> Review<'a> {
         let before = fingerprint()?;
         let change = change::select(base)?;
         if let Some(e) = &event
-            && (change.to != e.pull_request.head.sha
-                || change.base_tip.as_ref() != Some(&e.pull_request.base.sha))
+            && (change.to != e.head() || change.base_tip.as_deref() != Some(e.base()))
         {
             return Err("PR requires the exact event head checkout and base commit".into());
         }

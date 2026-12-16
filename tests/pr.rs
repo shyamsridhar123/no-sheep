@@ -252,3 +252,15 @@ fn ns507_pr_event_is_a_single_exclusive_selector() {
         repo.run(CLI, args, 2);
     }
 }
+
+#[test]
+fn ns507_rejects_positional_data_in_place_of_event_objects() {
+    let (repo, _, base, head) = topic();
+    for event in [
+        json!([7, {"base":{"sha":base},"head":{"sha":head}}]),
+        json!({"number":7,"pull_request":{"base":[base],"head":{"sha":head}}}),
+    ] {
+        fs::write(repo.0.join(PR[1]), event.to_string()).unwrap();
+        repo.review(PR, &["--json"], 1);
+    }
+}

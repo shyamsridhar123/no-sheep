@@ -39,23 +39,23 @@ impl Finding {
 
 // Serde also accepts structs as positional sequences. Require a map, then
 // delegate field types, duplicate keys and unknown fields to the derive.
-struct FindingObject(Finding);
+pub struct Named<T>(pub T);
 
-impl<'de> Deserialize<'de> for FindingObject {
+impl<'de, T: Deserialize<'de>> Deserialize<'de> for Named<T> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        struct Object;
-        impl<'de> Visitor<'de> for Object {
-            type Value = FindingObject;
+        struct Object<T>(std::marker::PhantomData<T>);
+        impl<'de, T: Deserialize<'de>> Visitor<'de> for Object<T> {
+            type Value = Named<T>;
 
             fn expecting(&self, fmt: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-                fmt.write_str("a finding object")
+                fmt.write_str("a JSON object")
             }
 
             fn visit_map<M: MapAccess<'de>>(self, map: M) -> Result<Self::Value, M::Error> {
-                Finding::deserialize(MapAccessDeserializer::new(map)).map(FindingObject)
+                T::deserialize(MapAccessDeserializer::new(map)).map(Named)
             }
         }
-        deserializer.deserialize_map(Object)
+        deserializer.deserialize_map(Object(std::marker::PhantomData))
     }
 }
 
@@ -87,7 +87,7 @@ enum Decision {
     Findings {
         version: u8,
         evidence_id: String,
-        findings: Vec<FindingObject>,
+        findings: Vec<Named<Finding>>,
     },
 }
 
@@ -97,7 +97,7 @@ fn present(s: &str) -> bool {
 
 fn validate_findings(
     change: &Change,
-    findings: Vec<FindingObject>,
+    findings: Vec<Named<Finding>>,
 ) -> Result<Vec<Finding>, String> {
     if findings.is_empty() {
         return Err("findings must not be empty".into());
@@ -113,7 +113,7 @@ fn validate_findings(
     let edits = changed_lines(&change.files, &change.patch)?;
     let mut seen = HashMap::new();
     let mut unique: Vec<Finding> = Vec::new();
-    for FindingObject(f) in findings {
+    for Named(f) in findings {
         let new = match f.side.as_str() {
             "new" => true,
             "old" => false,
