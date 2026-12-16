@@ -4,7 +4,7 @@ export const steps = [
   ['Catalog', 'cargo','run','--locked','--release','--target-dir=target','--','check','anti-slop-catalog.json'],
   ['Developer workflow (simulated)',node,'--test','tests/workflow.test.mjs'],
   ['Offline drift',node,'scripts/explorer.mjs','--check'],
-  ['Refresh and evidence invariants',node,'--test','tests/drift.test.mjs','tests/build.test.mjs'],
+  ['Refresh and evidence invariants',node,'--test','tests/drift.test.mjs','tests/build.test.mjs','tests/revision.test.mjs'],
   ['Static docs',node,process.env.npm_execpath,'run','build'],
   ['Browser parity',node,process.env.npm_execpath,'run','test:browser'],
 ];
