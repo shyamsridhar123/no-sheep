@@ -12,13 +12,22 @@ Choose exactly one scope. Git runs without fetching, replacement objects, extern
 
 - `review --staged` compares HEAD (empty tree before the first commit) to the index. It uses index attributes and needs a temporary directory outside the repository. If set, `GIT_INDEX_FILE` must be absolute. The CLI rejects index drift detected between the start and end of collection. This is not an atomic snapshot; avoid concurrent staging.
 - `review --base <ref>` compares the unique merge base to committed HEAD. It uses HEAD attributes via Git's `--attr-source`. Supply complete history and an unambiguous local ref or full commit ID.
+- `review --pr-event FILE` expects a regular UTF-8 JSON file up to 1 MiB with a positive `number` and full commit IDs at `pull_request.base.sha` and `pull_request.head.sha`. Use a trusted event and the actual head checkout, not GitHub’s merge commit. The command cannot check whether an offline event is still current on GitHub. Supply a fresh event after updates. No tokens or API calls are needed. The same `--intent` and exact commits produce the same evidence ID as local `--base`. `pullRequest` labels the result; the number is not proof of identity. Both modes bind the base tip as well as the merge base. Regenerate older packets before returning results.
 
-Use `--json` for literal patch data; terminal text filters control characters except tabs and newlines. A version 1 packet includes `status`, `scope`, `from`, `to`, `intent` (null if omitted), `files`, `patch`, `questions`, `handoff`, `catalogId`, `evidenceId`, `indexFingerprint` (null for base or a missing index) and two maps:
+Use `--json` for literal patch data; terminal text filters control characters except tabs and newlines. A version 1 packet includes `status`, `scope`, `from`, `to`, `baseTip` (null for staged), `intent` (null if omitted), `files`, `patch`, `questions`, `handoff`, `catalogId`, `evidenceId`, `indexFingerprint` (null for base or a missing index) and two maps:
 
 - `instructions`: tracked regular `AGENTS.md` and `CLAUDE.md` paths for each changed file, from root to parent.
 - `instructionBlobs`: instruction path to Git blob ID. Inspect those versions, callers, precedents and tests at the selected revision, not newer worktree copies.
 
 `no-sheep explain NS04` shows the bundled rule and exception. A new one-argument `.js` or `.ts` forwarder within three lines of an unchanged matching call can prompt a question, not a finding. Check for a supported facade or error translation before removing it.
+
+Additional JS/TS questions: NS07 checks an added catch that only rethrows the same binding around one unchanged call. NS09 checks an added `//` comment that literally repeats the next unchanged call. Error translation and explanatory prose are controls. Both are limited to simple calls, 160-byte snippets and 32 additional questions combined. Required notices, cleanup and supported interfaces override apparent redundancy. A missing question is not a pass.
+
+### Explicit reviewer · NS-509
+
+Use `--reviewer codex` or `--reviewer claude` with `--intent` and `--allow-disclosure` **instead of** `--result`. This opt-in is for authorized local use on a trusted machine. Inspect `--json` first: the packet includes source and may contain private data. The child receives the packet, bundled portable instructions and response contract via stdin, not a request to read your worktree. It sees instruction paths and Git identities, not their file contents unless included in the patch. If the reviewer needs additional context, use a manual handoff.
+
+Use a trusted native executable on an absolute PATH entry outside the project. The child runs from a new temporary directory with Git environment overrides removed. The clients still inherit their normal account environment; this is not an OS isolation boundary. Use a compatible configured model. The Windows rehearsal used Codex CLI 0.178.0 and Claude Code 2.1.229 with `ANTHROPIC_MODEL=claude-sonnet-4-6`. No automatic fallback, posting or second model attempt. CI and GitHub Actions environment markers block reviewer invocation. Empty patches skip it. Input is capped at 256 KiB, stdout at 1 MiB, and the direct child at 180 seconds. Timeout does not cancel remote work or guarantee descendant termination. A nonzero exit, invalid response or changed evidence fails without a verdict. Inspect client setup independently; stderr is not forwarded.
 
 ### Return a decision · NS-504
 
@@ -41,7 +50,9 @@ The CLI rebuilds the packet, binding the response to scope, endpoints, index fin
 
 `init` writes only the root brief. Even previewing `install codex|claude` requires an exact regular-file match with the bundled brief. Both `install` and `uninstall` preview unless given `--apply`. A live trial showed that read-restricted Codex agents could load `AGENTS.md` but not open `NO-SHEEP.md`, so the block includes both a link and a generated portable excerpt. Claude Code uses `@NO-SHEEP.md` in `CLAUDE.md`. Repeating an action is a no-op. Removal restores the original bytes or removes an unchanged file created by installation. Inspect manual references, edits or ambiguous markers yourself. Remove both clients' references before deleting only an unchanged brief you created.
 
-**Offline:** With dependencies cached, run `cargo test --locked --offline --bin no-sheep --test review --test attributes --test install` for disposable Git fixtures. Run `cargo fmt --check` and `cargo clippy --locked --offline --all-targets -- -D warnings` for Rust changes. After a release build, `node --test tests/workflow.test.mjs` simulates handoffs; it launches neither client.
+**Upgrade:** Verify the old brief with the old binary first. Preview `uninstall` and explicitly remove each intact client block with `--apply`. Compare the original files. Preserve local edits; never force removal. Only remove a tool-created `NO-SHEEP.md` after confirming its old bytes. Then `init`, `verify` and preview/reapply the desired clients. New Codex blocks bind both the original prefix and portable projection so a later binary can recognize an unchanged prior version. Known v1 projections are supported. The checksum detects accidental edits, not authorship. Keep the original binary for unknown legacy versions.
+
+**Offline:** With dependencies cached, run `cargo test --locked --offline --bin no-sheep --test review --test attributes --test install --test pr --test reviewer` for disposable Git fixtures. Run `cargo fmt --check` and `cargo clippy --locked --offline --all-targets -- -D warnings` for Rust changes. After a release build, `node --test tests/workflow.test.mjs` simulates handoffs; it launches neither client.
 
 **Manual client trial:** In disposable repos, start Codex and Claude Code separately after installing each reference. Confirm each used the portable instructions, check caller behavior, uninstall and compare the original files. Record evidence privately per [NS-506](BACKLOG.md#ns-506). Offline tests cannot prove client behavior.
 
@@ -55,7 +66,7 @@ cargo test --locked
 cargo run --locked -- check anti-slop-catalog.json
 ```
 
-The release binary is `target/release/no-sheep` (`.exe` on Windows). `no-sheep check <catalog-path>` reads one file, never changes it, and exits 0 on success, 1 with a path and diagnostic on invalid input or I/O failure, 2 for incorrect usage. `serde_json` parses JSON; the command and integration tests share one validator. No network is used by the binary.
+The release binary is `target/release/no-sheep` (`.exe` on Windows). `no-sheep check <catalog-path>` reads one file, never changes it, and exits 0 on success, 1 with a path and diagnostic on invalid input or I/O failure, 2 for incorrect usage. `serde_json` parses JSON; the command and integration tests share one validator. No network is used by `check`.
 
 The [contract](anti-slop-field-guide.md#contract) permits shared patterns but not duplicate IDs in a list. Every pattern needs sources and either a current mapping or one reasoned exclusion. Only active rules belong in `framework.rules`. Historical anchors, ID reuse across revisions, source quality, and the justification for an exception require review, not a single-file check. This is not a validator for unrelated research metadata.
 
@@ -88,6 +99,12 @@ Use the production preview at `http://127.0.0.1:4387/` (stop with Ctrl+C). Stop 
 Run `npm run verify` from a clean checkout after the installs above. It records the commit, cleanliness, elapsed time and exit per step in `.monitor/build.json`. The sequence is locked Cargo tests, release CLI catalog check, [simulated client loop](tests/workflow.test.mjs), non-writing drift check, isolated refresh and evidence tests, production build, then Playwright against both surfaces. The required-check reporter rejects missing, skipped and unexpectedly failing checks. For targeted work, `npm run test:offline` runs without a server and `npm run test:site` runs against a fresh preview of `dist/`.
 
 [GitHub Actions](.github/workflows/verify.yml) uses the same command on pull requests and pushes to `main` (Ubuntu 24.04 x64). On Linux install browser system dependencies with `npx playwright install --with-deps chromium`. Read the failing step's log and any retained browser trace before retrying. Verify the event SHA against the included `build.json` before using a candidate tarball. A dirty build is a developer check only. CI never refreshes tracked files, deploys the site, approves a rule, or creates a user release. Passing checks cannot establish intent, client compatibility, human acceptance or release readiness.
+
+### PR checks and development packages
+
+[PR evidence](.github/workflows/pr-evidence.yml) uses full history at the event head, read-only contents and non-persisted credentials. It skips fork heads and compares the two pending packets in memory. No PR write permissions, raw packet artifacts or model calls. It is advisory, not a decision or required merge gate. The separate candidate job tests the event revision (normally a PR merge commit); its SHA need not equal the PR head. After verification, same-repo PRs and main builds exercise host packages on Linux, macOS and Windows.
+
+Run `npm run test:package` for isolated negative controls. Run `npm run candidate` from a clean checkout with Git, tar, Node 24 and the pinned Rust toolchain. This rebuilds the host binary from committed sources and verifies extracted content, SHA-256 hashes, offline drift and CLI behavior. Find `target/candidates/no-sheep-<platform>-<arch>-<revision>.tar.gz`. Existing output is never overwritten. The included manifest is not a signature. These review artifacts are not the user bundle in #12. See the [rule and gate worksheet](docs/release/0.1.0-readiness.md).
 
 ## Change control · v0.1.0
 

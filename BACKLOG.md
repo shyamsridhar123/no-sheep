@@ -81,7 +81,7 @@ Apply the four questions in [the vision issue](https://github.com/shyamsridhar12
 
 ### NS-507 · P1 · Reuse local review for pull requests
 
-- [ ] After separate approval, bind the same report to reviewed commits with minimal read permissions. No public posting, model disclosure or merge gate by default.
+- [x] Bind the same report to reviewed commits with minimal read permissions. No public posting, model disclosure or merge gate by default.
 
 **PDD proof:** Compare local and PR evidence on identical commits. Reject stale heads, shallow missing bases and incomplete reviews; a fork must not gain credentials.
 
@@ -89,7 +89,7 @@ Apply the four questions in [the vision issue](https://github.com/shyamsridhar12
 
 ### NS-508 · P1 · Expand deterministic questions
 
-- [ ] Reuse the selected patch, canonical candidate IDs and evidence fields. Ask only when local context supports the question. No finding by default.
+- [x] Reuse the selected patch, canonical candidate IDs and evidence fields. Ask only when local context supports the question. No finding by default.
 
 **PDD proof:** Check precise line numbers, unrelated context, supported error translation and explanatory comments. Compare small and large equivalent diffs. Keep NS04 behavior.
 
@@ -97,7 +97,7 @@ Apply the four questions in [the vision issue](https://github.com/shyamsridhar12
 
 ### NS-509 · P1 · Request one explicit agent-assisted review
 
-- [ ] Require an explicit reviewer, local intent and per-call consent to send the packet. No implicit provider, fallback, hooks, model calls from CI or automated fixes. Validate returned evidence with the same Rust contract as file-based results.
+- [x] Require an explicit reviewer, local intent and per-call consent to send the packet. No implicit provider, fallback, hooks, model calls from CI or automated fixes. Validate returned evidence with the same Rust contract as file-based results.
 
 **PDD proof:** No subprocess on missing consent, empty diff or CI. Verify valid, interrupted, oversized, malformed and stale responses, including checkout drift during review. Verify each client on synthetic data only.
 
@@ -105,7 +105,7 @@ Apply the four questions in [the vision issue](https://github.com/shyamsridhar12
 
 ### NS-510 · P1 · Verify development archives and safe upgrades
 
-- [ ] Produce host-specific development candidates with hashes and provenance. Verify extraction and smoke tests, demonstrate reversible client upgrades and refuse ambiguous content. No release publishing.
+- [x] Produce host-specific development candidates with hashes and provenance. Verify extraction and smoke tests, demonstrate reversible client upgrades and refuse ambiguous content. No release publishing.
 
 **PDD proof:** Reject drift, corrupted artifacts and user edits; distinguish a pre-existing empty file from one installed by the CLI. Keep packaging checks separate from the user bundle in #12.
 
@@ -114,6 +114,8 @@ Apply the four questions in [the vision issue](https://github.com/shyamsridhar12
 ### NS-511 · P0 release · Reconcile evidence without waiving gates
 
 - [ ] Account for all twelve rules, including missing exposure and unresolved decisions. Hold approval until the blinded pilot, rule decisions, exception checks and bundle gates are met in order.
+
+**Evidence:** [Twelve-rule worksheet and named responsibilities](docs/release/0.1.0-readiness.md). Human verdicts and comparative effort remain open.
 
 **PDD proof:** Missing evidence is not zero failures. Verify the decision record against [the pilot](PILOT.md) and [release gates](CHANGELOG.md#release-gates); no automatic promotion.
 

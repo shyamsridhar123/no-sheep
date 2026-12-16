@@ -12,7 +12,7 @@ Code can work and still add unnecessary maintenance. No-Sheep helps authors and 
 
 ## Try the local CLI
 
-Run `cargo build --locked --release` in this checkout. Put `target/release/no-sheep` (`.exe` on Windows) on your PATH. Use a trusted Git installation and worktree. Review works without `init`. The CLI never stages changes, uploads code or launches a model.
+Run `cargo build --locked --release` in this checkout. Put `target/release/no-sheep` (`.exe` on Windows) on your PATH. Use a trusted Git installation and worktree. Review works without `init`. Default review runs locally without a model. Only the explicit reviewer mode below sends the selected change to an external client. Neither mode stages changes or applies fixes.
 
 ### Try one review
 
@@ -39,6 +39,21 @@ no-sheep review --staged --intent $intent --json --result $result
 ```
 
 Expect `"status":"ask"`. Validation checks the response against the packet, not whether the reviewer is right. Exit 0 is not approval. `pending_review` still needs review even with no questions; `no_changes` means only that the selected diff is empty. If the index or intent changes, regenerate the packet and review again. See [return fields and limits](CONTRIBUTING.md#developer-cli).
+
+### Ask a reviewer in one command
+
+First inspect the packet locally. **Only if you are allowed to share it**, select one trusted, signed-in client on PATH. The following sends the intent, selected patch, instruction paths and IDs, local questions and portable guidance to that client. Its configured provider may receive the data and charge for usage.
+
+```sh
+no-sheep review --staged --intent "Format totals without changing history" --json
+no-sheep review --staged --intent "Format totals without changing history" --reviewer codex --allow-disclosure --json
+```
+
+Substitute `claude` for `codex` to use Claude Code. Each invocation needs its own consent. Missing context can yield `ask`. A failed client or a changed packet cannot become a clean review. For sensitive work, stay with local evidence and a file-based response. See [reviewer boundaries](CONTRIBUTING.md#explicit-reviewer--ns-509).
+
+### Review a GitHub pull request
+
+Check out the event's exact head with full history. Run `no-sheep review --pr-event event.json --json` against a GitHub pull request payload. The [advisory workflow](.github/workflows/pr-evidence.yml) compares this packet with local `--base` evidence for same-repository PRs. It reports counts, not the patch, and never invokes a reviewer or posts comments.
 
 ### Optional client setup
 
@@ -108,7 +123,7 @@ The [backlog](BACKLOG.md#roadmap) separates the 16 GitHub delivery issues from [
 
 ### Local development · v0.1.0 · ADR-001
 
-The [architecture decision in #13](https://github.com/shyamsridhar123/no-sheep/issues/13) keeps the framework language-agnostic. The contributor tools below are optional for readers. See [build and change control](CONTRIBUTING.md) and [release gates](CHANGELOG.md#release-gates). The workflow is prepared locally, not verified on GitHub.
+The [architecture decision in #13](https://github.com/shyamsridhar123/no-sheep/issues/13) keeps the framework language-agnostic. The contributor tools below are optional for readers. See [build and change control](CONTRIBUTING.md) and [release gates](CHANGELOG.md#release-gates). Check the specific workflow run before using an artifact. [Release readiness](docs/release/0.1.0-readiness.md) is tracked separately.
 
 | Work | Purpose |
 | --- | --- |
