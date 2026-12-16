@@ -83,7 +83,7 @@ pub fn select(base: Option<&str>) -> Result<Change, String> {
                     base,
                 ])
                 .map_err(|_| "invalid local base; use a qualified ref or full commit ID")?;
-                let qualified = name.trim_end();
+                let qualified = name.strip_suffix('\n').unwrap_or(&name);
                 if !qualified.starts_with("refs/") && qualified != "HEAD" {
                     return Err(
                         "ambiguous or unsupported base; use a qualified ref or full commit ID"

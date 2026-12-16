@@ -264,3 +264,17 @@ fn ns507_rejects_positional_data_in_place_of_event_objects() {
         repo.review(PR, &["--json"], 1);
     }
 }
+
+#[test]
+fn qualified_branch_keeps_trailing_nonbreaking_space() {
+    let (repo, _, base, head) = topic();
+    repo.git(&["branch", "topic\u{a0}", &base]);
+    assert_eq!(
+        repo.packet(["--base", "refs/heads/topic\u{a0}"]),
+        repo.packet(["--base", &base])
+    );
+    assert_eq!(
+        repo.packet(["--base", "refs/heads/topic"]),
+        repo.packet(["--base", &head])
+    );
+}
