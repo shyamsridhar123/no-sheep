@@ -114,10 +114,11 @@ Apply the four questions in [the vision issue](https://github.com/shyamsridhar12
 ### NS-511 · P0 release · Reconcile evidence without waiving gates
 
 - [x] Account for all twelve candidates and flag missing exposure and unresolved decisions. [Check worksheet coverage](tests/drift.test.mjs) without promoting rules.
-- [ ] Confirm #4 and #5, then resolve blinded maintainer reviews and separately measured effort (#7). Agent assessments remain simulations.
+- [x] Maintainer confirmed the technical prerequisites for #1–5 and #14 on December 16, 2026.
+- [ ] Obtain maintainer acceptance of the new blinded comparison with measured effort under [ADR-003](docs/adr/003-experimental-agent-review.md). The original #7 human review obligation remains open.
 - [ ] Reconcile all rule decisions (#8), verify exceptions (#9) and check the user bundle (#12, also needs #11). Require the remaining [release gates](CHANGELOG.md#release-gates) and independent approval.
 
-**Evidence:** [Twelve-rule worksheet and named responsibilities](docs/release/0.1.0-readiness.md). Human verdicts and comparative effort remain open. [ADR-003](docs/adr/003-experimental-agent-review.md) proposes a one-release alternative for external reviews only. It is not in force.
+**Evidence:** [Twelve-rule worksheet and named responsibilities](docs/release/0.1.0-readiness.md). The maintainer accepted ADR-003 on December 16, 2026, for experimental v0.1.0 evidence only. Do not count prior simulations.
 
 **PDD proof:** Missing evidence is not zero failures. Verify the decision record against [the pilot](PILOT.md) and [release gates](CHANGELOG.md#release-gates); no automatic promotion.
 
@@ -301,6 +302,8 @@ A useful adapter, compatibility path, or operational safeguard can look redundan
 ### NS-301 · P0 · [Try the framework on representative changes](https://github.com/shyamsridhar123/no-sheep/issues/7)
 
 The worked examples illustrate the approach. Establish how it performs on real tasks.
+
+**Experimental v0.1.0 only:** [ADR-003](docs/adr/003-experimental-agent-review.md) allows two fresh, blinded agent assessments per patch and measured agent review time in place of external maintainer reviews and minutes. It requires six eligible pairs, measured PDD intervals and explicit No-Sheep maintainer acceptance before #8. The original human criteria below are not fulfilled by this route.
 
 - [ ] Select at least six shareable tasks across two repositories, including a bug fix, a feature, and a change that already meets the brief cleanly.
 - [ ] Compare ordinary and guided attempts with the same task, starting revision, model settings, and time budget. Keep paired diffs and record limitations.

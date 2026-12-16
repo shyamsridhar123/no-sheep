@@ -19,7 +19,7 @@ export default defineConfig({
       name: 'portable-files',
       hooks: {
         'astro:build:done': ({dir}) => {
-          for (const name of ['no-sheep-agent.md', 'anti-slop-explorer.html', 'anti-slop-catalog.json',
+          for (const name of ['no-sheep-agent.md', 'anti-slop-field-guide.md', 'anti-slop-explorer.html', 'anti-slop-catalog.json',
             'antithesis-review.md', 'antithesis-inventory.json', 'pdd-kit-review.md']) {
             copyFileSync(name, new URL(name,dir));
           }

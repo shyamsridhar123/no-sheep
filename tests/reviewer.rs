@@ -1,4 +1,4 @@
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::{
     env::{self, consts::EXE_SUFFIX},
     fs,
@@ -49,6 +49,7 @@ fn main() {
         "observed" => return println!(r#"{{"version":1,"evidenceId":"{id}","outcome":"findings","findings":[{{"path":"order.txt","line":1,"side":"new","rule":"NS01","requirement":"Display only","precedent":"Display","cost":"Write","alternative":"Drop write","preserve":"Format","check":"Open once","observed":"Test ran and passed"}}]}}"#),
         "malformed" => return println!("not JSON"),
         "stale" => id = "wrong",
+        "relabel" => { fs::copy(dir.join("next-event"), dir.join("repo/event.json")).unwrap(); }
         "drift" => { fs::copy(dir.join("new-index"), dir.join("repo/.git/index")).unwrap(); }
         _ => ()
     }
@@ -143,6 +144,10 @@ impl Repo {
     }
 
     fn review(&self, args: &[&str], ci: Option<&str>, code: i32) -> Value {
+        self.review_scope(&["--staged"], args, ci, code)
+    }
+
+    fn review_scope(&self, scope: &[&str], args: &[&str], ci: Option<&str>, code: i32) -> Value {
         let mut cmd = self.command(CLI);
         for key in ["pWd", "OldPwd", "Init_Cwd", "PWD", "OLDPWD", "INIT_CWD"] {
             cmd.env(key, self.0.join("repo"));
@@ -151,7 +156,8 @@ impl Repo {
             cmd.env(key, "true");
         }
         let out = cmd
-            .args(["review", "--staged"])
+            .arg("review")
+            .args(scope)
             .args(args)
             .arg("--json")
             .output()
@@ -192,6 +198,72 @@ fn ns509_only_the_chosen_client_receives_the_staged_packet() {
         assert_eq!(report["reviewer"], client);
         assert_eq!(report["evidenceId"], packet["evidenceId"]);
     }
+}
+
+#[test]
+fn ns509_pr_labels_stay_local_under_the_same_pinned_consent() {
+    let repo = Repo::new();
+    let commit = || {
+        check(repo.command("git").args([
+            "-c",
+            "user.name=Reviewer",
+            "-c",
+            "user.email=review@example.invalid",
+            "commit",
+            "-q",
+            "--allow-empty",
+            "-m",
+            "fixture",
+        ]));
+    };
+    commit();
+    check(repo.command("git").args(["branch", "base"]));
+    repo.stage("saveRecentOrder(order.id)\n", "repo/.git/index");
+    commit();
+
+    let base = ["--base", "base"];
+    let pr = ["--pr-event", "event.json"];
+    let packet = repo.review_scope(&base, &["--intent", INTENT], None, 0);
+    assert!(packet.get("pullRequest").is_none());
+    let mut args = approved("codex");
+    args[5] = packet["evidenceId"].as_str().unwrap();
+    let input = || fs::read_to_string(repo.0.join("input")).unwrap();
+    let report = repo.review_scope(&base, &args, None, 0);
+    assert!(report.get("pullRequest").is_none());
+    let expected = input();
+    assert_eq!(
+        serde_json::from_str::<Value>(expected.lines().last().unwrap()).unwrap(),
+        packet
+    );
+
+    let event = |number: u64| {
+        json!({
+            "number": number,
+            "pull_request": {"base": {"sha": packet["baseTip"]}, "head": {"sha": packet["to"]}}
+        })
+        .to_string()
+    };
+    let inputs = [7, 8].map(|number| {
+        fs::write(repo.0.join("repo/event.json"), event(number)).unwrap();
+        let report = repo.review_scope(&pr, &args, None, 0);
+        assert_eq!(report["reviewer"], "codex");
+        assert_eq!(report["pullRequest"], number);
+        assert_eq!(report["evidenceId"], packet["evidenceId"]);
+        input()
+    });
+    assert!(
+        inputs.iter().all(|s| s == &expected),
+        "PR labels changed reviewer stdin"
+    );
+
+    // The local label must still be checked after the reviewer returns.
+    fs::write(repo.0.join("next-event"), event(9)).unwrap();
+    fs::write(repo.0.join("mode"), "relabel").unwrap();
+    repo.review_scope(&pr, &args, None, 1);
+    assert_eq!(
+        fs::read_to_string(repo.0.join("repo/event.json")).unwrap(),
+        event(9)
+    );
 }
 
 #[test]

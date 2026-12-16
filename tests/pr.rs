@@ -231,6 +231,12 @@ fn ns507_shallow_clone_is_refused_even_when_git_can_find_the_merge_base() {
     assert_eq!(repo.git(&["merge-base", &fork, "HEAD"]), fork);
     repo.event(&fork, &head);
     repo.review(PR, &["--json"], 1);
+    repo.review(["--base", &fork], &["--json"], 1);
+
+    repo.git(&["rm", "--cached", "order.ts"]);
+    let staged = repo.run(CLI, &["review", "--staged", "--json"], 0);
+    let packet: Value = serde_json::from_str(&staged).unwrap();
+    assert_eq!(packet["patch"], repo.run("git", &["diff", "--cached"], 0));
 }
 
 #[test]

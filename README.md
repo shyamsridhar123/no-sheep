@@ -16,7 +16,7 @@ The v0.1.0 CLI targets Linux and Windows. Run `cargo build --locked --release` i
 
 ### Try one review
 
-Use `--staged` to review the index against HEAD. For committed changes since the common ancestor with local `main`, use `--base main` instead (requires Git with `--attr-source`). In the [order history example](anti-slop-field-guide.md#review), keep the formatter. Remove a history write on render, keep it once on open if required, or ask when the contract is unclear.
+Use `--staged` to review the index against HEAD. For committed changes since the common ancestor with local `main`, use `--base main` instead (requires full history and Git with `--attr-source`). In the [order history example](anti-slop-field-guide.md#review), keep the formatter. Remove a history write on render, keep it once on open if required, or ask when the contract is unclear.
 
 With a staged change, try this **PowerShell 7** handoff. Keep the packet local: it includes your patch. Inspect it before sharing with your chosen reviewer.
 
@@ -128,7 +128,7 @@ The [backlog](BACKLOG.md#roadmap) separates the 16 GitHub delivery issues from [
 
 ### Local development · v0.1.0 · ADR-001
 
-The [architecture decision in #13](https://github.com/shyamsridhar123/no-sheep/issues/13) keeps the framework language-agnostic. The contributor tools below are optional for readers. See [build and change control](CONTRIBUTING.md) and [release gates](CHANGELOG.md#release-gates). Check the specific workflow run before using an artifact. [Release readiness](docs/release/0.1.0-readiness.md) remains on hold. [ADR-003](docs/adr/003-experimental-agent-review.md) proposes an experimental agent-review protocol; it has not been adopted.
+The [architecture decision in #13](https://github.com/shyamsridhar123/no-sheep/issues/13) keeps the framework language-agnostic. The contributor tools below are optional for readers. See [build and change control](CONTRIBUTING.md) and [release gates](CHANGELOG.md#release-gates). Check the specific workflow run before using an artifact. [Release readiness](docs/release/0.1.0-readiness.md) remains on hold. The maintainer accepted [ADR-003](docs/adr/003-experimental-agent-review.md) for one experimental v0.1.0 comparison. Independent agents can assess the new pilot; they cannot establish human savings or approve a release.
 
 | Work | Purpose |
 | --- | --- |

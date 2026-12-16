@@ -3,7 +3,25 @@ use serde_json::{Value, json};
 
 const MAX_QUOTED_BYTES: usize = 160;
 
-pub fn questions(files: &[String], patch: &str) -> Vec<Value> {
+struct Active {
+    forwarder: Option<&'static str>,
+    rethrow: Option<&'static str>,
+    comment: Option<&'static str>,
+}
+
+impl Active {
+    fn from_catalog(catalog: &Value) -> Self {
+        let rules = catalog["framework"]["rules"].as_array().unwrap();
+        let active = |id: &'static str| rules.iter().any(|r| r["id"] == id).then_some(id);
+        Self {
+            forwarder: active("NS04"),
+            rethrow: active("NS07"),
+            comment: active("NS09"),
+        }
+    }
+}
+
+pub fn questions(files: &[String], patch: &str, catalog: &Value) -> Vec<Value> {
     let Some(diff) = patch.strip_prefix("diff --git ") else {
         return Vec::new();
     };
@@ -12,13 +30,16 @@ pub fn questions(files: &[String], patch: &str) -> Vec<Value> {
     if sections.clone().count() != files.len() {
         return Vec::new();
     }
+    let active = Active::from_catalog(catalog);
     // A small patch can repeat many tiny calls. Don't displace existing NS04 questions.
     let mut remaining = 32;
     files
         .iter()
         .zip(sections)
         .filter(|(path, _)| path.ends_with(".js") || path.ends_with(".ts"))
-        .flat_map(|(path, section)| in_file(path, section, &mut remaining).unwrap_or_default())
+        .flat_map(|(path, section)| {
+            in_file(path, section, &mut remaining, &active).unwrap_or_default()
+        })
         .collect()
 }
 
@@ -67,7 +88,12 @@ fn new_side(hunk: &str) -> Option<(usize, Vec<&str>)> {
     (lines.len() == count && old_len == old_count).then_some((start, lines))
 }
 
-fn in_file(path: &str, section: &str, remaining: &mut usize) -> Option<Vec<Value>> {
+fn in_file(
+    path: &str,
+    section: &str,
+    remaining: &mut usize,
+    active: &Active,
+) -> Option<Vec<Value>> {
     let mut result = Vec::new();
     let mut budget = *remaining;
     for hunk in section.split("\n@@ ").skip(1) {
@@ -83,12 +109,15 @@ fn in_file(path: &str, section: &str, remaining: &mut usize) -> Option<Vec<Value
             }
             if budget > 0
                 && !previous.starts_with("//")
-                && let Some(q) = around_call(path, start + i, &lines[i..])
+                && let Some(q) = around_call(path, start + i, &lines[i..], active)
             {
                 result.push(q);
                 budget -= 1;
                 continue;
             }
+            let Some(rule) = active.forwarder else {
+                continue;
+            };
             let Some((name, target, arg, last)) = wrapper(&lines[i..], path.ends_with(".ts"))
             else {
                 continue;
@@ -102,7 +131,7 @@ fn in_file(path: &str, section: &str, remaining: &mut usize) -> Option<Vec<Value
                 continue;
             };
             result.push(json!({
-                "rule": "NS04", "path": path, "line": start + i,
+                "rule": rule, "path": path, "line": start + i,
                 "precedent": format!("{path}:{} {call}", start + j),
                 "question": format!("Does {name} provide a supported facade, transaction boundary or vendor adapter that callers need?"),
                 "cost": format!("Readers follow {name} to see the call to {target}."),
@@ -118,13 +147,18 @@ fn in_file(path: &str, section: &str, remaining: &mut usize) -> Option<Vec<Value
 }
 
 // Both shapes start with an addition immediately above a single unchanged call.
-fn around_call(path: &str, line: usize, lines: &[&str]) -> Option<Value> {
+fn around_call(path: &str, line: usize, lines: &[&str], active: &Active) -> Option<Value> {
     let [first, context, rest @ ..] = lines else {
         return None;
     };
     let added = first.strip_prefix('+')?.trim();
     let text = context.strip_prefix(' ')?.trim();
     let is_try = added == "try {";
+    let rule = if is_try {
+        active.rethrow
+    } else {
+        active.comment
+    }?;
     if text.len() > MAX_QUOTED_BYTES || (!is_try && added.strip_prefix("// ") != Some(text)) {
         return None;
     }
@@ -140,7 +174,7 @@ fn around_call(path: &str, line: usize, lines: &[&str]) -> Option<Value> {
     if is_try {
         let binding = rethrow(rest)?;
         return Some(json!({
-            "rule": "NS07", "path": path, "line": line + 2,
+            "rule": rule, "path": path, "line": line + 2,
             "precedent": format!("{path}:{} {text}", line + 1),
             "question": "Does the caller rely on this layer for cleanup, recovery or translation to a specific error type?",
             "cost": format!("Readers trace an extra handler that throws {binding} unchanged."),
@@ -154,7 +188,7 @@ fn around_call(path: &str, line: usize, lines: &[&str]) -> Option<Value> {
         return None;
     }
     Some(json!({
-        "rule": "NS09", "path": path, "line": line,
+        "rule": rule, "path": path, "line": line,
         "precedent": format!("{path}:{} {text}", line + 1),
         "question": "Is this exact comment a required notice, public example or input to documentation tooling?",
         "cost": "The comment repeats the next statement and can drift when the call changes.",
@@ -262,8 +296,36 @@ mod tests {
         format!("diff --git a/{path} b/{path}\n--- a/{path}\n+++ b/{path}\n{hunks}\n")
     }
 
+    fn scan_patch(files: &[String], patch: &str) -> Vec<Value> {
+        let catalog = json!({"framework":{"rules":[{"id":"NS04"},{"id":"NS07"},{"id":"NS09"}]}});
+        questions(files, patch, &catalog)
+    }
+
+    #[test]
+    fn inactive_rethrows_do_not_spend_the_question_budget() {
+        let catalog = json!({"framework":{"rules":[{"id":"NS04"},{"id":"NS09"}]}});
+        let files = ["a.js".into(), "b.ts".into()];
+        let last = patch(
+            "b.ts",
+            &format!("@@ -1,2 +1,4 @@\n+// save(item);\n save(item);\n {DIRECT}\n+{WRAPPER}"),
+        );
+        let expected = scan_patch(&files[1..], &last);
+        assert_eq!(expected.len(), 2);
+        assert_eq!(expected[0]["rule"], "NS09");
+        assert_eq!(expected[1]["rule"], "NS04");
+        for n in [1, 31, 32, 33, 4096] {
+            let tries = "+try {\n save(item);\n+} catch (e) { throw e; }\n".repeat(n);
+            let diff = patch(
+                "a.js",
+                &format!("@@ -1,{n} +1,{} @@\n{}", n * 3, tries.trim_end()),
+            ) + &last;
+            let actual = questions(&files, &diff, &catalog);
+            assert_eq!(actual, expected, "{n} rethrows");
+        }
+    }
+
     fn scan(hunks: &str) -> Vec<Value> {
-        questions(&["app.js".into()], &patch("app.js", hunks))
+        scan_patch(&["app.js".into()], &patch("app.js", hunks))
     }
 
     #[test]
@@ -286,7 +348,7 @@ mod tests {
  }}"
             ),
         );
-        let qs = questions(&[path.into()], &diff);
+        let qs = scan_patch(&[path.into()], &diff);
         assert_eq!(qs.len(), 3);
         assert_eq!(qs[0]["rule"], "NS04");
         for (q, rule, line, evidence, exception) in [
@@ -311,8 +373,10 @@ mod tests {
                 assert!(!q[key].as_str().unwrap().trim().is_empty());
             }
         }
+        let only_rethrow = json!({"framework":{"rules":[{"id":"NS07"}]}});
+        assert_eq!(questions(&[path.into()], &diff, &only_rethrow), qs[2..]);
         let padded = diff + "@@ -50,0 +56,4096 @@\n" + &"+other(id);\n".repeat(4096);
-        assert_eq!(questions(&[path.into()], &padded), qs);
+        assert_eq!(scan_patch(&[path.into()], &padded), qs);
     }
 
     #[test]
@@ -352,7 +416,7 @@ mod tests {
         let qs = scan(&hunk);
         assert_eq!(qs.len(), 1);
         assert_eq!(qs[0]["rule"], "NS09");
-        assert!(questions(&["app.jsx".into()], &patch("app.jsx", &hunk)).is_empty());
+        assert!(scan_patch(&["app.jsx".into()], &patch("app.jsx", &hunk)).is_empty());
         for comment in [
             "// Save item.",
             "// save(other);",
@@ -390,7 +454,8 @@ mod tests {
         }
         let mut remaining = 1;
         let invalid = "header\n@@ -1 +1,2 @@\n+// save(item);\n save(item);\n@@ -20 +21,2 @@\n bad";
-        assert!(in_file("a.js", invalid, &mut remaining).is_none());
+        let active = Active::from_catalog(&json!({"framework":{"rules":[{"id":"NS09"}]}}));
+        assert!(in_file("a.js", invalid, &mut remaining, &active).is_none());
         assert_eq!(remaining, 1);
     }
 
@@ -406,7 +471,7 @@ mod tests {
         let first = patch("a.js", &pairs(31));
         let last = patch("c.js", &format!("@@ -1 +1,2 @@\n {DIRECT}\n+{WRAPPER}"));
         let run = |n| {
-            questions(
+            scan_patch(
                 &["a.js".into(), "b.ts".into(), "c.js".into()],
                 &format!("{first}{}{last}", patch("b.ts", &pairs(n))),
             )
@@ -438,7 +503,7 @@ mod tests {
  {DIRECT}"
                 ),
             );
-        let result = questions(&files, &diff);
+        let result = scan_patch(&files, &diff);
         assert_eq!(result.len(), 1);
         let q = &result[0];
         assert_eq!(q["rule"], "NS04");
@@ -456,7 +521,7 @@ mod tests {
                 .unwrap()
                 .contains("orders.get(id)")
         );
-        assert!(questions(&files[..1], &diff).is_empty());
+        assert!(scan_patch(&files[..1], &diff).is_empty());
     }
 
     #[test]

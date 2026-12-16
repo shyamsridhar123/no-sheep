@@ -333,6 +333,34 @@ fn local_signal_is_a_question_not_an_automatic_verdict() {
 }
 
 #[test]
+fn staged_questions_follow_bundled_rules_without_a_verdict() {
+    let repo = Repo::new();
+    repo.write("app.js", "save(item);\nnotify(item);\n");
+    repo.commit();
+    repo.write(
+        "app.js",
+        "// save(item);\nsave(item);\ntry {\nnotify(item);\n} catch (e) { throw e; }\n",
+    );
+    repo.git(&["add", "app.js"]);
+    let packet = repo.packet("", &["--staged"]);
+    let catalog: Value = serde_json::from_str(include_str!("../anti-slop-catalog.json")).unwrap();
+    let rules = catalog["framework"]["rules"].as_array().unwrap();
+    let expected: Vec<_> = ["NS09", "NS07"]
+        .into_iter()
+        .filter(|id| rules.iter().any(|rule| rule["id"] == *id))
+        .collect();
+    let questions = packet["questions"].as_array().unwrap();
+    assert_eq!(
+        questions.iter().map(|q| &q["rule"]).collect::<Vec<_>>(),
+        expected
+    );
+    assert_eq!(packet["status"], "pending_review");
+    for key in ["outcome", "findings", "verdict"] {
+        assert!(packet.get(key).is_none(), "unexpected {key}");
+    }
+}
+
+#[test]
 fn init_at_root_is_repeatable_and_never_repairs_over_user_data() {
     let repo = Repo::empty();
     let root = &repo.0;
