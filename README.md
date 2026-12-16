@@ -12,21 +12,51 @@ Code can work and still add unnecessary maintenance. No-Sheep helps authors and 
 
 ## Try the local CLI
 
-From this checkout run `cargo build --locked --release`. Put the resulting `target/release/no-sheep` (`.exe` on Windows) on your PATH, or use its absolute path. In a trusted Git worktree with a change you want to review:
+Run `cargo build --locked --release` in this checkout. Put `target/release/no-sheep` (`.exe` on Windows) on your PATH. Use a trusted Git installation and worktree. Review works without `init`. The CLI never stages changes, uploads code or launches a model.
+
+### Try one review
+
+Use `--staged` to review the index against HEAD. For committed changes since the common ancestor with local `main`, use `--base main` instead (requires Git with `--attr-source`). In the [order history example](anti-slop-field-guide.md#review), keep the formatter. Remove a history write on render, keep it once on open if required, or ask when the contract is unclear.
+
+With a staged change, try this **PowerShell 7** handoff. Keep the packet local: it includes your patch. Inspect it before sharing with your chosen reviewer.
+
+```powershell
+$intent = 'Show the formatted order total'
+$packet = no-sheep review --staged --intent $intent --json
+$packet
+$p = $packet | ConvertFrom-Json -AsHashtable
+if ($p.status -ne 'pending_review') { throw 'Expected a staged change' }
+```
+
+In the same session, simulate the reviewer asking about history. For a real review, use their response instead. `--result` reads a regular UTF-8 JSON file (at most 1 MiB).
+
+```powershell
+$result = [IO.Path]::GetTempFileName()
+@{ version = 1; evidenceId = $p.evidenceId; outcome = 'ask'
+   question = 'Should opening an order record it in history?' } |
+  ConvertTo-Json | Set-Content -LiteralPath $result -Encoding utf8NoBOM
+no-sheep review --staged --intent $intent --json --result $result
+```
+
+Expect `"status":"ask"`. Validation checks the response against the packet, not whether the reviewer is right. Exit 0 is not approval. `pending_review` still needs review even with no questions; `no_changes` means only that the selected diff is empty. If the index or intent changes, regenerate the packet and review again. See [return fields and limits](CONTRIBUTING.md#developer-cli).
+
+### Optional client setup
 
 ```sh
 no-sheep init
 no-sheep verify
-no-sheep review --staged --intent "Show the order total without changing history"
-no-sheep review --base main --json
-no-sheep explain NS04
+no-sheep install codex            # preview
+no-sheep install codex --apply    # enable
+no-sheep uninstall codex          # preview removal
+no-sheep uninstall codex --apply  # undo
 ```
 
-`init` creates `NO-SHEEP.md` once at the Git root. Give that file to your agent before editing. `verify` checks the copy, not your project tests. Both review modes work without setup. Choose **staged** for the index, or **base** for committed work since the common ancestor. Nothing is staged, uploaded, or automatically fixed. Output includes your patch; inspect it before sharing.
+`init` creates `NO-SHEEP.md` once at the worktree root. `verify` checks that copy, not your tests. `install` previews a managed block; `--apply` appends it to the root instruction file, creating the file if needed.
 
-**What you get today:** a review packet with instruction paths and a narrow NS04 check. For example, add `function fetchOrder(id) { return orders.get(id); }` next to an unchanged `const another = orders.get(otherId);` in a `.js` file. The tool cites the direct call and asks whether callers depend on the wrapper. Keep a supported facade. If it is only a private forwarding step, compare direct calls on both success and failure.
+- **Codex:** `AGENTS.md` gets a link to `NO-SHEEP.md` and a generated excerpt of its portable instructions for agents that cannot open a second file.
+- **Claude Code:** Substitute `claude` for `codex` above. `CLAUDE.md` gets `@NO-SHEEP.md`.
 
-`pending_review` means a reviewer still needs to inspect the contract. An empty question list is **not** a clean verdict. `no_changes` refers only to the selected scope. The CLI does not run a model or install itself into Codex or Claude Code. See [limits and verification](CONTRIBUTING.md#developer-cli) and the [developer backlog](BACKLOG.md#developer-tool).
+`uninstall` removes only intact managed content and leaves the brief. Neither command adds hooks, changes global settings or starts a client.
 
 ## Try it on your next change
 

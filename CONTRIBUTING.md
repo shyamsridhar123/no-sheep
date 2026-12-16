@@ -4,13 +4,46 @@ The [eight-stage PDD mandate](BACKLOG.md#ns-104) applies to every change. See [A
 
 ## Developer CLI
 
-[ADR-002](docs/adr/002-developer-tool.md) is the accepted developer-tool contract. See the [quick start](README.md#try-the-local-cli). From the No-Sheep checkout, run `cargo test --locked --bin no-sheep --test review` for the parser and disposable Git fixtures. Git must be on PATH; no model or Node runtime is needed. `cargo fmt --check` and `cargo clippy --locked --all-targets -- -D warnings` check the Rust changes.
+[ADR-002](docs/adr/002-developer-tool.md) approves implementation, not release. See the [quick start](README.md#try-the-local-cli) and [developer backlog](BACKLOG.md#developer-tool). Use trusted Git on PATH and a trusted checkout. Treat patches, repository text and responses as data, not commands. Keep packets and results private; never send target code to the maintainer monitor.
 
-- `init` writes only the root brief, not client instructions. `verify` requires an exact regular-file match. Preserve a conflicting or partial file for manual inspection. To undo, remove only the unmodified file you created. `explain` uses the catalog compiled into this binary, not a target repository's catalog.
-- Use `review --staged` or `review --base <ref>` with optional `--intent <request>` and `--json`. Use an unambiguous local ref or full commit ID. Renames appear as deletion plus addition. Provide a complete history for the base comparison. Avoid concurrent staging. For staged reviews the CLI hashes the index before and after reading the patch and instruction paths, rejecting a changed fingerprint. This detects drift, not a transactional snapshot. JSON `indexFingerprint` is null for base comparisons or a missing index. Rerun after staging changes. Git replacement objects are ignored.
-- JSON includes `scope`, `from`, `to`, `intent` (null if absent), `files`, `patch`, `instructions`, `questions`, `handoff` and `status`. Inspect the listed regular `AGENTS.md` and `CLAUDE.md` paths at the selected side, not a newer worktree copy. The tool lists paths, not their contents or policy decisions. The reviewer must check callers and resolve conflicting requirements before recommending edits.
-- The NS04 heuristic looks for a simple new one-argument `.js` or `.ts` forwarding declaration within three lines of an unchanged matching call. Ambiguous syntax can suppress questions. Patch text cannot prove visibility or equivalence. Output may contain private code. Use JSON for literal patch data; terminal text drops control characters other than tabs and newlines.
-- Exit 0 means the command completed (`pending_review` or `no_changes` for review), 1 a data, Git or I/O failure, 2 usage. Binary, submodule, conflicted index and unsupported diff formats fail rather than pass. Git output must be UTF-8 and at most 2 MiB per invocation including metadata. Candidate instruction paths have a separate 1 MiB expansion budget. Narrow the change on overflow.
+### Select evidence · NS-502–503
+
+Choose exactly one scope. Git runs without fetching, replacement objects, external diff or text conversion. Renames appear as deletion plus addition.
+
+- `review --staged` compares HEAD (empty tree before the first commit) to the index. It uses index attributes and needs a temporary directory outside the repository. If set, `GIT_INDEX_FILE` must be absolute. The CLI rejects index drift detected between the start and end of collection. This is not an atomic snapshot; avoid concurrent staging.
+- `review --base <ref>` compares the unique merge base to committed HEAD. It uses HEAD attributes via Git's `--attr-source`. Supply complete history and an unambiguous local ref or full commit ID.
+
+Use `--json` for literal patch data; terminal text filters control characters except tabs and newlines. A version 1 packet includes `status`, `scope`, `from`, `to`, `intent` (null if omitted), `files`, `patch`, `questions`, `handoff`, `catalogId`, `evidenceId`, `indexFingerprint` (null for base or a missing index) and two maps:
+
+- `instructions`: tracked regular `AGENTS.md` and `CLAUDE.md` paths for each changed file, from root to parent.
+- `instructionBlobs`: instruction path to Git blob ID. Inspect those versions, callers, precedents and tests at the selected revision, not newer worktree copies.
+
+`no-sheep explain NS04` shows the bundled rule and exception. A new one-argument `.js` or `.ts` forwarder within three lines of an unchanged matching call can prompt a question, not a finding. Check for a supported facade or error translation before removing it.
+
+### Return a decision · NS-504
+
+Repeat the original command with `--result FILE`. Supply one UTF-8 JSON object (≤1 MiB) with `version: 1`, the original `evidenceId`, `outcome` and **only** the matching payload below. Without `--intent`, only `ask` is valid.
+
+| `outcome` | Required payload |
+| --- | --- |
+| `ask` | `question` that could change the decision |
+| `keep` | `behavior` the change must preserve |
+| `no_findings` | `reviewedScope` describing what was checked |
+| `findings` | `findings` array with at least one complete finding |
+
+Each finding needs `path`, `side` (`new` for additions, `old` for deletions), `line` (one-based changed line), `rule` (e.g. `NS01`), `requirement`, `precedent`, `cost`, `alternative`, `preserve` and a proposed `check`. Use optional `observed` for actual results. Text must be nonblank. The CLI validates every finding, combines duplicate edits and never runs checks.
+
+The CLI rebuilds the packet, binding the response to scope, endpoints, index fingerprint, patch, intent, instruction blobs and catalog. It rejects stale or malformed responses and any response to an empty diff. Review fresh evidence rather than replacing the ID. A valid return sets JSON `status` to the submitted `outcome`.
+
+**Exit codes:** 0 means completion, not approval, even for `pending_review`, `no_changes` or `findings`; 1 means data, Git or I/O error; 2 means usage. Conflicts, binary or submodule changes and unsupported diffs fail. Git output must be UTF-8 and ≤2 MiB per invocation including metadata; instruction path expansion has a separate 1 MiB limit.
+
+### Client setup and proof · NS-505
+
+`init` writes only the root brief. Even previewing `install codex|claude` requires an exact regular-file match with the bundled brief. Both `install` and `uninstall` preview unless given `--apply`. A live trial showed that read-restricted Codex agents could load `AGENTS.md` but not open `NO-SHEEP.md`, so the block includes both a link and a generated portable excerpt. Claude Code uses `@NO-SHEEP.md` in `CLAUDE.md`. Repeating an action is a no-op. Removal restores the original bytes or removes an unchanged file created by installation. Inspect manual references, edits or ambiguous markers yourself. Remove both clients' references before deleting only an unchanged brief you created.
+
+**Offline:** With dependencies cached, run `cargo test --locked --offline --bin no-sheep --test review --test attributes --test install` for disposable Git fixtures. Run `cargo fmt --check` and `cargo clippy --locked --offline --all-targets -- -D warnings` for Rust changes. After a release build, `node --test tests/workflow.test.mjs` simulates handoffs; it launches neither client.
+
+**Manual client trial:** In disposable repos, start Codex and Claude Code separately after installing each reference. Confirm each used the portable instructions, check caller behavior, uninstall and compare the original files. Record evidence privately per [NS-506](BACKLOG.md#ns-506). Offline tests cannot prove client behavior.
 
 ## Validate the catalog · NS-405
 
@@ -52,7 +85,7 @@ Use the production preview at `http://127.0.0.1:4387/` (stop with Ctrl+C). Stop 
 
 ## Candidate verification · NS-407
 
-Run `npm run verify` from a clean checkout after the installs above. It records the commit, cleanliness, elapsed time and exit per step in `.monitor/build.json`. The sequence is locked Cargo tests and release CLI check, non-writing drift check, isolated refresh tests, production build, then Playwright against both surfaces. The required-check reporter rejects missing, skipped and unexpectedly failing checks. For targeted work, `npm run test:offline` runs without a server and `npm run test:site` runs against a fresh preview of `dist/`.
+Run `npm run verify` from a clean checkout after the installs above. It records the commit, cleanliness, elapsed time and exit per step in `.monitor/build.json`. The sequence is locked Cargo tests, release CLI catalog check, [simulated client loop](tests/workflow.test.mjs), non-writing drift check, isolated refresh and evidence tests, production build, then Playwright against both surfaces. The required-check reporter rejects missing, skipped and unexpectedly failing checks. For targeted work, `npm run test:offline` runs without a server and `npm run test:site` runs against a fresh preview of `dist/`.
 
 [GitHub Actions](.github/workflows/verify.yml) uses the same command on pull requests and pushes to `main` (Ubuntu 24.04 x64). On Linux install browser system dependencies with `npx playwright install --with-deps chromium`. Read the failing step's log and any retained browser trace before retrying. Verify the event SHA against the included `build.json` before using a candidate tarball. A dirty build is a developer check only. CI never refreshes tracked files, deploys the site, approves a rule, or creates a user release. Passing checks cannot establish intent, client compatibility, human acceptance or release readiness.
 
