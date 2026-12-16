@@ -22,7 +22,8 @@ Request: [outcome and constraints]
 Diff: [base-to-head patch with locations]
 Context: [callers, instructions and checks]
 Do not edit. Lead with lost behavior. Report each distinct fix once:
-path:line | rule ID | request and precedent | cost | smaller diff | check.
+path:line | rule ID | request and precedent | cost | smaller diff | behavior to preserve | proposed check.
+Report observed results separately, only for checks actually run.
 Ask one focused question if a missing fact changes the verdict.
 Otherwise, zero findings is valid.
 ```

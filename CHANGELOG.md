@@ -7,6 +7,7 @@ Target: **v0.1.0**. Development build only; no tag or published bundle.
 - Added [read-only PR parity](.github/workflows/pr-evidence.yml), JS/TS rethrow and repeated-comment questions, and one explicitly authorized Codex or Claude Code review with no automatic fallback (NS-507–509). Base-tip binding changes packet identities; regenerate pending packets before submitting decisions.
 - Added cross-version client removal, revision-bound development archives, extraction controls and a Linux and Windows CI matrix (NS-510). [All twelve release decisions](docs/release/0.1.0-readiness.md) remain on hold (NS-511).
 - Implemented the [developer workflow](BACKLOG.md#developer-tool) through NS-506 under [ADR-002](docs/adr/002-developer-tool.md): portable setup, scoped Git evidence, explicit reviewer-result validation, reversible Codex and Claude Code integration and offline rehearsal. No implicit review, application edits or release approval.
+- The portable review prompt now asks for preserved behavior and separates proposed checks from observed results (#4). Older installations need the [manual brief upgrade](CONTRIBUTING.md#client-setup-and-proof--ns-505) rather than overwriting local changes.
 - Revised the portable proof guidance for option boundaries, scaling and review effort (#7, #14).
 - Added a read-only Rust catalog checker (#15), deterministic offline refresh and rule filtering (#11).
 - Added static Astro/Starlight documentation with MDX, a progressively enhanced explorer and a selectable Markdown brief (#16).

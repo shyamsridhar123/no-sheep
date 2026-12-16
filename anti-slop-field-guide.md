@@ -59,7 +59,7 @@ The same distinction applies here. For a rule correction, start at `framework.ru
 
 - **Boundary × option.** Trace which settings actually select different code. For a quantity formatter, compare an exact integer just outside the supported floating-point range and one far beyond it, with precision omitted, zero and positive. Derive the expected digits from the integer, not the formatter. A success-only check misses rounding; an exception-only fallback misses the first failure. Do not repeat a case across unrelated flags.
 - **Equivalent work.** When changing a parser or transform, first compare outputs on identical input. Exercise the changed mode at increasing sizes, including many small edits, not just one big record. Count operations or measure repeated runs with the same runtime and inputs. Rebuilding prefixes of lengths 1 through n copies n(n+1)/2 units in a flat buffer; a second linear pass can be cheaper. This model motivates a measurement, not a runtime claim. Keep the extra pass if it protects behavior or measured cost. A text correction needs neither benchmark nor new infrastructure.
-- **Short handoff.** Start with the changed contract and existing evidence. Check any uncovered failure or scaling risk, then stop. A clean review can say “No findings. The existing formatter preserves interior spaces; the card test covers blank input.” If two rules flag the same write, give one location, cost, smaller diff and check. Separate measured failures from untested concerns. Do not discard a distinct regression test just to shorten the patch.
+- **Short handoff.** Start with the changed contract and existing evidence. Check any uncovered failure or scaling risk, then stop. A clean review can say “No findings. The existing formatter preserves interior spaces; the card test covers blank input.” If two rules flag the same write, give one location, cost, smaller diff, behavior to preserve and proposed check. Separate measured failures from untested concerns. Do not discard a distinct regression test just to shorten the patch.
 
 ### How much proof is enough?
 
@@ -111,7 +111,7 @@ Use **Review only** in the [portable instructions](no-sheep-agent.md). These fou
 +saveRecentOrder(order.id)
 ```
 
-**Finding · `ui/order.ts:21` · NS01.** Only the formatted total was requested. Unlike `ui/summary.ts:12`, this writes history on every render. Delete the write, not the formatter. Render twice: both totals should match the summary and history should be unchanged. Report this edit once even if another rule points to it.
+**Finding · `ui/order.ts:21` · NS01.** Only the formatted total was requested. Unlike `ui/summary.ts:12`, this writes history on every render. Delete the write, not the formatter. **Proposed check:** Render twice: both totals should match the summary and history should be unchanged. Report this edit once even if another rule points to it.
 
 ```diff
 @@ -20 +20 @@
