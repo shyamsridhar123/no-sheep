@@ -13,9 +13,5 @@ name = "catalog"
 path = "tests/catalog.rs"
 
 [[test]]
-name = "setup"
-path = "tests/setup.rs"
-
-[[test]]
 name = "review"
 path = "tests/review.rs"

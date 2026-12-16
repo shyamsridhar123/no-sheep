@@ -16,12 +16,16 @@ impl Drop for Repo {
 }
 
 impl Repo {
-    fn new() -> Self {
+    fn empty() -> Self {
         static NEXT: AtomicUsize = AtomicUsize::new(0);
         let id = NEXT.fetch_add(1, Ordering::Relaxed);
         let path = env::temp_dir().join(format!("no-sheep review {}-{id}", process::id()));
         fs::create_dir(&path).unwrap();
-        let repo = Self(path);
+        Self(path)
+    }
+
+    fn new() -> Self {
+        let repo = Self::empty();
         repo.git(&["init", "-b", "main"]);
         repo.git(&["config", "user.name", "Reviewer"]);
         repo.git(&["config", "user.email", "review@example.invalid"]);
@@ -39,13 +43,17 @@ impl Repo {
         let out = cmd
             .current_dir(self.0.join(dir))
             .env("GIT_CONFIG_NOSYSTEM", "1")
+            .env("GIT_CEILING_DIRECTORIES", self.0.parent().unwrap())
             .env("GIT_CONFIG_GLOBAL", self.0.join(".git/no-global-config"))
             .args(args)
             .output()
             .unwrap();
         assert_eq!(out.status.code(), Some(code), "{args:?}: {out:?}");
         if code != 0 && program == CLI {
-            assert!(!out.stderr.is_empty(), "missing diagnostic for {args:?}");
+            assert!(
+                !out.stderr.is_empty() && out.stdout.is_empty(),
+                "expected only a diagnostic for {args:?}"
+            );
         }
         String::from_utf8(out.stdout).unwrap().trim_end().to_owned()
     }
@@ -317,4 +325,70 @@ fn local_signal_is_a_question_not_an_automatic_verdict() {
     let public = repo.packet("", &["--staged"]);
     assert_eq!(public["questions"], json!([]));
     assert_eq!(public["status"], "pending_review");
+}
+
+#[test]
+fn init_at_root_is_repeatable_and_never_repairs_over_user_data() {
+    let repo = Repo::empty();
+    let root = &repo.0;
+    let brief = root.join("NO-SHEEP.md");
+    repo.run("", CLI, &["init"], 1);
+    assert!(!brief.exists());
+    repo.git(&["init", "-q"]);
+    let nested = root.join("src");
+    fs::create_dir(&nested).unwrap();
+    fs::write(root.join("AGENTS.md"), "keep me").unwrap();
+    repo.run("src", CLI, &["verify"], 1);
+    repo.run("src", CLI, &["init", "--force"], 2);
+    assert!(!brief.exists());
+    repo.run("src", CLI, &["init"], 0);
+    let modified = brief.metadata().unwrap().modified().unwrap();
+    repo.run("", CLI, &["init"], 0);
+    repo.run("src", CLI, &["verify"], 0);
+    assert_eq!(modified, brief.metadata().unwrap().modified().unwrap());
+    assert_eq!(
+        fs::read(&brief).unwrap(),
+        include_bytes!("../no-sheep-agent.md")
+    );
+    assert!(!nested.join("NO-SHEEP.md").exists());
+    assert_eq!(
+        fs::read_to_string(root.join("AGENTS.md")).unwrap(),
+        "keep me"
+    );
+    assert!(repo.git(&["ls-files"]).is_empty());
+    fs::write(&brief, "custom policy").unwrap();
+    repo.run("", CLI, &["init"], 1);
+    repo.run("", CLI, &["verify"], 1);
+    assert_eq!(fs::read_to_string(&brief).unwrap(), "custom policy");
+    fs::remove_file(&brief).unwrap();
+    fs::create_dir(&brief).unwrap();
+    repo.run("", CLI, &["init"], 1);
+    assert!(brief.is_dir());
+    #[cfg(unix)]
+    {
+        fs::remove_dir(&brief).unwrap();
+        std::os::unix::fs::symlink("absent", &brief).unwrap();
+        repo.run("", CLI, &["init"], 1);
+        assert!(!root.join("absent").exists());
+    }
+}
+
+#[test]
+fn explain_uses_bundled_rule_and_exception_outside_git() {
+    let repo = Repo::empty();
+    let catalog: serde_json::Value =
+        serde_json::from_str(include_str!("../anti-slop-catalog.json")).unwrap();
+    let rule = catalog["framework"]["rules"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["id"] == "NS04")
+        .unwrap();
+    let text = repo.run("", CLI, &["explain", "NS04"], 0);
+    for key in ["title", "exception", "remediation"] {
+        assert!(text.contains(rule[key].as_str().unwrap()));
+    }
+    repo.run("", CLI, &["explain", "NS4"], 1);
+    repo.run("", CLI, &["explain"], 2);
+    assert!(repo.run("", CLI, &["--help"], 0).contains("check"));
 }
