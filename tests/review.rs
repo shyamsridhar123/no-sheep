@@ -42,7 +42,8 @@ impl Repo {
         }
         // The CLI needs its own patch context even if the user requests none from Git.
         if program == CLI {
-            cmd.env("GIT_DIFF_OPTS", "--unified=0");
+            cmd.env("GIT_DIFF_OPTS", "--unified=0")
+                .env("GIT_LITERAL_PATHSPECS", "1");
         }
         let out = cmd
             .current_dir(self.0.join(dir))
