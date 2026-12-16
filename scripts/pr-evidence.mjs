@@ -47,6 +47,30 @@ function context(files, head) {
   return { instructions, instructionBlobs };
 }
 
+function checkLocations(files, patch, questions) {
+  if (!questions.length) return;
+  const pending = new Map();
+  for (const { path, line } of questions) {
+    if (!pending.has(path)) pending.set(path, new Set());
+    pending.get(path).add(line);
+  }
+
+  // With --no-renames, Git's NUL-delimited paths are in patch order, even for quoted headers.
+  let file = 0, lines, line = 0;
+  for (const [row] of patch.matchAll(/[^\n]+/g)) {
+    if (row.startsWith('diff --git ')) {
+      lines = pending.get(files[file++]);
+      line = 0;
+    } else if (row.startsWith('@@ ')) {
+      line = Number(/^@@ -\d+(?:,\d+)? \+(\d+)/.exec(row)[1]);
+    } else if (line && (row[0] === '+' || row[0] === ' ')) {
+      if (row[0] === '+') lines?.delete(line);
+      line++;
+    }
+  }
+  if (file !== files.length || [...pending.values()].some(set => set.size)) throw Error('Invalid location');
+}
+
 function main() {
   const event = process.env.GITHUB_EVENT_PATH;
   if (!event || process.env.GITHUB_EVENT_NAME !== 'pull_request') throw Error('Expected pull_request');
@@ -86,6 +110,7 @@ function main() {
       patch !== diff('--unified=3')) {
     throw Error('Invalid diff');
   }
+  checkLocations(files, patch, questions);
   if (!isDeepStrictEqual({ instructions, instructionBlobs }, context(files, head))) {
     throw Error('Invalid instructions');
   }

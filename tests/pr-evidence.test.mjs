@@ -109,6 +109,25 @@ test('NS-507 accepts real PR and base packets at a fork, not the dirty index or 
     { number: 17, pull_request: { base: { sha: left }, head: { sha: right } } });
 });
 
+test('NS-507 requires additions at the claimed path and line in matching packets', async t => {
+  const { base, git, write, event, local, run, reject } = repo(t);
+  const path = 'src/caf\u00e9 file.js';
+  write(path, '++ PRIVATE');
+  git('add', path);
+  git('commit', '-qm', 'quoted path', '--', path);
+  event.pull_request.head.sha = git('rev-parse', 'HEAD');
+  const packet = local(base);
+  assert.ok(packet.patch.includes('diff --git "a/src/'));
+  const [question] = packet.questions;
+  const at = change => outputs({ ...packet, questions: [question, { ...question, ...change }] });
+  assert.equal(run(at({ path, line: 1 })).status, 0); // +++ inside a hunk is content.
+  for (const [label, change] of [
+    ['out of range', { line: 4 }],
+    ['unchanged', { line: 2 }],
+    ['deleted-only', { path: packet.files[0], line: 1 }],
+  ]) await t.test(label, () => reject(label, at(change)));
+});
+
 test('NS-507 checks matching packets independently and keeps failures private', t => {
   const { local, git, write, base, fork, head, run, reject, event } = repo(t);
   const packet = local(base);
