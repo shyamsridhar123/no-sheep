@@ -81,7 +81,7 @@ npm run test:site
 npm run preview
 ```
 
-Use the production preview at `http://127.0.0.1:4387/` (stop with Ctrl+C). Stop an existing preview before testing. Starlight supplies navigation, MDX and a local search index. The Markdown processor renders selected guide sections at build time; the brief remains selectable without JavaScript. One Preact island handles explorer controls only. `src/components/Rule.astro` renders the same catalog details at `/rules/#ns02` and `/explorer/`. Source links are checked as targets, not fetched. The static output in `dist/` is not a release bundle. No hosting URL or sitemap is configured.
+Use the production preview at `http://127.0.0.1:4387/` (stop with Ctrl+C). Playwright starts its own preview on port 4388 and refuses to reuse a running server. Starlight supplies navigation, MDX and a local search index. The Markdown processor renders selected guide sections at build time; the brief remains selectable without JavaScript. One Preact island handles explorer controls only. `src/components/Rule.astro` renders the same catalog details at `/rules/#ns02` and `/explorer/`. Source links are checked as targets, not fetched. The static output in `dist/` is not a release bundle. No hosting URL or sitemap is configured.
 
 ## Candidate verification · NS-407
 
