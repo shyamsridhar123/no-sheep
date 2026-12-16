@@ -84,12 +84,9 @@ const steps = [
 
 <script>
   const slides = [...document.querySelectorAll<HTMLElement>('.slide')];
-  const skip = document.querySelector<HTMLAnchorElement>('.sl-skip-link')!;
   function active() {
     return slides.find(slide => slide.matches(':target')) ?? slides[0];
   }
-  // A skip link to #_top would reset a shared decision to the opening question.
-  skip.href = `#${active().id}`;
   for (const slide of slides) {
     const button = slide.querySelector('button')!;
     const link = slide.querySelector<HTMLAnchorElement>('.permalink')!;
@@ -108,7 +105,6 @@ const steps = [
   }
   window.addEventListener('hashchange', () => {
     const slide = active();
-    skip.href = `#${slide.id}`;
     slide.focus();
   });
   document.addEventListener('keydown', e => {

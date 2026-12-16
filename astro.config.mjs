@@ -21,7 +21,7 @@ export default defineConfig({
         {tag: 'meta', attrs: {property: 'og:image', content: (pages?.origin ?? '') + base + 'order-preview.png'}},
         {tag: 'meta', attrs: {property: 'og:image:alt', content: 'A display-only change keeps the formatter and removes an unexpected order history write.'}},
       ],
-      components: { Header: './src/components/Header.astro' },
+      components: { Header: './src/components/Header.astro', SkipLink: './src/components/SkipLink.astro' },
       customCss: ['./src/style.css'],
       sidebar: [
         {label:'Get started', items: ['index', 'brief', 'present']},

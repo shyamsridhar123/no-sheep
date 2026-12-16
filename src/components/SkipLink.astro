@@ -1,0 +1,27 @@
+---
+import SkipLink from '@astrojs/starlight/components/SkipLink.astro';
+import { cases } from '../order.js';
+const tour = Astro.locals.starlightRoute.entry.id === 'present';
+const steps = [...cases.map(({id}) => id), 'practice'];
+---
+
+{/* The tour is selected by fragment. Linking to #_top would discard the shared step. */}
+{tour ? (
+  <>
+    <a class="sl-skip-link first" href="#question">{Astro.locals.t('skipLink.label')}</a>
+    {steps.map(id => <a class="sl-skip-link step" href={`#${id}`}>{Astro.locals.t('skipLink.label')}</a>)}
+    <style is:inline set:html={steps.map(id => `
+      body:has(#${id}:target) .sl-skip-link.first { display:none }
+      body:has(#${id}:target) .sl-skip-link[href="#${id}"] { display:block }
+    `).join('')} />
+  </>
+) : <SkipLink />}
+
+<style>
+  .step { display:none; }
+  a { position:fixed; top:.75rem; inset-inline-start:.75rem; clip-path:inset(50%); }
+  a:focus {
+    clip-path:none; z-index:var(--sl-z-index-skiplink); padding:.5rem 1rem;
+    color:var(--sl-color-text-invert); background:var(--sl-color-text-accent);
+  }
+</style>

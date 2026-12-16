@@ -115,7 +115,14 @@ test.describe('static reference',()=>{
       await fits(page);
       await page.goto('./');
     }
-    await page.goto('./present/#keep');
+    const skip = page.getByRole('link',{name:'Skip to content'});
+    for (const id of ['question','remove','ask','practice','keep']) {
+      await page.goto(`./present/#${id}`);
+      await skip.press('Enter');
+      await expect(page).toHaveURL(`./present/#${id}`);
+      await expect(page.locator('.slide:visible')).toHaveAttribute('id',id);
+      await expect(page.locator('.slide:visible')).toBeFocused();
+    }
     const step = page.locator('.slide:visible');
     await expect(step).toContainText(order.exception);
     await expect(step).toContainText('1 history write');
