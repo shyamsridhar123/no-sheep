@@ -18,10 +18,19 @@ export async function checkFilters(page) {
   await page.keyboard.press('Enter');
   await expect(search).toBeFocused();
   await expect(count).toHaveText(`${catalog.framework.rules.length} rules`);
+  const picker = page.locator('#ns-rule');
+  await expect(picker).toHaveValue('NS02');
+  await expect(page.getByRole('heading', {name:catalog.framework.rules[1].title, exact:true})).toBeVisible();
+  await picker.focus();
+  await page.keyboard.press('End');
+  const last = catalog.framework.rules.at(-1);
+  await expect(picker).toHaveValue(last.id);
+  await expect(page.getByRole('heading', {name:last.title, exact:true})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize().width);
 }
 
 export async function checkRule(detail, rule) {
+  expect(await detail.evaluate(el => document.documentElement.scrollWidth <= window.innerWidth),rule.id).toBe(true);
   await expect(detail).toContainText(rule.exception);
   expect(await detail.locator('pre code').allTextContents()).toEqual([rule.before,rule.after]);
   const refs = new Set(rule.patternIds.flatMap(id => catalog.patterns.find(p=>p.id===id).sourceIds));

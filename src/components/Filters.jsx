@@ -11,6 +11,8 @@ export default function Filters({rules}) {
   const active = matches.find(rule => rule.id === selected) ?? matches[0];
   useEffect(() => {
     setReady(true);
+    // Keep the last visible match through empty results and reset, as offline does.
+    if (active) select(active.id);
     for (const article of document.querySelectorAll('[data-rule]')) {
       article.hidden = article.dataset.rule !== active?.id;
     }

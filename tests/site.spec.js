@@ -9,9 +9,6 @@ for (const width of [320, 1280]) {
     await page.goto('/explorer/');
     await checkFilters(page);
     const select=page.locator('#ns-rule');
-    await select.focus();
-    await page.keyboard.press('End');
-    await expect(select).toHaveValue(catalog.framework.rules.at(-1).id);
     for (const rule of catalog.framework.rules) {
       await select.selectOption(rule.id);
       const detail = page.locator('article.rule:visible');
@@ -29,6 +26,7 @@ test.describe('static reference',()=>{
     for (const rule of catalog.framework.rules) await checkRule(page.locator('#'+rule.id.toLowerCase()),rule);
     await page.goto('/brief/');
     const brief = readFileSync('no-sheep-agent.md','utf8').replaceAll('\r\n','\n');
+    await expect(page.locator('#brief')).toBeVisible();
     expect(await page.locator('#brief').inputValue()).toBe(brief);
     for (const file of ['no-sheep-agent.md','anti-slop-explorer.html','anti-slop-catalog.json']) {
       expect(readFileSync(`dist/${file}`).equals(readFileSync(file))).toBe(true);

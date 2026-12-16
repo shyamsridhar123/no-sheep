@@ -17,7 +17,9 @@ test('drift fails without repair; refresh escapes literals and reaches a fixed p
   const example = 'Keep </script> & $& <Button> {value}';
   catalog.framework.rules[0].exception=example;
   writeFileSync(join(cwd,'anti-slop-catalog.json'),JSON.stringify(catalog));
-  assert.match(run('--check').stderr,/stale/);
+  const stale = run('--check');
+  assert.equal(stale.status,1);
+  assert.match(stale.stderr,/stale/);
   assert.equal(read(),before);
   assert.equal(run('--write').status,0);
   const updated=read();
