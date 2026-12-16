@@ -35,6 +35,7 @@ fn git(args: &[&str]) -> Result<String, String> {
             "core.fsmonitor=false",
         ])
         .args(args)
+        .env_remove("GIT_DIFF_OPTS")
         .env("GIT_NO_LAZY_FETCH", "1")
         .env("GIT_ALLOW_PROTOCOL", "")
         .stdin(Stdio::null())

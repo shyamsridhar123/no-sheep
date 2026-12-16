@@ -40,6 +40,10 @@ impl Repo {
                 cmd.env_remove(key);
             }
         }
+        // The CLI needs its own patch context even if the user requests none from Git.
+        if program == CLI {
+            cmd.env("GIT_DIFF_OPTS", "--unified=0");
+        }
         let out = cmd
             .current_dir(self.0.join(dir))
             .env("GIT_CONFIG_NOSYSTEM", "1")
@@ -391,4 +395,26 @@ fn explain_uses_bundled_rule_and_exception_outside_git() {
     repo.run("", CLI, &["explain", "NS4"], 1);
     repo.run("", CLI, &["explain"], 2);
     assert!(repo.run("", CLI, &["--help"], 0).contains("check"));
+}
+
+#[test]
+fn ambiguous_base_never_turns_a_branch_diff_into_no_changes() {
+    let repo = Repo::new();
+    repo.write("file", "before\n");
+    let base = repo.commit();
+    repo.git(&["branch", "shared"]);
+    repo.write("file", "after\n");
+    repo.commit();
+    repo.git(&["tag", "shared"]);
+    for warnings in ["true", "false"] {
+        repo.git(&["config", "core.warnAmbiguousRefs", warnings]);
+        repo.run("", CLI, &["review", "--base", "shared", "--json"], 1);
+    }
+    let branch = repo.packet("", &["--base", "refs/heads/shared"]);
+    assert_eq!(branch["files"], json!(["file"]));
+    assert_eq!(branch, repo.packet("", &["--base", &base]));
+    assert_eq!(
+        repo.packet("", &["--base", "refs/tags/shared"])["status"],
+        "no_changes"
+    );
 }

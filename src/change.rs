@@ -28,6 +28,30 @@ pub fn select(base: Option<&str>) -> Result<Change, String> {
         None => (oid(head)?.to_owned(), "index".to_owned()),
         Some(base) => {
             let head = oid(head).map_err(|_| "expected a committed HEAD")?;
+            // Plain rev-parse can silently prefer a tag over a same-named branch.
+            let name;
+            let base = if base.len() == head.len() && base.bytes().all(|b| b.is_ascii_hexdigit()) {
+                base
+            } else {
+                name = git(&[
+                    "-c",
+                    "core.warnAmbiguousRefs=true",
+                    "rev-parse",
+                    "--symbolic-full-name",
+                    "--verify",
+                    "--end-of-options",
+                    base,
+                ])
+                .map_err(|_| "invalid local base; use a qualified ref or full commit ID")?;
+                let qualified = name.trim_end();
+                if !qualified.starts_with("refs/") && qualified != "HEAD" {
+                    return Err(
+                        "ambiguous or unsupported base; use a qualified ref or full commit ID"
+                            .into(),
+                    );
+                }
+                qualified
+            };
             let rev = git(&[
                 "rev-parse",
                 "--verify",
