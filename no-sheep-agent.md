@@ -1,6 +1,30 @@
 # No-Sheep · Coding instructions
 
-Use these instructions when implementing a request or simplifying an existing change.
+Use this file as a standalone brief. Paste it alongside one of the following requests, replacing the brackets. No package, CLI or site is needed.
+
+**Implement**
+
+```text
+Request: [observable outcome, caller and non-goals]
+Context: [entry point, nearby code, applicable instructions, checks]
+Preserve: [supported inputs, public behavior and failure modes]
+Before editing, cite the closest local solution and say why it fits or
+where its contract differs. Name the smallest change and a case that
+would prove it wrong. Make the change, simplify it and report evidence.
+```
+
+**Review only**
+
+```text
+Request: [outcome and constraints]
+Diff: [base-to-head patch with paths and hunk locations]
+Context: [surrounding code, callers, instructions and relevant checks]
+Review changed behavior only. Do not edit. For each distinct fix give:
+path:line | rule ID | request and local precedent | concrete cost |
+smaller diff | preserved behavior and check. Merge overlapping findings.
+Keep justified code. If the answer depends on a missing contract, ask
+one focused question instead of speculating. Zero findings is valid.
+```
 
 **What could we remove from this change and still meet the requirement?**
 
@@ -37,13 +61,13 @@ Keep tests focused on observable behavior, including meaningful failure cases. U
 
 Scale the check to the risk. Inspect the diff for a typo. For compatibility, decode a frozen v1 record and check that label `AB` survives. For the reservation example, simulate a lost response after commit, retry with a fresh transport ID and independently verify one reservation per tenant and business reference.
 
-For a review, compare the request, diff and surrounding code. Report each distinct edit once: location, rule, local precedent, concrete cost, smaller alternative and behavior to preserve. Keep justified complexity. If the contract is missing, ask rather than recommend deletion. A clean change needs no findings.
+For review, use these candidate rule IDs: NS01 scope, NS02 local reuse, NS03 policy ownership, NS04 forwarding layers, NS05 speculative options, NS06 boundary validation, NS07 types and failures, NS08 dependencies, NS09 comments, NS10 obsolete paths, NS11 behavioral tests, NS12 module boundaries. A match is a question, not permission to delete.
 
 For an implementation, summarize what changed, what you checked and any remaining uncertainty. Keep routine reasoning out of the diff. Skip ritual checklists and numeric slop scores.
 
 ## Only when contributing to No-Sheep
 
-[ADR-001 in #13](https://github.com/shyamsridhar123/no-sheep/issues/13) describes planned tooling, not requirements for other repositories. Keep `anti-slop-catalog.json` authoritative for structured rule data. Preserve stable IDs, the standalone Markdown guide, this copyable brief and the offline HTML explorer.
+[ADR-001 in #13](https://github.com/shyamsridhar123/no-sheep/issues/13) describes planned tooling, not requirements for other repositories. Keep `anti-slop-catalog.json` authoritative for structured rule data. Preserve stable IDs, the standalone Markdown guide, this copyable brief and the offline HTML explorer. Until the paired pilot is reviewed, do not present candidate rules as release decisions.
 
 - [Rust CLI #15](https://github.com/shyamsridhar123/no-sheep/issues/15): check structure and references without modifying inputs. Do not infer intent from a passing check.
 - [Astro, Starlight and MDX #16](https://github.com/shyamsridhar123/no-sheep/issues/16): reuse the catalog and Markdown. Keep guidance readable without JavaScript and reserve Astro Islands for interactive controls.

@@ -14,7 +14,7 @@ Code can work and still add unnecessary maintenance. No-Sheep helps authors and 
 
 No-Sheep requires [Proof-Driven Development (PDD) · #14](https://github.com/shyamsridhar123/no-sheep/issues/14) for every backlog item. Follow the [eight stages](BACKLOG.md#ns-104). Keep the evidence proportional to the risk and reuse the issue, diff, and existing checks.
 
-1. Give your coding assistant the [agent instructions](no-sheep-agent.md) alongside a specific task. Name the behavior you need and any compatibility constraints.
+1. Copy the [agent instructions](no-sheep-agent.md) and fill in **Implement** or **Review only**. See the [sample invocation](anti-slop-field-guide.md#prevent) or the [one-pass review](anti-slop-field-guide.md#review).
 2. Before editing, find the nearest working example in the repository. Identify where the relevant policy already lives.
 3. Name a plausible wrong result and how you would detect it. Write the smallest change that serves the request. Review the diff against the rules below.
 4. For each candidate simplification, name the location, rule, local precedent, cost, smaller alternative and behavior to preserve. Keep the code when the evidence supports it.
@@ -38,7 +38,7 @@ For example, a request to trim a customer name might yield a new normalization s
 | NS11 | Simplify tests around behavior |
 | NS12 | Respect existing module boundaries |
 
-The [field guide](anti-slop-field-guide.md) explains when each rule applies, its exceptions, and how to simplify safely. The [catalog](anti-slop-catalog.json) contains the structured rules, patterns, examples, and source records.
+The [rule contract](anti-slop-field-guide.md#contract) explains the evidence and exceptions. Use the [five simplification recipes](anti-slop-field-guide.md#recipes) to compare edits with cases where they would break a caller. The [catalog](anti-slop-catalog.json) contains the structured rules, patterns, examples, and source records.
 
 ## Explore the research
 
@@ -56,7 +56,7 @@ Download or clone the repository and open [anti-slop-explorer.html](anti-slop-ex
 
 **Available now:** the Markdown guide, copyable agent instructions, JSON catalog and standalone HTML explorer. No Rust or Node installation is needed for manual use. The 12 rules are candidates, not pilot-validated release decisions.
 
-The [backlog](BACKLOG.md#roadmap) covers 16 delivery issues. The planned [paired pilot](BACKLOG.md#ns-301) will compare ordinary and guided changes on at least six tasks across two repositories. Maintainers will review shuffled diffs without knowing which guidance was used. [Release decisions](BACKLOG.md#ns-302) consider regressions first, then useful simplifications, false positives and effort. The pilot does not depend on the planned tools.
+The [backlog](BACKLOG.md#roadmap) covers 16 delivery issues. The [pilot plan](PILOT.md) identifies six tasks across two repositories and records their starting behavior. Ordinary and guided attempts have not yet run. Maintainers will review shuffled diffs without knowing which guidance was used. [Release decisions](BACKLOG.md#ns-302) consider regressions first, then useful simplifications, false positives and effort. The pilot does not depend on the planned tools.
 
 ### Planned tooling · ADR-001
 

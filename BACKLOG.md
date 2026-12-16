@@ -38,6 +38,10 @@ P0 defines the first usable release. P1 extends coverage and adds maintainer too
 
 **Cross-check:** Change one exception in a disposable catalog and compare the rebuilt site and refreshed offline detail. Detect a stale copy even when both builds succeed. Separately, verify manual use without either toolchain.
 
+## P0 work products
+
+The [rule contract](anti-slop-field-guide.md#contract) and [portable prompts](no-sheep-agent.md) lead into the [prevention walkthrough](anti-slop-field-guide.md#prevent), [review cases](anti-slop-field-guide.md#review) and [five recipes](anti-slop-field-guide.md#recipes). The [pilot plan](PILOT.md) records starting behavior and a release rubric, not comparative results. PDD timing, blinded review and release decisions remain outstanding. Checkboxes below track GitHub sign-off.
+
 ## 1 · Prevent
 
 <a id="ns-101"></a>

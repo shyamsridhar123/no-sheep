@@ -1982,7 +1982,7 @@
         "confidence": "High with an explicit scope boundary",
         "prevention": "Name the requested outcome and the existing behavior callers depend on.",
         "remediation": "Remove the unrelated hunk. Split a necessary prerequisite into a clearly explained step.",
-        "exception": "Keep the history update if the request explicitly requires recording or restoring recent orders.",
+        "exception": "If opening an order must update recent history, keep the write on open. Removing it leaves the last order missing; writing on every render is still unnecessary.",
         "context": "Show the order total. The page already formats money.",
         "before": "showTotal(formatMoney(order.total))\nsaveRecentOrder(order.id)",
         "after": "showTotal(formatMoney(order.total))",
@@ -1990,7 +1990,8 @@
         "patternIds": [
           "I01",
           "I03",
-          "I05"
+          "I05",
+          "I02"
         ],
         "reasoning": "The page only needs the order total. Removing saveRecentOrder(order.id) keeps that display intact and avoids silently changing the customer's recent-order history each time the page renders."
       },
@@ -2004,7 +2005,7 @@
         "confidence": "High when contracts match",
         "prevention": "Look at a neighboring call site and read the existing helper.",
         "remediation": "Replace the new implementation with the established call. Remove any redundant imports.",
-        "exception": "Keep separate code when locale, rounding or error semantics differ.",
+        "exception": "Keep a separate export formatter when the surname column is mandatory. Omitting an empty surname shifts every subsequent column, even though full names look right.",
         "context": "The project already exports displayName with exactly these whitespace rules.",
         "before": "const name = [first, last].filter(Boolean).join(\" \")",
         "after": "const name = displayName(first, last)",
@@ -2026,7 +2027,7 @@
         "confidence": "High when the rules change together",
         "prevention": "Locate the module responsible for the decision.",
         "remediation": "Move the rule to its owner and replace copies with calls. Keep presentation in each caller.",
-        "exception": "Two equal numbers can represent independent policies. Keep those decisions separate.",
+        "exception": "Keep a promotional badge independent of shipping if marketing can change its threshold alone. Sharing the decision would change what customers pay when a campaign ends.",
         "context": "Both the summary and checkout quote the same free-shipping policy. The domain module owns qualifiesForFreeShipping.",
         "before": "const badge = total >= 50\nconst fee = total >= 50 ? 0 : rate",
         "after": "const free = qualifiesForFreeShipping(total)\nconst badge = free\nconst fee = free ? 0 : rate",
@@ -2047,7 +2048,7 @@
         "confidence": "High for a private identity wrapper",
         "prevention": "Name the responsibility of each proposed layer.",
         "remediation": "Inline the forwarding call, then remove unused wiring and private types.",
-        "exception": "Keep a stable public facade, a transaction boundary or an adapter isolating a vendor API.",
+        "exception": "Keep a public facade, transaction boundary or vendor adapter. Even a one-line fetchOrder must stay if supported clients import it; inlining breaks those imports.",
         "context": "The helper is private to this module. Both calls use the same receiver.",
         "before": "function fetchOrder(id: string) {\n  return orders.get(id)\n}\nconst order = await fetchOrder(id)",
         "after": "const order = await orders.get(id)",
@@ -2069,7 +2070,7 @@
         "confidence": "High when the call set is closed",
         "prevention": "List the variations required by current callers.",
         "remediation": "Remove unused choices and express the supported behavior directly.",
-        "exception": "Keep a documented extension point or a rollout switch with an active operator and purpose.",
+        "exception": "Keep a documented format selector when clients rely on rejection of unsupported formats. Ignoring the argument would silently give a JSON caller CSV. An active rollout switch also has a real operator.",
         "context": "Only CSV export is requested. This private function has one caller.",
         "before": "function exportRows(rows: Row[], format = \"csv\") {\n  if (format === \"csv\") return toCsv(rows)\n  throw new Error(\"Unsupported format\")\n}\nconst file = exportRows(rows)",
         "after": "const file = toCsv(rows)",
@@ -2091,7 +2092,7 @@
         "confidence": "High with a traced guarantee",
         "prevention": "Identify where raw data becomes a trusted value and how long that guarantee holds.",
         "remediation": "Retain the entry check. Remove duplicate guards downstream of the guarantee.",
-        "exception": "Keep validation when data crosses a process boundary, can be mutated or comes from old storage.",
+        "exception": "Keep the check when a process boundary, mutation or an older store invalidates the guarantee. A v1 row without an ID would otherwise reach lookup instead of returning the documented error.",
         "context": "parseOrder validates raw data and returns an immutable order with a required string id.",
         "before": "const order = parseOrder(raw)\nif (typeof order.id !== \"string\") {\n  throw new Error(\"Missing id\")\n}\nreturn lookup(order.id)",
         "after": "const order = parseOrder(raw)\nreturn lookup(order.id)",
@@ -2112,7 +2113,7 @@
         "confidence": "High for a redundant cast or unchanged rethrow",
         "prevention": "Read the return type and the caller’s failure contract.",
         "remediation": "Use the inferred type. Propagate failures unless this layer owns recovery or translation.",
-        "exception": "Keep cleanup, context with a cause, explicit recovery or domain-level error translation.",
+        "exception": "Keep cleanup, recovery and error translation. If the handler maps a missing user to NotFound with the original cause, deleting the catch turns a promised 404 into a server error.",
         "context": "readUser already returns Promise<User>. This handler has no recovery work.",
         "before": "try {\n  return (await readUser(id)) as any\n} catch (error) {\n  throw error\n}",
         "after": "return await readUser(id)",
@@ -2134,7 +2135,7 @@
         "confidence": "High for equivalent behavior on supported runtimes",
         "prevention": "Check the installed libraries and runtime targets.",
         "remediation": "Use the existing capability, remove the direct dependency if unused and update the lockfile through the package manager.",
-        "exception": "Keep a maintained library when it handles formats, edge cases or portability that the local solution omits.",
+        "exception": "Keep a maintained value-comparison library when separately allocated records with equal fields must collapse. A plain Set compares object identities and would leave duplicates.",
         "context": "The only use of the proposed package is deduplicating a dense array of string IDs in insertion order.",
         "before": "import uniq from \"lodash.uniq\"\nconst ids = uniq(input)",
         "after": "const ids = [...new Set(input)]",
@@ -2155,7 +2156,7 @@
         "confidence": "High for a literal paraphrase",
         "prevention": "Write down the reason a future maintainer might accidentally undo a decision.",
         "remediation": "Delete narration. Keep the smallest explanation of the constraint and its source.",
-        "exception": "Keep public API contracts, usage examples, required notices and explanations of non-obvious tradeoffs.",
+        "exception": "Keep public contracts, required notices and explanations of surprising constraints. Without the tie-order requirement a maintainer could sort ties by ID and change bank reconciliation.",
         "context": "The bank reconciles equal timestamps in the input order.",
         "before": "// Sort rows by timestamp.\nrows.sort(byTimestamp)",
         "after": "// The bank reconciles ties in input order.\nrows.sort(byTimestamp)",
@@ -2176,14 +2177,15 @@
         "confidence": "Conditional on consumer and data history",
         "prevention": "Give temporary branches a retirement condition.",
         "remediation": "Trace public exports, dynamic entry points and persisted formats. Delete an obsolete branch only when all supported consumers are accounted for.",
-        "exception": "Keep the historical reader while old records, plugins or rolling deployments can still use it.",
+        "exception": "Keep the historical reader while stored records, plugins or rolling deployments can still use it. A current-only reader can accept a v1 record but silently drop its label.",
         "context": "This private renderer only receives the current in-memory model. The legacy type and final caller were retired.",
         "before": "function render(row: Row, legacy = false) {\n  return legacy ? oldView(row) : currentView(row)\n}\nrender(row)",
         "after": "currentView(row)",
         "automation": "Unused-export reports identify candidates. Check indirect references and data lifetime.",
         "patternIds": [
           "S03",
-          "R04"
+          "R04",
+          "R05"
         ],
         "reasoning": "The old renderer has no remaining supported caller or historical data to handle. Removing its private branch leaves one path to understand. If old records can still arrive, the compatibility path still serves a purpose."
       },
@@ -2197,7 +2199,7 @@
         "confidence": "High when the behavior is a pure calculation",
         "prevention": "State the regression a reader should understand from the example.",
         "remediation": "Exercise the real rule with a concrete input. Delete scaffolding that contributes no distinct coverage.",
-        "exception": "Keep a fake for expensive external effects or a spy when the interaction itself is the contract.",
+        "exception": "Keep a fake for expensive external effects and a spy when the interaction is the contract. A total of 90 cannot tell you whether a payment provider was charged twice.",
         "context": "The cart delegates to a pure discount rule. A member gets 10% off and the cart contains 100 dollars of goods.",
         "before": "mockDiscount.mockReturnValue(10)\nexpect(cart.total(member)).toBe(90)",
         "after": "expect(cartWithSubtotal(100).total(member)).toBe(90)",
@@ -2219,7 +2221,7 @@
         "confidence": "High with a documented dependency direction",
         "prevention": "Read the closest comparable feature and its public entry point.",
         "remediation": "Route the call through the owner. Drop unrelated edits and retain the existing direction of dependencies.",
-        "exception": "Keep a deliberate boundary change when the request requires it and dependent callers are migrated together.",
+        "exception": "If the task moves storage access into a new service, keep the direct database call inside that owner and migrate its callers together. Routing that call back through the service itself would recurse.",
         "context": "The UI already has access to orderService. Its load method wraps the same read and owns the storage dependency.",
         "before": "import { db } from \"../storage\"\nconst order = await db.orders.get(id)",
         "after": "const order = await orderService.load(id)",
@@ -2231,6 +2233,62 @@
           "G02"
         ],
         "reasoning": "The application already loads orders through orderService.load(id). Using that entry point keeps storage details with the service and lets the caller keep working when those details change."
+      }
+    ],
+    "patternExclusions": [
+      {
+        "patternIds": [
+          "I04",
+          "W02"
+        ],
+        "reason": "Measuring instruction quality or an improvement needs a baseline and a comparison, not a finding on one hunk."
+      },
+      {
+        "patternIds": [
+          "R02",
+          "R03",
+          "R06",
+          "R07"
+        ],
+        "reason": "Retry safety, interleaving, query growth and authorization require runtime or boundary evidence. A repeated check may be essential."
+      },
+      {
+        "patternIds": [
+          "D01",
+          "D04"
+        ],
+        "reason": "Package identity and the resolved dependency graph need provenance checks independent of whether a capability is necessary."
+      },
+      {
+        "patternIds": [
+          "T04",
+          "T05"
+        ],
+        "reason": "Property generation and synchronization are testing techniques. Their presence alone says nothing about which test is redundant."
+      },
+      {
+        "patternIds": [
+          "W01",
+          "W03"
+        ],
+        "reason": "Checking citations and running published examples establish accuracy, not whether words or code can be deleted."
+      },
+      {
+        "patternIds": [
+          "U01",
+          "U02",
+          "U03",
+          "U04"
+        ],
+        "reason": "Task completion, accessibility, recovery and reflow require exercising the interface. Removing apparently extra markup can break those behaviors."
+      },
+      {
+        "patternIds": [
+          "G01",
+          "G03",
+          "G04"
+        ],
+        "reason": "Revision identity, submission triage and rollout signals govern release evidence, not a local simplification."
       }
     ]
   }

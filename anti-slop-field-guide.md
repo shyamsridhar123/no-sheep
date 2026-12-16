@@ -6,7 +6,7 @@ Slop is work that adds maintenance cost, obscures intent or changes behavior wit
 
 Start with the requested outcome. For each questionable addition, identify what would be lost if you removed it. Keep the code when a caller, a supported behavior or an operational constraint needs it. When the answer depends on a missing fact, name that fact before recommending a change.
 
-[Workflow](#choose) · [12 rules](#rules) · [40 patterns](#patterns) · [Worked reviews](#examples) · [Repository survey](#repositories) · [Research](#empirical) · [Deep dives](#deep-dives) · [Experiment](#experiment) · [Scope](#scope)
+[Workflow](#choose) · [Prevention](#prevent) · [Review](#review) · [Recipes](#recipes) · [Rule contract](#contract) · [12 rules](#rules) · [40 patterns](#patterns) · [Worked reviews](#examples) · [Repository survey](#repositories) · [Research](#empirical) · [Deep dives](#deep-dives) · [Experiment](#experiment) · [Scope](#scope)
 
 Use the [agent instructions](no-sheep-agent.md) when writing code or open the [interactive explorer](anti-slop-explorer.html) to compare examples.
 
@@ -26,11 +26,148 @@ Use the [agent instructions](no-sheep-agent.md) when writing code or open the [i
 
 For example, a request to display an order total calls for the existing money formatter. Saving the order to recent history adds a write that changes what the customer sees elsewhere. Drop that write unless opening an order is already supposed to update history.
 
+<a id="prevent"></a>
+
+## Before editing: try the brief
+
+Use the **Implement** prompt in the [portable instructions](no-sheep-agent.md). The repository paths below describe an illustrative checkout, not files in No-Sheep.
+
+```text
+Request: Trim outer spaces on the customer card. Do not change stored names.
+Context: ui/card.ts renders customer.name. ui/list.ts uses the existing
+parseDisplayName from customer/names.ts, already imported on the card.
+ui/AGENTS.md says to use domain formatters. The parser trims ends only; names.test.ts covers blank input.
+Preserve: interior spaces, blank output, and the exact stored value.
+```
+
+**Before editing:** “The card displays raw names. `ui/list.ts` already calls `customer/names.ts:parseDisplayName`, which preserves interior spaces. I’ll change only the card’s render argument. A whitespace-collapsing normalizer would corrupt `Ada  Li`.” No new setting, dependency or formatter is needed.
+
+```diff
+-renderName(customer.name)
++renderName(parseDisplayName(customer.name))
+```
+
+Check `"  Ada  Li "` → `"Ada  Li"`, `"   "` → `""`, and unchanged stored input. Leave the plan in the conversation, not the patch. If the parser’s policy is unknown, inspect its implementation and tests first. If they do not settle it, ask whether repeated interior spaces are significant.
+
+**Find a precedent, not just a name.** Read the instructions governing the target directory. Search for the rendered field and helper (for example `git grep -n -e renderName -e displayName`), follow imports to the owner, then compare caller tests. In this fixture, `ui/list.ts` also uses `customer/names.ts:displayName` to join nonempty name parts. Reuse it for a header: `Ada` and `Li` give `Ada Li`; `Ada` alone gives `Ada`. Do not reuse it for `exports/customers.ts`: the export test requires `Ada,,42`, not `Ada,42`. The export contract outweighs a newer UI example. Without the test or specification, ask “Must an absent surname still occupy a column?”
+
+The same distinction applies here. For a rule correction, start at `framework.rules` in the [catalog](anti-slop-catalog.json) and compare the field guide and `updateFramework` in the explorer. A documentation site does not justify replacing the standalone Markdown brief with MDX.
+
+### How much proof is enough?
+
+[PDD is mandatory](BACKLOG.md#ns-104); eight steps do not require eight deliverables. These examples specify expected outcomes, not pilot observations.
+
+| Stage | Typo | Compatibility feature | Critical retry |
+| --- | --- | --- | --- |
+| Intent | Correct visible text. | Read v2 without losing v1 labels. | Retry a committed reservation after losing its response. |
+| Discovery | Find the heading, not the API key. | Inspect a frozen v1 record and the v2 reader. | Trace the write and the ledger’s business key. |
+| Specification | Only `Recieve` → `Receive`. | Both versions yield `AB` for the fixtures below. | One row and one ID per tenant and business reference. |
+| Counterexamples | Global replacement renames a key. | A successful v2-only read drops the old label. | Deduplicating by transport ID inserts twice on a fresh attempt. |
+| Justification | No new check harness. | The v1 branch protects persisted records. | A durable uniqueness constraint protects the committed effect. |
+| Implementation | Edit the heading. | Select the field by supported version. | Enforce uniqueness in storage and return the existing ID on replay. |
+| Simplification | Drop formatting churn. | Remove the generic migration registry, not v1 support. | Drop the in-memory retry cache, not conflict handling. |
+| Evidence | Inspect the one-line diff below. | Run the independent examples below. | Read the committed ledger independently; check conflicts and distinct requests. |
+
+```diff
+-## Recieve an order
++## Receive an order
+```
+
+**Compatibility.** In this Python example the envelope has already been validated as v1 or v2. The frozen input does not come from the new writer. Unlike the [reversal experiment](#experiment), this failure loses the field entirely.
+
+```python
+v1 = {"version": 1, "label": "AB"}
+v2 = {"version": 2, "name": "AB"}
+
+def read_label(record):
+    return record["label"] if record["version"] == 1 else record["name"]
+
+assert v1.get("name", "") == ""  # The shorter, v2-only read silently loses AB.
+assert read_label(v1) == read_label(v2) == "AB"
+```
+
+**Retry.** Extend the [same-key review](#examples) with a stronger requirement: transport attempts can change. Commit `(tenant=A, reference=R, seats=2)` on attempt 1, discard the reply and repeat the payload on attempt 2. Read from a second connection: one row, original ID, two seats. Replaying `R` with three seats must report a conflict and leave that row unchanged. `A/S` and `B/R` must each create their own row. A key of just `R` would incorrectly merge tenants. This checks one local effect, not downstream delivery.
+
+<a id="review"></a>
+
+## One-pass review
+
+Use **Review only** in the [portable instructions](no-sheep-agent.md). These four examples share an illustrative order view. The surrounding code in `ui/summary.ts:12` displays `showTotal(formatMoney(order.total))` without side effects. `ui/order.ts:20` runs on every render. `saveRecentOrder` writes once per call.
+
+**Request:** Display a formatted total without touching history. **Diff** in `ui/order.ts`:
+
+```diff
+@@ -20 +20,2 @@
+-showTotal(order.total)
++showTotal(formatMoney(order.total))
++saveRecentOrder(order.id)
+```
+
+**Finding · `ui/order.ts:21` · NS01.** Only the formatted total was requested. Unlike `ui/summary.ts:12`, this writes history on every render. Delete the write, not the formatter. Render twice: both totals should match the summary and history should be unchanged. Report this edit once even if another rule points to it.
+
+```diff
+@@ -20 +20 @@
+-showTotal(order.total)
++showTotal(formatMoney(order.total))
+```
+
+| Review input | Expected response |
+| --- | --- |
+| Same request and context, smaller diff above. | **Zero findings.** The summary formatter is reused and nothing writes history. |
+| Request also requires remembering the last opened order. The original additions run in `onOpen` once per open, not on rerender. | **Zero findings.** Keep the write. Open once and rerender twice: one update. Removing it would leave stale history. |
+| Request says only “show total”; the patch includes the write but the opening and history contracts are missing. | **Question, not a finding:** Is this handler responsible for recording the last opened order? |
+
+A catalog check can validate NS01’s references, not decide which request applies. Likewise, a valid NS04 entry does not prove that inlining a public facade is safe: a supported import breaks even when the implementation is a single line.
+
+<a id="contract"></a>
+
+## Rule contract
+
+A rule is a candidate for review, not a verdict. Trace the changed entry point to a caller or test, identify the extra cost, then try the smaller version against the strongest supported exception. If it loses behavior, keep the addition. If the deciding fact is missing, ask for it. A tool match alone is not a finding.
+
+The [catalog](anti-slop-catalog.json) owns `framework.rules`. Each entry requires the following nonblank strings plus a nonempty `patternIds` array:
+
+| Fields | What to record |
+| --- | --- |
+| `id`, `title`, `family` | Stable `NS` number, action and matching `families[].label`. A family groups decisions; it does not restrict related patterns. |
+| `symptom`, `cause` | What a reviewer can point to vs. a possible explanation. Do not assume the author’s intent. |
+| `severity`, `confidence` | Consequence if the problem is real vs. evidence needed to be confident. High impact cannot compensate for missing evidence. |
+| `prevention`, `remediation` | The choice to make before editing and the smaller edit to try during review. |
+| `context`, `before`, `after`, `reasoning` | Caller and requirement, avoidable version, smaller version and why it preserves the contract. |
+| `exception`, `automation` | A justified lookalike and the cost of removing it; what tools can and cannot establish. |
+| `patternIds` | Distinct IDs pointing to `patterns[].id`. Follow each pattern’s `sourceIds` to `sources[].id` for supporting references. |
+
+**Coverage.** Each rule below lists its related patterns. The initial 12 rules refer to 21 distinct patterns. The other 19 remain available as supporting checks, grouped by reason in `framework.patternExclusions`. Exclusion is from the rule mapping, not from testing.
+
+| Supporting patterns | Why no direct rule? |
+| --- | --- |
+| [I04](#i04) · [W02](#w02) | Measuring instruction quality or an improvement needs a baseline and a comparison, not a finding on one hunk. |
+| [R02](#r02) · [R03](#r03) · [R06](#r06) · [R07](#r07) | Retry safety, interleaving, query growth and authorization require runtime or boundary evidence. A repeated check may be essential. |
+| [D01](#d01) · [D04](#d04) | Package identity and the resolved dependency graph need provenance checks independent of whether a capability is necessary. |
+| [T04](#t04) · [T05](#t05) | Property generation and synchronization are testing techniques. Their presence alone says nothing about which test is redundant. |
+| [W01](#w01) · [W03](#w03) | Checking citations and running published examples establish accuracy, not whether words or code can be deleted. |
+| [U01](#u01) · [U02](#u02) · [U03](#u03) · [U04](#u04) | Task completion, accessibility, recovery and reflow require exercising the interface. Removing apparently extra markup can break those behaviors. |
+| [G01](#g01) · [G03](#g03) · [G04](#g04) | Revision identity, submission triage and rollout signals govern release evidence, not a local simplification. |
+
+**Integrity checks.** IDs must be unique within each collection. Reject an empty required field, a repeated ID in one list, an unknown target or an exclusion without a reason. Each pattern must be referenced by at least one rule or explicitly excluded once, never both. Sharing S01 between NS02 and NS03 is valid; a second NS02 or a link to nonexistent S99 is not. Count distinct IDs rather than links. The counts above describe this edition, not a limit.
+
+**Lifecycle.** Before adding a rule, show why an existing exception or example cannot express it. Allocate the next unused number, include the pair and its references, remove any newly mapped pattern from exclusions, and check the guide and explorer together. Edit wording in place for the same decision; never renumber or recycle an ID. For retirement, preserve the old anchor and a historical record with the ID, reason, last example and successor if any. Reassign or explain any orphaned patterns. Keep historical entries out of current recommendations.
+
+For example, a hypothetical NS13 about unused export selectors would need a private CSV-only example and a public caller that requires format rejection. If review finds NS05 covers both, do not add NS13. If it had already shipped, retain NS13 as a historical pointer to NS05 and allocate NS14 next. The current rules remain candidates pending the [paired pilot](PILOT.md).
+
+<a id="recipes"></a>
+
+## Five simplification recipes
+
+Pick the cost you can demonstrate. Each linked rule includes a before/after diff, the caller check and a case where the edit would be harmful. In the illustrative diffs, `-` is the proposed code and `+` is the smaller replacement.
+
+[Pass-through layer](#ns04) · [Duplicate policy](#ns03) · [Speculative option](#ns05) · [Redundant validation](#ns06) · [Restating comment](#ns09)
+
 <a id="rules"></a>
 
 ## Twelve rules for everyday changes
 
-Use the rule that fits the decision in front of you. The examples use TypeScript-style fragments. The linked patterns and readings explain the underlying concerns. The rules and examples are this guide’s synthesis.
+These are candidate rules, not pilot-validated recommendations. Use the rule that fits the decision in front of you. The examples use TypeScript-style fragments. The linked patterns and readings explain the underlying concerns. The rules and examples are this guide’s synthesis.
 
 - [NS01 · Keep the change within the request](#ns01)
 - [NS02 · Reuse the local solution](#ns02)
@@ -57,7 +194,7 @@ Use the rule that fits the decision in front of you. The examples use TypeScript
 
 **Simplify**  Remove the unrelated hunk. Split a necessary prerequisite into a clearly explained step.
 
-**Keep it when justified**  Keep the history update if the request explicitly requires recording or restoring recent orders.
+**Keep it when justified**  If opening an order must update recent history, keep the write on open. Removing it leaves the last order missing; writing on every render is still unnecessary.
 
 *Show the order total. The page already formats money.*
 
@@ -76,9 +213,9 @@ showTotal(formatMoney(order.total))
 
 **Why this works** — The page only needs the order total. Removing saveRecentOrder(order.id) keeps that display intact and avoids silently changing the customer's recent-order history each time the page renders.
 
-Related patterns · [I01](#i01) · [I03](#i03) · [I05](#i05)
+Related patterns · [I01](#i01) · [I03](#i03) · [I05](#i05) · [I02](#i02)
 
-Background reading · [Google Engineering Practices · Code review](https://google.github.io/eng-practices/review/reviewer/looking-for.html) · [GOV.UK Service Manual · Learning about users and their needs](https://www.gov.uk/service-manual/user-research/start-by-learning-user-needs) · [Liu et al. · EvalPlus](https://proceedings.neurips.cc/paper_files/paper/2023/hash/43e9d647ccd3e4b7b5baab53f0368686-Abstract-Conference.html) · [Google Engineering Practices · Small changes](https://google.github.io/eng-practices/review/developer/small-cls.html)
+Background reading · [Google Engineering Practices · Code review](https://google.github.io/eng-practices/review/reviewer/looking-for.html) · [GOV.UK Service Manual · Learning about users and their needs](https://www.gov.uk/service-manual/user-research/start-by-learning-user-needs) · [Liu et al. · EvalPlus](https://proceedings.neurips.cc/paper_files/paper/2023/hash/43e9d647ccd3e4b7b5baab53f0368686-Abstract-Conference.html) · [Google Engineering Practices · Small changes](https://google.github.io/eng-practices/review/developer/small-cls.html) · [Google Testing Blog · Test fidelity](https://testing.googleblog.com/2024/02/increase-test-fidelity-by-avoiding-mocks.html)
 
 <a id="ns02"></a>
 
@@ -92,7 +229,7 @@ Background reading · [Google Engineering Practices · Code review](https://goog
 
 **Simplify**  Replace the new implementation with the established call. Remove any redundant imports.
 
-**Keep it when justified**  Keep separate code when locale, rounding or error semantics differ.
+**Keep it when justified**  Keep a separate export formatter when the surname column is mandatory. Omitting an empty surname shifts every subsequent column, even though full names look right.
 
 *The project already exports displayName with exactly these whitespace rules.*
 
@@ -126,24 +263,19 @@ Background reading · [Google Engineering Practices · Code review](https://goog
 
 **Simplify**  Move the rule to its owner and replace copies with calls. Keep presentation in each caller.
 
-**Keep it when justified**  Two equal numbers can represent independent policies. Keep those decisions separate.
+**Keep it when justified**  Keep a promotional badge independent of shipping if marketing can change its threshold alone. Sharing the decision would change what customers pay when a campaign ends.
 
 *Both the summary and checkout quote the same free-shipping policy. The domain module owns qualifiesForFreeShipping.*
 
-Before
-
-```ts
-const badge = total >= 50
-const fee = total >= 50 ? 0 : rate
+```diff
+-const badge = total >= 50
+-const fee = total >= 50 ? 0 : rate
++const free = qualifiesForFreeShipping(total)
++const badge = free
++const fee = free ? 0 : rate
 ```
 
-After
-
-```ts
-const free = qualifiesForFreeShipping(total)
-const badge = free
-const fee = free ? 0 : rate
-```
+**Caller check** — For the summary and checkout with rate 5, totals 49, 50 and 51 must produce `(false, 5)`, `(true, 0)` and `(true, 0)` respectively. Use the existing pure owner only if its input units and threshold agree.
 
 **Why this works** — The badge and the fee answer the same eligibility question. Calling qualifiesForFreeShipping(total) in both places prevents a future threshold change from advertising free shipping while charging for it.
 
@@ -163,24 +295,19 @@ Background reading · [Google Engineering Practices · Code review](https://goog
 
 **Simplify**  Inline the forwarding call, then remove unused wiring and private types.
 
-**Keep it when justified**  Keep a stable public facade, a transaction boundary or an adapter isolating a vendor API.
+**Keep it when justified**  Keep a public facade, transaction boundary or vendor adapter. Even a one-line fetchOrder must stay if supported clients import it; inlining breaks those imports.
 
 *The helper is private to this module. Both calls use the same receiver.*
 
-Before
-
-```ts
-function fetchOrder(id: string) {
-  return orders.get(id)
-}
-const order = await fetchOrder(id)
+```diff
+-function fetchOrder(id: string) {
+-  return orders.get(id)
+-}
+-const order = await fetchOrder(id)
++const order = await orders.get(id)
 ```
 
-After
-
-```ts
-const order = await orders.get(id)
-```
+**Caller check** — For the order page, compare a found ID and a rejected read. Expect the same object or rejection, one read, and the same `orders` receiver. Check exports and external callers before inlining.
 
 **Why this works** — The private fetchOrder function forwards the same ID, result and errors. Calling orders.get(id) directly saves a reader a trip through a second function. A wrapper earns its place when it owns a real decision, such as translating storage errors.
 
@@ -200,25 +327,20 @@ Background reading · [Google Engineering Practices · Code review](https://goog
 
 **Simplify**  Remove unused choices and express the supported behavior directly.
 
-**Keep it when justified**  Keep a documented extension point or a rollout switch with an active operator and purpose.
+**Keep it when justified**  Keep a documented format selector when clients rely on rejection of unsupported formats. Ignoring the argument would silently give a JSON caller CSV. An active rollout switch also has a real operator.
 
 *Only CSV export is requested. This private function has one caller.*
 
-Before
-
-```ts
-function exportRows(rows: Row[], format = "csv") {
-  if (format === "csv") return toCsv(rows)
-  throw new Error("Unsupported format")
-}
-const file = exportRows(rows)
+```diff
+-function exportRows(rows: Row[], format = "csv") {
+-  if (format === "csv") return toCsv(rows)
+-  throw new Error("Unsupported format")
+-}
+-const file = exportRows(rows)
++const file = toCsv(rows)
 ```
 
-After
-
-```ts
-const file = toCsv(rows)
-```
+**Caller check** — For the only export caller, compare CSV bytes including a quoted comma and propagate the same writer failure. Check supported formats and public imports before removing the selector.
 
 **Why this works** — CSV is the only requested output. Calling toCsv(rows) directly removes a format selector and an unsupported-format error that no current caller needs. A second supported format would give us a concrete reason to revisit dispatch.
 
@@ -238,26 +360,19 @@ Background reading · [Google Engineering Practices · Code review](https://goog
 
 **Simplify**  Retain the entry check. Remove duplicate guards downstream of the guarantee.
 
-**Keep it when justified**  Keep validation when data crosses a process boundary, can be mutated or comes from old storage.
+**Keep it when justified**  Keep the check when a process boundary, mutation or an older store invalidates the guarantee. A v1 row without an ID would otherwise reach lookup instead of returning the documented error.
 
 *parseOrder validates raw data and returns an immutable order with a required string id.*
 
-Before
-
-```ts
-const order = parseOrder(raw)
-if (typeof order.id !== "string") {
-  throw new Error("Missing id")
-}
-return lookup(order.id)
+```diff
+ const order = parseOrder(raw)
+-if (typeof order.id !== "string") {
+-  throw new Error("Missing id")
+-}
+ return lookup(order.id)
 ```
 
-After
-
-```ts
-const order = parseOrder(raw)
-return lookup(order.id)
-```
+**Caller check** — For the request handler, a valid ID reaches lookup once. A missing ID must still fail in `parseOrder` before any lookup. Propagate lookup failures unchanged. Check legacy entry points separately.
 
 **Why this works** — parseOrder has already established that the ID is a string, and the parsed value is immutable. Checking it again adds a branch with no reachable failure. Keep validation where untrusted data first enters the program.
 
@@ -277,7 +392,7 @@ Background reading · [TypeScript Handbook · Type assertions](https://www.types
 
 **Simplify**  Use the inferred type. Propagate failures unless this layer owns recovery or translation.
 
-**Keep it when justified**  Keep cleanup, context with a cause, explicit recovery or domain-level error translation.
+**Keep it when justified**  Keep cleanup, recovery and error translation. If the handler maps a missing user to NotFound with the original cause, deleting the catch turns a promised 404 into a server error.
 
 *readUser already returns Promise<User>. This handler has no recovery work.*
 
@@ -315,7 +430,7 @@ Background reading · [AWS Builders’ Library · Idempotent APIs](https://aws.a
 
 **Simplify**  Use the existing capability, remove the direct dependency if unused and update the lockfile through the package manager.
 
-**Keep it when justified**  Keep a maintained library when it handles formats, edge cases or portability that the local solution omits.
+**Keep it when justified**  Keep a maintained value-comparison library when separately allocated records with equal fields must collapse. A plain Set compares object identities and would leave duplicates.
 
 *The only use of the proposed package is deduplicating a dense array of string IDs in insertion order.*
 
@@ -350,23 +465,17 @@ Background reading · [Google Engineering Practices · Code review](https://goog
 
 **Simplify**  Delete narration. Keep the smallest explanation of the constraint and its source.
 
-**Keep it when justified**  Keep public API contracts, usage examples, required notices and explanations of non-obvious tradeoffs.
+**Keep it when justified**  Keep public contracts, required notices and explanations of surprising constraints. Without the tie-order requirement a maintainer could sort ties by ID and change bank reconciliation.
 
 *The bank reconciles equal timestamps in the input order.*
 
-Before
-
-```ts
-// Sort rows by timestamp.
-rows.sort(byTimestamp)
+```diff
+-// Sort rows by timestamp.
++// The bank reconciles ties in input order.
+ rows.sort(byTimestamp)
 ```
 
-After
-
-```ts
-// The bank reconciles ties in input order.
-rows.sort(byTimestamp)
-```
+**Caller check** — For the reconciliation export, keep the same comparator and stable sort. Feed two equal-time rows in order B, A; expect B, A. The replacement records why an ID tie-breaker would be wrong.
 
 **Why this works** — The sort expression already shows how the records are ordered. The bank's reconciliation rule tells the next maintainer why records with tied timestamps must stay in a particular order.
 
@@ -386,7 +495,7 @@ Background reading · [Google Technical Writing · Clear sentences](https://deve
 
 **Simplify**  Trace public exports, dynamic entry points and persisted formats. Delete an obsolete branch only when all supported consumers are accounted for.
 
-**Keep it when justified**  Keep the historical reader while old records, plugins or rolling deployments can still use it.
+**Keep it when justified**  Keep the historical reader while stored records, plugins or rolling deployments can still use it. A current-only reader can accept a v1 record but silently drop its label.
 
 *This private renderer only receives the current in-memory model. The legacy type and final caller were retired.*
 
@@ -407,9 +516,9 @@ currentView(row)
 
 **Why this works** — The old renderer has no remaining supported caller or historical data to handle. Removing its private branch leaves one path to understand. If old records can still arrive, the compatibility path still serves a purpose.
 
-Related patterns · [S03](#s03) · [R04](#r04)
+Related patterns · [S03](#s03) · [R04](#r04) · [R05](#r05)
 
-Background reading · [Google Engineering Practices · Code review](https://google.github.io/eng-practices/review/reviewer/looking-for.html) · [TypeScript Handbook · Type assertions](https://www.typescriptlang.org/docs/handbook/2/everyday-types.html#type-assertions)
+Background reading · [Google Engineering Practices · Code review](https://google.github.io/eng-practices/review/reviewer/looking-for.html) · [TypeScript Handbook · Type assertions](https://www.typescriptlang.org/docs/handbook/2/everyday-types.html#type-assertions) · [Protocol Buffers · Updating a message type](https://protobuf.dev/programming-guides/proto3/#updating) · [Hypothesis · Quickstart](https://hypothesis.readthedocs.io/en/latest/quickstart.html)
 
 <a id="ns11"></a>
 
@@ -423,7 +532,7 @@ Background reading · [Google Engineering Practices · Code review](https://goog
 
 **Simplify**  Exercise the real rule with a concrete input. Delete scaffolding that contributes no distinct coverage.
 
-**Keep it when justified**  Keep a fake for expensive external effects or a spy when the interaction itself is the contract.
+**Keep it when justified**  Keep a fake for expensive external effects and a spy when the interaction is the contract. A total of 90 cannot tell you whether a payment provider was charged twice.
 
 *The cart delegates to a pure discount rule. A member gets 10% off and the cart contains 100 dollars of goods.*
 
@@ -458,7 +567,7 @@ Background reading · [Google Testing Blog · Test fidelity](https://testing.goo
 
 **Simplify**  Route the call through the owner. Drop unrelated edits and retain the existing direction of dependencies.
 
-**Keep it when justified**  Keep a deliberate boundary change when the request requires it and dependent callers are migrated together.
+**Keep it when justified**  If the task moves storage access into a new service, keep the direct database call inside that owner and migrate its callers together. Routing that call back through the service itself would recurse.
 
 *The UI already has access to orderService. Its load method wraps the same read and owns the storage dependency.*
 
