@@ -128,7 +128,7 @@ The [backlog](BACKLOG.md#roadmap) separates the 16 GitHub delivery issues from [
 
 ### Local development · v0.1.0 · ADR-001
 
-The [architecture decision in #13](https://github.com/shyamsridhar123/no-sheep/issues/13) keeps the framework language-agnostic. The contributor tools below are optional for readers. See [build and change control](CONTRIBUTING.md) and [release gates](CHANGELOG.md#release-gates). Check the specific workflow run before using an artifact. [Release readiness](docs/release/0.1.0-readiness.md) is tracked separately.
+The [architecture decision in #13](https://github.com/shyamsridhar123/no-sheep/issues/13) keeps the framework language-agnostic. The contributor tools below are optional for readers. See [build and change control](CONTRIBUTING.md) and [release gates](CHANGELOG.md#release-gates). Check the specific workflow run before using an artifact. [Release readiness](docs/release/0.1.0-readiness.md) remains on hold. [ADR-003](docs/adr/003-experimental-agent-review.md) proposes an experimental agent-review protocol; it has not been adopted.
 
 | Work | Purpose |
 | --- | --- |

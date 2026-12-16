@@ -4,6 +4,9 @@
 
 Target: **v0.1.0**. Development build only; no tag or published bundle.
 
+- The standalone explorer no longer imports or exports host widget state. Tab enters the selected panel directly; arrows switch tabs. Browser checks now exercise keyboard-only search entry on the site (#11, #16).
+- Verification, packaging and monitoring reject Git index flags that hide tracked changes. Browser checks run separately from the developer preview (#17).
+- Proposed [ADR-003](docs/adr/003-experimental-agent-review.md) for independent agent assessment of one experimental v0.1.0 pilot. No change to release gates or approval status.
 - Hardened checkout and Cargo host selection, isolated advisory sessions and stripped directory hints from reviewer launches (#17, NS-509). Added keyboard and empty-filter recovery checks for both explorers (#11, #16). Verification now checks [worksheet coverage](docs/release/0.1.0-readiness.md) separately from approval (NS-511).
 - Added [read-only PR parity](.github/workflows/pr-evidence.yml), JS/TS rethrow and repeated-comment questions, and one explicitly authorized Codex or Claude Code review with no automatic fallback (NS-507–509). Base-tip binding changes packet identities; regenerate pending packets before submitting decisions.
 - Added cross-version client removal, revision-bound development archives, extraction controls and a Linux and Windows CI matrix (NS-510). [All twelve release decisions](docs/release/0.1.0-readiness.md) remain on hold (NS-511).

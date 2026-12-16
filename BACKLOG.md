@@ -117,7 +117,7 @@ Apply the four questions in [the vision issue](https://github.com/shyamsridhar12
 - [ ] Confirm #4 and #5, then resolve blinded maintainer reviews and separately measured effort (#7). Agent assessments remain simulations.
 - [ ] Reconcile all rule decisions (#8), verify exceptions (#9) and check the user bundle (#12, also needs #11). Require the remaining [release gates](CHANGELOG.md#release-gates) and independent approval.
 
-**Evidence:** [Twelve-rule worksheet and named responsibilities](docs/release/0.1.0-readiness.md). Human verdicts and comparative effort remain open.
+**Evidence:** [Twelve-rule worksheet and named responsibilities](docs/release/0.1.0-readiness.md). Human verdicts and comparative effort remain open. [ADR-003](docs/adr/003-experimental-agent-review.md) proposes a one-release alternative for external reviews only. It is not in force.
 
 **PDD proof:** Missing evidence is not zero failures. Verify the decision record against [the pilot](PILOT.md) and [release gates](CHANGELOG.md#release-gates); no automatic promotion.
 
