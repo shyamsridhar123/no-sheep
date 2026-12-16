@@ -42,6 +42,13 @@ for (const width of [320, 1280]) {
       for (const file of ['no-sheep-agent.md','anti-slop-explorer.html','anti-slop-catalog.json']) {
         expect(readFileSync(`dist/${file}`).equals(readFileSync(file))).toBe(true);
       }
+      await page.goto('/anti-slop-explorer.html');
+      const fallback = page.getByRole('link', {name:'anti-slop-field-guide.md'});
+      await expect(fallback).toBeVisible();
+      await expect(fallback).toHaveAttribute('href','anti-slop-field-guide.md');
+      const response = await page.request.get('/anti-slop-field-guide.md');
+      expect(response.ok()).toBe(true);
+      expect((await response.body()).equals(readFileSync('anti-slop-field-guide.md'))).toBe(true);
       await page.goto('/explorer/');
       await expect(page.locator('#ns-rule')).toBeHidden();
       await expect(page.locator('article.rule:visible')).toHaveCount(catalog.framework.rules.length);
