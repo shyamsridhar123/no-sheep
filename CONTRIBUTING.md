@@ -40,7 +40,7 @@ Repeat the original command with `--result FILE`. Supply one UTF-8 JSON object (
 | `no_findings` | `reviewedScope` describing what was checked |
 | `findings` | `findings` array with at least one complete finding |
 
-Each finding needs `path`, `side` (`new` for additions, `old` for deletions), `line` (one-based changed line), `rule` (e.g. `NS01`), `requirement`, `precedent`, `cost`, `alternative`, `preserve` and a proposed `check`. Use optional `observed` for actual results. Text must be nonblank. The CLI validates every finding, combines duplicate edits and never runs checks.
+Each finding needs `path`, `side` (`new` for additions, `old` for deletions), `line` (one-based changed line), `rule` (e.g. `NS01`), `requirement`, `precedent`, `cost`, `alternative`, `preserve` and a proposed `check`. Only file-based responses may supply `observed` for actual results. Assisted findings with this field are rejected. Text must be nonblank. The CLI validates every finding, combines duplicate edits and never runs checks.
 
 The CLI rebuilds the packet, binding the response to scope, endpoints, index fingerprint, patch, intent, instruction blobs and catalog. It rejects stale or malformed responses and any response to an empty diff. Review fresh evidence rather than replacing the ID. A valid return sets JSON `status` to the submitted `outcome`.
 

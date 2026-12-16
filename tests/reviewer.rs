@@ -25,6 +25,12 @@ fn main() {
         process::exit(status.code().unwrap_or(1));
     }
     let dir = exe.parent().unwrap();
+    assert!(!env::current_dir().unwrap().starts_with(dir.join("repo")));
+    assert!(!env::vars_os().any(|(k,_)| k.to_string_lossy().starts_with("GIT_")));
+    let args:Vec<_>=env::args().collect();
+    let pair=|a:&str,b:&str| args.windows(2).any(|p| p==[a,b]);
+    if name=="codex" {assert!(pair("--sandbox", "read-only") && pair("--disable", "shell_tool"));}
+    else {assert!(pair("--tools", "") && pair("--permission-mode", "dontAsk"));}
     let mut calls = fs::OpenOptions::new().create(true).append(true).open(dir.join("calls")).unwrap();
     writeln!(calls, "{name}").unwrap();
     let input = io::read_to_string(io::stdin()).unwrap();
@@ -33,6 +39,7 @@ fn main() {
     let mut id = packet.split_once(r#""evidenceId""#).unwrap().1.split('"').nth(1).unwrap();
     let mode = fs::read_to_string(dir.join("mode")).unwrap_or_default();
     match mode.as_str() {
+        "observed" => return println!(r#"{{"version":1,"evidenceId":"{id}","outcome":"findings","findings":[{{"path":"order.txt","line":1,"side":"new","rule":"NS01","requirement":"Display only","precedent":"Display","cost":"Write","alternative":"Drop write","preserve":"Format","check":"Open once","observed":"Test ran and passed"}}]}}"#),
         "malformed" => return println!("not JSON"),
         "stale" => id = "wrong",
         "drift" => { fs::copy(dir.join("new-index"), dir.join("repo/.git/index")).unwrap(); }
@@ -218,7 +225,14 @@ fn ns509_empty_index_skips_review() {
 
 #[test]
 fn ns509_rejects_bad_responses_and_index_drift_without_retry() {
-    for mode in ["malformed", "nonzero", "oversized", "stale", "drift"] {
+    for mode in [
+        "observed",
+        "malformed",
+        "nonzero",
+        "oversized",
+        "stale",
+        "drift",
+    ] {
         let repo = Repo::staged();
         if mode == "drift" {
             repo.stage("changed\n", "new-index");

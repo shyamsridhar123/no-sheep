@@ -203,6 +203,13 @@ impl<'a> Review<'a> {
         let text = if let Some(bytes) = response {
             let mut report = crate::decision::validate(&bytes, &packet, &change)?;
             if let Some(client) = self.reviewer {
+                // Tool-free reviewers can propose checks, not supply observations.
+                if report["findings"]
+                    .as_array()
+                    .is_some_and(|items| items.iter().any(|f| f.get("observed").is_some()))
+                {
+                    return Err("assisted findings cannot claim observed checks".into());
+                }
                 report["reviewer"] = json!(client);
             }
             if self.json {
