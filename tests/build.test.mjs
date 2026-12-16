@@ -6,6 +6,10 @@ test('advisory reviews require complete passes or an observed failing step', () 
   const results = steps.map(([name]) => ({name, exit:0}));
   const build = {clean:true, started:'2026-12-16T10:00:00.000Z', finished:'2026-12-16T10:00:01.000Z', status:'passed', steps:results};
   assert.ok(hasEvidence(build));
+  for (const bad of [{ms:-1}, {ms:'private'}, {exit:'1'}, {notes:'private'}]) {
+    const failed = {...build,status:'failed',steps:[{...results[0],exit:1,...bad}]};
+    assert.ok(!hasEvidence(failed));
+  }
   for (const bad of [{clean:'false'}, {finished:'not a date'}, {started:null}, {started:build.finished, finished:build.started}]) {
     assert.ok(!hasEvidence({...build,...bad}));
   }
