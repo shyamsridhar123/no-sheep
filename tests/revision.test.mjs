@@ -5,6 +5,8 @@ import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from '
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+const unusual = process.platform === 'win32' ? '-S café [input]' : '-S café\nS other\th input';
+
 function verify(t, steps, { dirty = false, actions = false, untracked = false } = {}) {
   const cwd = mkdtempSync(join(tmpdir(), 'no-sheep verify-'));
   t.after(() => rmSync(cwd, { recursive: true, force: true, maxRetries: 3 }));
@@ -19,6 +21,7 @@ function verify(t, steps, { dirty = false, actions = false, untracked = false } 
   writeFileSync(join(cwd, 'build-plan.mjs'), `export const steps = ${JSON.stringify(steps)};\n`);
   writeFileSync(join(cwd, '.gitignore'), '/.monitor/\n');
   writeFileSync(join(cwd, 'input'), 'original');
+  writeFileSync(join(cwd, unusual), 'original');
   git('add', '.');
   const commit = (...args) => git('-c', 'user.name=Verifier', '-c', 'user.email=verify@example.invalid', 'commit', ...args);
   commit('-qm', 'Fixture');
@@ -44,6 +47,33 @@ const restoreHead = ['Restore', 'git', 'switch', 'main'];
 const changeInput = "require('node:fs').writeFileSync('input', 'changed')";
 const edit = ['tracked edit', process.execPath, '-e', changeInput];
 const restoreFile = ['Restore', 'git', 'restore', 'input'];
+
+for (const flag of ['assume-unchanged', 'skip-worktree']) {
+  test(`verification refuses a tracked edit hidden by ${flag} before running any steps`, t => {
+    const { cwd, env, build } = verify(t, [unchanged]);
+    const git = (...args) => execFileSync('git', args, { cwd, env, encoding: 'utf8' });
+    git('update-index', `--${flag}`, '--', unusual);
+    writeFileSync(join(cwd, unusual), 'hidden edit');
+    assert.equal(git('status', '--porcelain'), '');
+    const result = spawnSync(process.execPath, ['verify.mjs'], { cwd, env, encoding: 'utf8' });
+    assert.equal(result.status, 1, result.stdout);
+    assert.match(result.stderr, new RegExp(flag));
+    assert.doesNotMatch(result.stdout, /Unchanged/);
+    assert.deepEqual(JSON.parse(readFileSync(join(cwd, '.monitor/build.json'))), build);
+    assert.equal(readFileSync(join(cwd, unusual), 'utf8'), 'hidden edit');
+    assert.equal(git('status', '--porcelain'), '');
+  });
+
+  test(`setting ${flag} alone invalidates clean and dirty verification before the next step`, t => {
+    const change = ['Flag', 'git', 'update-index', `--${flag}`, '--', unusual];
+    for (const dirty of [false, true]) {
+      const { result, build } = verify(t, [change, unchanged], { dirty, actions: !dirty });
+      assert.equal(result.status, 1, result.stdout);
+      assert.equal(build.status, 'invalidated');
+      assert.deepEqual(build.steps.map(s => [s.name, s.exit]), [['Flag', 0]]);
+    }
+  });
+}
 
 for (const [change, restore] of [[switchHead, restoreHead], [edit, restoreFile]]) {
   test(`verification stops on a ${change[0]} before another successful step can restore the checkout`, t => {

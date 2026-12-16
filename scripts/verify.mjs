@@ -1,4 +1,4 @@
-import { checkoutRoot, clean } from './checkout.mjs';
+import { checkoutRoot, clean, hasHiddenEntries } from './checkout.mjs';
 import { steps } from './build-plan.mjs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -9,7 +9,7 @@ const head = () => git('rev-parse','HEAD');
 const revision = head();
 const build = {revision, clean:clean(), started:new Date(), status:'running', steps:[]};
 function checkRevision() {
-  if (head() !== revision || (build.clean && !clean())) {
+  if (head() !== revision || (build.clean ? !clean() : hasHiddenEntries())) {
     build.status = 'invalidated';
     throw Error('Checkout changed during verification');
   }

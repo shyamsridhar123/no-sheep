@@ -2,6 +2,13 @@ import { execFileSync } from 'node:child_process';
 import { realpathSync } from 'node:fs';
 import { relative } from 'node:path';
 
+// Status may omit skip-worktree (S) and assume-unchanged (lowercase) entries.
+// Only NUL separates records: even a newline followed by a tag can be a filename.
+export function hasHiddenEntries() {
+  const entries = execFileSync('git', ['ls-files', '-v', '-z'], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
+  return /(?:^|\0)[a-zS] /.test(entries);
+}
+
 // Evidence, tests and archives must all refer to the checkout we run from.
 export function checkoutRoot() {
   for (const key of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_COMMON_DIR', 'GIT_INDEX_FILE',
@@ -11,9 +18,11 @@ export function checkoutRoot() {
   process.env.GIT_NO_REPLACE_OBJECTS = '1';
   const root = realpathSync.native(execFileSync('git', ['rev-parse', '--show-toplevel'], {encoding:'utf8'}).replace(/\r?\n$/, ''));
   if (relative(root, realpathSync.native('.'))) throw Error('Run from the worktree root');
+  if (hasHiddenEntries()) throw Error('Use a full checkout without assume-unchanged or skip-worktree flags');
   return root;
 }
 
 export function clean() {
-  return execFileSync('git', ['status', '--porcelain', '--untracked-files=normal', '--ignore-submodules=none']).length === 0;
+  return execFileSync('git', ['status', '--porcelain', '--untracked-files=normal', '--ignore-submodules=none']).length === 0 &&
+    !hasHiddenEntries();
 }

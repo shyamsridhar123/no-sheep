@@ -16,6 +16,7 @@ const roles = ['architecture', 'verification', 'release'];
 // Only substitute the executable; exercise real pipes, cwd, environment and exit status.
 const driver = String.raw`
 import cp from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import { join } from 'node:path';
 const spawn = cp.spawn;
@@ -27,6 +28,11 @@ cp.execFileSync = (cmd, [op, arg, ...flags]) => {
   if (cmd !== 'git') throw Error(cmd);
   if (op === 'rev-parse') return arg === 'HEAD' ? 'a'.repeat(40) : process.cwd();
   if (op === 'show' && arg.endsWith(':PILOT.md')) return 'EVALUATOR_ONLY\n## Release rubric · set before attempts\nFrozen criteria\n## More\nEVALUATOR_ONLY';
+  if (op === 'ls-files' && arg === '-v' && flags.includes('-z')) {
+    const flagged = process.env.FLAG === 'before' ||
+      (process.env.FLAG === 'during' && existsSync(join(import.meta.dirname, 'release.json')));
+    return 'H path\nS not a tag\nh neither\0' + (flagged ? 's' : 'H') + ' README.md\0';
+  }
   if (op === 'status') return flags.includes('--untracked-files=normal') && flags.includes('--ignore-submodules=none') ? '' : 'unverified';
   if (op === 'ls-tree') return '100644 blob abc\tsrc/lib.rs\0' + '100644 blob def\ttests/fixture/private.rs\0';
   if (op === 'show' && arg.startsWith('a'.repeat(40) + ':')) return arg.endsWith(':README.md') ? 'Committed text\n' + 'x'.repeat(2001) : 'Source';
@@ -111,6 +117,19 @@ for (const fail of ['', 'verification']) {
     assert.equal(report.includes('verification · incomplete'), !!fail);
   });
 }
+
+test('a flagged index prevents client launch or invalidates reviews in progress', t => {
+  const { root, cwd, revision, run } = fixture(t);
+  const before = run({ FLAG: 'before' });
+  assert.equal(before.status, 1, before.stdout);
+  assert.match(before.stderr, /assume-unchanged|skip-worktree/);
+  for (const role of roles) assert.ok(!existsSync(join(root, `${role}.json`)));
+  const during = run({ FLAG: 'during' });
+  assert.equal(during.status, 1, during.stdout);
+  assert.match(during.stderr, /Stale, dirty or incomplete build/);
+  assert.ok(existsSync(join(root, 'release.json')));
+  assert.ok(!readdirSync(join(cwd, '.monitor', revision), { recursive: true }).some(file => file.endsWith('review.md')));
+});
 
 test('warns rather than deleting client-owned files during cleanup', t => {
   const { temp, run } = fixture(t);

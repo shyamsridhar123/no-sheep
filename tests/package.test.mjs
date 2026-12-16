@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { verifyExtracted } from '../scripts/package.mjs';
 
 const script = resolve('scripts/package.mjs');
@@ -41,6 +42,26 @@ test('refuses a different or missing event SHA and a dirty checkout without prod
   pack({ GIT_INDEX_FILE: join(cwd, '.git/index') }, /GIT_INDEX_FILE/);
   writeFileSync(join(cwd, 'no-sheep-agent.md'), 'local edits');
   pack({}, /clean|dirty/);
+  assert.ok(!existsSync(archive));
+});
+
+test('rejects flagged inputs before building or copying a candidate', t => {
+  const { dir, cwd, env, archive, pack } = fixture(t);
+  const file = 'no-sheep-agent.md';
+  execFileSync('git', ['update-index', '--assume-unchanged', '--', file], { cwd, env });
+  pack({ RUSTC: join(dir, 'missing-rustc') }, /assume-unchanged/);
+  execFileSync('git', ['update-index', '--no-assume-unchanged', '--', file], { cwd, env });
+
+  // Change the original index during the extracted candidate's offline check.
+  const hook = join(dir, 'flag.mjs');
+  writeFileSync(hook, `
+    import { execFileSync } from 'node:child_process';
+    import { basename } from 'node:path';
+    if (basename(process.cwd()) === 'extracted') {
+      execFileSync('git', ['update-index', '--skip-worktree', '--', '${file}'], { cwd: ${JSON.stringify(cwd)} });
+    }`);
+  pack({ NODE_OPTIONS: `--import=${pathToFileURL(hook).href}` }, /clean checkout/);
+  assert.equal(execFileSync('git', ['ls-files', '-v', '--', file], { cwd, env, encoding: 'utf8' }).trim(), `S ${file}`);
   assert.ok(!existsSync(archive));
 });
 
