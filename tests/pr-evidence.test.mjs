@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { readFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -29,7 +29,7 @@ cp.spawnSync = (cmd, args, options) => {
 syncBuiltinESMExports();
 `;
 
-function repo(t, format = 'sha1') {
+function repo(t, format = 'sha1', differentCatalog = false) {
   const cwd = mkdtempSync(join(tmpdir(), 'no-sheep pr-'));
   t.after(() => rmSync(cwd, { recursive: true, force: true, maxRetries: 3 }));
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^GIT_/i.test(key)));
@@ -41,6 +41,8 @@ function repo(t, format = 'sha1') {
   git('config', 'user.name', 'Reviewer');
   git('config', 'user.email', 'review@example.invalid');
   mkdirSync(join(cwd, 'src'));
+  const catalog = readFileSync(join(root, 'anti-slop-catalog.json'));
+  write('anti-slop-catalog.json', differentCatalog ? Buffer.concat([catalog, Buffer.from(' ')]) : catalog);
   write('AGENTS.md', 'PRIVATE instructions\n');
   write('src/CLAUDE.md', 'module\n');
   write('src/order.js', 'save(order);\n');
@@ -62,6 +64,7 @@ function repo(t, format = 'sha1') {
   write('AGENTS.md', 'dirty\n');
   write('src/order.js', 'dirty\n');
   git('add', '.');
+  if (differentCatalog) write('anti-slop-catalog.json', catalog);
   write('driver.mjs', driver);
   const event = { number: 17, pull_request: { base: { sha: base }, head: { sha: head } } };
   function run(outputs, payload = event) {
@@ -214,4 +217,9 @@ test('NS-507 ignores an unrelated non-UTF-8 path in a committed tree', t => {
   git('update-ref', 'HEAD', head);
   assert.deepEqual(local(base).files, ['new.txt']);
   assert.equal(run(undefined, {number:17,pull_request:{base:{sha:base},head:{sha:head}}}).status, 0);
+});
+
+test('NS-507 rejects a working catalog and CLI that agree but differ from the reviewed commit', t => {
+  const { run } = repo(t, 'sha1', true);
+  assert.equal(run().status, 1);
 });

@@ -118,7 +118,7 @@ function main() {
     throw Error('Invalid metadata');
   }
   const paths = new Set(files);
-  const catalogBytes = readFileSync(join(import.meta.dirname, '../anti-slop-catalog.json'));
+  const catalogBytes = git('cat-file', 'blob', `${head}:anti-slop-catalog.json`);
   const catalog = JSON.parse(catalogBytes);
   const rules = new Set(catalog.framework.rules.map(r => r.id));
   const fields = ['precedent', 'question', 'cost', 'alternative', 'preserve', 'check'];
