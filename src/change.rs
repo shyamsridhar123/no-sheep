@@ -1,4 +1,5 @@
 use super::git;
+use std::{env, fs, path::Path};
 
 pub struct Change {
     pub from: String,
@@ -15,6 +16,43 @@ fn oid(output: &str) -> Result<&str, String> {
     } else {
         Err("expected a single Git object ID".into())
     }
+}
+
+// Even --cached reads .gitattributes from the current directory first. Run
+// outside the checkout so Git falls back to the index, without writing a tree.
+fn staged_diff(args: &[&str]) -> Result<String, String> {
+    if env::var_os("GIT_INDEX_FILE").is_some_and(|p| Path::new(&p).is_relative()) {
+        return Err("use an absolute GIT_INDEX_FILE for staged review".into());
+    }
+    let paths = git(&[
+        "rev-parse",
+        "--path-format=absolute",
+        "--absolute-git-dir",
+        "--show-toplevel",
+        "--git-common-dir",
+        "--git-path",
+        "objects",
+    ])?;
+    let paths: Vec<_> = paths.lines().collect();
+    let [dir, _, _, _] = paths.as_slice() else {
+        return Err("expected unambiguous Git paths".into());
+    };
+    let temp = env::temp_dir();
+    let resolved = temp.canonicalize().map_err(|e| e.to_string())?;
+    for path in &paths {
+        if resolved.starts_with(fs::canonicalize(path).map_err(|e| e.to_string())?) {
+            return Err("staged review needs a temporary directory outside the repository".into());
+        }
+    }
+    let empty = temp.join(format!("no-sheep-{}", std::process::id()));
+    let cwd = empty.to_str().ok_or("expected a UTF-8 temporary path")?;
+    let git_dir = format!("--git-dir={dir}");
+    let mut isolated = vec!["-C", cwd, &git_dir, "--work-tree=.", "-c", "attr.tree="];
+    isolated.extend_from_slice(args);
+    fs::create_dir(&empty).map_err(|e| format!("cannot isolate Git attributes: {e}"))?;
+    let result = git(&isolated);
+    fs::remove_dir(&empty).map_err(|e| format!("cannot remove temporary directory: {e}"))?;
+    result
 }
 
 pub fn select(base: Option<&str>) -> Result<Change, String> {
@@ -82,10 +120,13 @@ pub fn select(base: Option<&str>) -> Result<Change, String> {
         "--src-prefix=a/",
         "--dst-prefix=b/",
     ];
-    let empty;
-    if base.is_some() {
-        args.extend([from.as_str(), to.as_str()]);
+    let output = if base.is_some() {
+        let source = format!("--attr-source={to}");
+        args.insert(0, &source);
+        args.extend([from.as_str(), to.as_str(), "--"]);
+        git(&args)?
     } else {
+        let empty;
         args.push("--cached");
         if from == "empty" {
             // Pin the empty tree in the repository's hash format. No -w; stdin is null.
@@ -94,9 +135,10 @@ pub fn select(base: Option<&str>) -> Result<Change, String> {
         } else {
             args.push(&from);
         }
-    }
-    args.push("--");
-    let (files, patch) = parse(&git(&args)?)?;
+        args.push("--");
+        staged_diff(&args)?
+    };
+    let (files, patch) = parse(&output)?;
     Ok(Change {
         from,
         to,
