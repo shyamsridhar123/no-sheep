@@ -65,12 +65,12 @@ function fixture(t) {
   writeFileSync(join(root, program), '');
   writeFileSync(join(root, 'fake.mjs'), fake);
   writeFileSync(join(root, 'driver.mjs'), driver);
-  for (const file of ['monitor.mjs', 'build-plan.mjs']) {
+  for (const file of ['monitor.mjs', 'build-plan.mjs', 'checkout.mjs']) {
     copyFileSync(new URL('../scripts/' + file, import.meta.url), join(root, file));
   }
   function run(extra = {}) {
     const env = { PATH: '.' + delimiter + root, TMP: temp, TEMP: temp, TMPDIR: temp,
-      SystemRoot: process.env.SystemRoot, GIT_DIR: cwd, Git_PRIVATE: 'PRIVATE_PAYLOAD', PWD: cwd, INIT_CWD: cwd, ...extra };
+      SystemRoot: process.env.SystemRoot, GIT_TRACE: cwd, Git_PRIVATE: 'PRIVATE_PAYLOAD', PWD: cwd, INIT_CWD: cwd, ...extra };
     const result = spawnSync(process.execPath, [join(root, 'driver.mjs')], { cwd, env, encoding: 'utf8', timeout: 15000 });
     assert.ifError(result.error);
     return result;
@@ -127,6 +127,12 @@ test('refuses checkout-local clients, redirected temporary roots and CI before l
   const { root, cwd, run } = fixture(t);
   const alias = join(root, 'alias');
   symlinkSync(cwd, alias, 'junction');
+  for (const key of ['GIT_DIR','GIT_WORK_TREE','GIT_COMMON_DIR','GIT_INDEX_FILE']) {
+    const result = run({ [key]: root });
+    assert.equal(result.status, 1);
+    assert.ok(result.stderr.includes(key));
+    for (const role of roles) assert.ok(!existsSync(join(root, role + '.json')));
+  }
   for (const extra of [{ PATH: alias }, { TMP: alias, TEMP: alias, TMPDIR: alias }, { CI: 'true' }, { GITHUB_ACTIONS: 'true' }]) {
     const result = run(extra);
     assert.equal(result.status, 1);

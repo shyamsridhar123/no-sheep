@@ -13,7 +13,9 @@ function verify(t, steps, { dirty = false, actions = false } = {}) {
   const git = (...args) => execFileSync('git', args, { cwd, env, encoding: 'utf8' }).trim();
   git('init', '-q', '-b', 'main');
   // Only the copied runner sees this plan; never invoke the real verification pipeline.
-  copyFileSync(new URL('../scripts/verify.mjs', import.meta.url), join(cwd, 'verify.mjs'));
+  for (const file of ['verify.mjs', 'checkout.mjs']) {
+    copyFileSync(new URL('../scripts/' + file, import.meta.url), join(cwd, file));
+  }
   writeFileSync(join(cwd, 'build-plan.mjs'), `export const steps = ${JSON.stringify(steps)};\n`);
   writeFileSync(join(cwd, '.gitignore'), '/.monitor/\n');
   writeFileSync(join(cwd, 'input'), 'original');
@@ -30,7 +32,7 @@ function verify(t, steps, { dirty = false, actions = false } = {}) {
   assert.equal(build.revision, revision);
   assert.equal(build.clean, !dirty);
   assert.ok(Number.isFinite(Date.parse(build.finished)));
-  return { result, build };
+  return { result, build, cwd, env };
 }
 
 const unchanged = ['Unchanged', 'git', 'status', '--porcelain'];
@@ -84,4 +86,17 @@ test('drift at the final step invalidates evidence without dropping a failing ex
   assert.match(result.stderr, /Checkout changed during verification/);
   assert.equal(build.status, 'invalidated');
   assert.deepEqual(build.steps.map(s => [s.name, s.exit]), [['Broken', 7]]);
+});
+
+test('a clean second checkout cannot lend its revision to a dirty build', t => {
+  const local = verify(t, [unchanged], { dirty: true });
+  const other = verify(t, [unchanged, unchanged]);
+  assert.notEqual(local.build.revision, other.build.revision);
+  const env = { ...local.env, GIT_DIR: join(other.cwd, '.git'), GIT_WORK_TREE: other.cwd,
+    GITHUB_ACTIONS: 'true', GITHUB_SHA: other.build.revision };
+  const run = spawnSync(process.execPath, ['verify.mjs'], { cwd: local.cwd, env, encoding: 'utf8' });
+  assert.equal(run.status, 1, run.stdout);
+  assert.match(run.stderr, /GIT_DIR|GIT_WORK_TREE/);
+  assert.doesNotMatch(run.stdout, /Unchanged/);
+  assert.deepEqual(JSON.parse(readFileSync(join(local.cwd, '.monitor/build.json'))), local.build);
 });

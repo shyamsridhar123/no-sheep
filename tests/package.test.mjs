@@ -38,6 +38,7 @@ test('refuses a different or missing event SHA and a dirty checkout without prod
   const { cwd, revision, archive, pack } = fixture(t);
   pack({ GITHUB_ACTIONS: 'true', GITHUB_SHA: revision.slice(0, -1) }, /GITHUB_SHA/);
   pack({ GITHUB_ACTIONS: 'true' }, /GITHUB_SHA/);
+  pack({ GIT_INDEX_FILE: join(cwd, '.git/index') }, /GIT_INDEX_FILE/);
   writeFileSync(join(cwd, 'no-sheep-agent.md'), 'local edits');
   pack({}, /clean|dirty/);
   assert.ok(!existsSync(archive));

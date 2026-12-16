@@ -1,9 +1,9 @@
+import { checkoutRoot } from './checkout.mjs';
 import { steps } from './build-plan.mjs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 
-// Read the actual commit, never a local replacement object.
-process.env.GIT_NO_REPLACE_OBJECTS = '1';
+checkoutRoot();
 const git = (...args) => execFileSync('git',args,{encoding:'utf8'}).trim();
 const head = () => git('rev-parse','HEAD');
 const clean = () => !git('status','--porcelain');

@@ -1,3 +1,4 @@
+import { checkoutRoot } from './checkout.mjs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
@@ -91,6 +92,7 @@ export function verifyExtracted(out, manifest, checker) {
 
 function main() {
   if (process.argv.length !== 2) throw Error('Usage: node scripts/package.mjs');
+  checkoutRoot();
   const revision = git('rev-parse', 'HEAD').toString().trim();
   if ((process.env.GITHUB_ACTIONS || process.env.GITHUB_SHA !== undefined) && process.env.GITHUB_SHA !== revision) {
     throw Error('Checkout revision does not match GITHUB_SHA');

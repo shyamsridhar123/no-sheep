@@ -1,3 +1,4 @@
+import { checkoutRoot } from './checkout.mjs';
 import { hasEvidence } from './build-plan.mjs';
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmdirSync, statSync, writeFileSync } from 'node:fs';
@@ -6,8 +7,7 @@ import { delimiter, isAbsolute, join, relative, sep } from 'node:path';
 
 // Advisory only. Keep model calls out of CI and never run them on untrusted PRs.
 if ('CI' in process.env || 'GITHUB_ACTIONS' in process.env) throw Error('Local reviews only');
-// Read the actual commit, never a local replacement object.
-process.env.GIT_NO_REPLACE_OBJECTS = '1';
+const checkout = checkoutRoot();
 const git = (...args) => execFileSync('git', args, {encoding:'utf8'}).trim();
 const snapshot = readFileSync('.monitor/build.json','utf8');
 const build = JSON.parse(snapshot);
@@ -21,7 +21,6 @@ function checkRevision() {
 checkRevision();
 
 // As in src/reviewer.rs, don't load checkout-local clients, Git overrides or project config.
-const checkout = realpathSync.native(git('rev-parse','--show-toplevel'));
 function outsideCheckout(path) {
   const resolved = realpathSync.native(path);
   const rel = relative(checkout, resolved);
@@ -58,7 +57,7 @@ async function review([name, assignment]) {
   const exe = outsideCheckout(client);
   const temp = outsideCheckout(tmpdir());
   const files = ['BACKLOG.md','CONTRIBUTING.md','CHANGELOG.md','docs/adr/002-developer-tool.md',
-    'no-sheep-agent.md','README.md','AGENTS.md','scripts/verify.mjs','scripts/build-plan.mjs','tests/build.test.mjs','tests/workflow.test.mjs',
+    'no-sheep-agent.md','README.md','AGENTS.md','scripts/checkout.mjs','scripts/verify.mjs','scripts/build-plan.mjs','tests/build.test.mjs','tests/workflow.test.mjs',
     'docs/release/0.1.0-readiness.md','.github/workflows/pr-evidence.yml','scripts/pr-evidence.mjs',
     'scripts/package.mjs','tests/package.test.mjs','.github/workflows/verify.yml','scripts/monitor.mjs','package.json','Cargo.toml'];
   if (name === 'release') files.push('PILOT.md');
