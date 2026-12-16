@@ -28,14 +28,21 @@ async function checkPanelEntry(page, id, firstControl) {
 }
 
 for (const width of [320, 1280]) {
+  test(`offline keyboard family ${width}`, async ({page}) => {
+    await openExplorer(page, width);
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    await checkFilters(page, 'solid');
+  });
+
   test(`offline navigation ${width}`, async ({page}) => {
     await openExplorer(page, width);
     await page.keyboard.press('Tab');
     await checkTab(page, 'framework');
     await checkPanelEntry(page, 'framework', page.locator('#ns-search'));
-    await page.keyboard.press('Tab');
-    await checkFilters(page, 'solid');
     const pick = page.locator('#ns-rule');
+    for (let i = 0; i < 4; i++) await page.keyboard.press('Tab');
+    await expect(pick).toBeFocused();
     for (const rule of catalog.framework.rules) {
       await pick.selectOption(rule.id);
       await checkRule(page.locator('#ns-detail'), rule);

@@ -2,7 +2,7 @@ import {test,expect} from '@playwright/test';
 import {readFileSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
 import catalog from '../anti-slop-catalog.json' with {type:'json'};
-import {checkFilters, checkFocus, checkRule} from './rules.js';
+import {checkFilters, checkRule} from './rules.js';
 
 const brief = readFileSync('no-sheep-agent.md','utf8').replaceAll('\r\n','\n');
 const order = catalog.framework.rules.find(r => r.id === 'NS01');
@@ -55,7 +55,7 @@ for (const width of [320, 1280]) {
     await expect(page.locator('main')).toContainText('Open once and rerender twice: one update');
   });
 
-  test(`site navigation ${width}`, async ({page}) => {
+  test(`site keyboard family ${width}`, async ({page}) => {
     await page.setViewportSize({width,height:800});
     await page.goto('./explorer/');
     const search = page.getByRole('searchbox', {name: 'Find a rule'});
@@ -64,17 +64,73 @@ for (const width of [320, 1280]) {
       await page.keyboard.press('Tab');
       return search.evaluate(el => el.matches(':focus-visible'));
     }, {intervals: [50], message: 'Tab reaches Find a rule with keyboard focus'}).toBe(true);
-    await expect(search).toBeInViewport();
-    await checkFocus(search, 'solid');
-
     await checkFilters(page, 'solid');
+  });
+
+  test(`site navigation ${width}`, async ({page}) => {
+    await page.setViewportSize({width,height:800});
+    await page.goto('./explorer/');
     const select=page.locator('#ns-rule');
+    await expect(select).toBeVisible();
     for (const rule of catalog.framework.rules) {
       await select.selectOption(rule.id);
       const detail = page.locator('article.rule:visible');
       await expect(detail).toHaveAttribute('data-rule',rule.id);
       await checkRule(detail,rule);
     }
+  });
+
+  test.describe('no-JS reference',()=>{
+    test.use({javaScriptEnabled:false,viewport:{width,height:800}});
+    test(`deep link, exact brief and portable files ${width}`, async ({page})=>{
+      await page.goto('./rules/#ns02');
+      await expect(page.locator('#ns02')).toBeInViewport();
+      for (const rule of catalog.framework.rules) await checkRule(page.locator('#'+rule.id.toLowerCase()),rule);
+      await page.goto('./brief/');
+      await expect(page.locator('#brief')).toBeVisible();
+      expect(await page.locator('#brief').inputValue()).toBe(brief);
+      await expect(page.locator('main')).toContainText('no-sheep uninstall codex');
+      await expect(page.locator('main')).toContainText('Claude Code');
+      for (const file of ['no-sheep-agent.md','anti-slop-explorer.html','anti-slop-catalog.json']) {
+        const response = await page.request.get(file);
+        expect((await response.body()).equals(readFileSync(file)),file).toBe(true);
+      }
+      await page.goto('./anti-slop-explorer.html');
+      const fallback = page.getByRole('link', {name:'anti-slop-field-guide.md'});
+      await expect(fallback).toBeVisible();
+      await expect(fallback).toHaveAttribute('href','anti-slop-field-guide.md');
+      const response = await page.request.get('./anti-slop-field-guide.md');
+      expect(response.ok()).toBe(true);
+      expect((await response.body()).equals(readFileSync('anti-slop-field-guide.md'))).toBe(true);
+      await page.goto('./explorer/');
+      await expect(page.locator('#ns-rule')).toBeHidden();
+      await expect(page.locator('article.rule:visible')).toHaveCount(catalog.framework.rules.length);
+      for (const rule of catalog.framework.rules) await checkRule(page.locator('#'+rule.id.toLowerCase()),rule);
+      await page.goto('./pdd/');
+      await expect(page.locator('main')).toContainText('Counterexamples');
+      await page.goto('./review/');
+      await expect(page.locator('main')).toContainText('saveRecentOrder');
+      const guide = readFileSync('anti-slop-field-guide.md','utf8').replaceAll('\r\n','\n');
+      const recipes = ['ns04','ns03','ns05','ns06','ns09'].map(id => {
+        const section = guide.split(`<a id="${id}">`)[1].split('<a id=')[0];
+        const diff = section.split('```diff\n')[1].split('```')[0];
+        const rule = catalog.framework.rules.find(rule => rule.id.toLowerCase() === id);
+        for (const [key, marker] of [['before','-'],['after','+']]) {
+          const lines = diff.trimEnd().split('\n').filter(line => line.startsWith(marker) || line.startsWith(' '));
+          expect(lines.map(line => line.slice(1)).join('\n'),id).toBe(rule[key]);
+        }
+        const caller = section.split('**Caller check** ')[1].split('\n')[0].replaceAll('`','');
+        return {caller, exception:rule.exception, diff:diff.trimEnd()};
+      });
+      const main = page.locator('main');
+      for (const [label, key] of [['Caller check','caller'],['Keep it when justified','exception']]) {
+        const labels = page.getByText(label, {exact:true}).filter({visible:true});
+        await expect(main.locator('p:visible').filter({has:labels})).toHaveText(
+          recipes.map(recipe => `${label} ${recipe[key]}`), {useInnerText:true});
+      }
+      const rendered = await main.locator('pre code:visible').allInnerTexts();
+      expect(rendered.slice(-recipes.length).map(text => text.trimEnd())).toEqual(recipes.map(recipe => recipe.diff));
+    });
   });
 }
 
@@ -135,28 +191,6 @@ test.describe('static reference',()=>{
     await fits(page);
     await step.getByRole('link',{name:/NS01/}).click();
     await expect(page.locator('#ns01')).toBeInViewport();
-  });
-
-  test('deep link, exact brief and portable files', async ({page})=>{
-    await page.goto('./rules/#ns02');
-    await expect(page.locator('#ns02')).toBeInViewport();
-    for (const rule of catalog.framework.rules) await checkRule(page.locator('#'+rule.id.toLowerCase()),rule);
-    await page.goto('./brief/');
-    await expect(page.locator('#brief')).toBeVisible();
-    expect(await page.locator('#brief').inputValue()).toBe(brief);
-    await expect(page.locator('main')).toContainText('no-sheep uninstall codex');
-    await expect(page.locator('main')).toContainText('Claude Code');
-    for (const file of ['no-sheep-agent.md','anti-slop-explorer.html','anti-slop-catalog.json']) {
-      const response = await page.request.get(file);
-      expect((await response.body()).equals(readFileSync(file)),file).toBe(true);
-    }
-    await page.goto('./explorer/');
-    await expect(page.locator('article.rule:visible')).toHaveCount(catalog.framework.rules.length);
-    for (const rule of catalog.framework.rules) await checkRule(page.locator('#'+rule.id.toLowerCase()),rule);
-    await page.goto('./pdd/');
-    await expect(page.locator('main')).toContainText('Counterexamples');
-    await page.goto('./review/');
-    await expect(page.locator('main')).toContainText('saveRecentOrder');
   });
 });
 
@@ -259,5 +293,7 @@ test('project assets, search and offline download', async ({page,baseURL}, testI
   expect(readFileSync(file).equals(readFileSync('anti-slop-explorer.html'))).toBe(true);
   await page.context().setOffline(true);
   await page.goto(pathToFileURL(file).href);
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
   await checkFilters(page, 'solid');
 });

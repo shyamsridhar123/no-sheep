@@ -102,6 +102,8 @@ for (const fail of ['', 'verification']) {
         '--disable', 'apps', '--disable', 'plugins', '--disable', 'memories', '--disable', 'multi_agent',
         '--disable', 'shell_tool', '--color', 'never', '-']);
       assert.ok(call.input.includes(snapshot));
+      assert.match(call.input, /ADR-003 is accepted only for experimental v0.1.0 pilot evidence/);
+      assert.doesNotMatch(call.input, /ADR-003 only as a proposal/);
       assert.ok(call.input.includes('README.md:1 Committed text\nREADME.md:2 [embedded data omitted]'));
       assert.equal(call.input.includes('src/lib.rs:1 Source'), role !== 'release');
       assert.equal(call.input.includes('docs/adr/003-experimental-agent-review.md:1 Source'), role !== 'verification');
@@ -170,4 +172,14 @@ test('refuses unexpected private fields in local evidence before launching a cli
     assert.notEqual(run().status, 0);
     for (const role of roles) assert.ok(!existsSync(join(root, `${role}.json`)));
   }
+});
+
+test('refuses a linked revision directory before writing or launching clients', t => {
+  const { cwd, root, temp, revision, run } = fixture(t);
+  symlinkSync(temp, join(cwd, '.monitor', revision), 'junction');
+  const result = run();
+  assert.equal(result.status, 1, result.stderr);
+  assert.match(result.stderr, /Expected unlinked evidence/);
+  assert.deepEqual(readdirSync(temp), []);
+  for (const role of roles) assert.ok(!existsSync(join(root, role + '.json')));
 });

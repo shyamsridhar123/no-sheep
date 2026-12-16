@@ -4,9 +4,14 @@
 
 Target: **v0.1.0**. Development build only; no tag or published bundle.
 
+- PR checks read only applicable instruction paths so unrelated non-UTF-8 names do not invalidate evidence (NS-507).
+- PR checks independently verify packet and catalog hashes (NS-507). The PR number stays local because the consent ID does not cover it (NS-509). The static download includes the standalone explorer's linked Markdown fallback (#11, #16).
+- Local `--base` now rejects shallow history like PR review; `--staged` still works. PR questions must point to added lines (NS-507). Verification and monitoring reject linked evidence destinations (#17).
+- The PR check compares both packets with Git's unique merge base, files, patch and scoped instruction identities (NS-507). CLI questions now require a bundled rule before using the question budget (NS-508). No change to candidate membership.
+- Added keyboard family selection, desktop no-JS checks and literal recipe diffs with protected caller examples on the review page (#5, #11, #16).
 - The standalone explorer no longer imports or exports host widget state. Tab enters the selected panel directly; arrows switch tabs. Browser checks now exercise keyboard-only search entry on the site (#11, #16).
 - Verification, packaging and monitoring reject Git index flags that hide tracked changes. Browser checks run separately from the developer preview (#17).
-- Proposed [ADR-003](docs/adr/003-experimental-agent-review.md) for independent agent assessment of one experimental v0.1.0 pilot. No change to release gates or approval status.
+- Accepted [ADR-003](docs/adr/003-experimental-agent-review.md) for one new experimental v0.1.0 pilot. It changes the external review evidence allowed for #7, not release authority.
 - Hardened checkout and Cargo host selection, isolated advisory sessions and stripped directory hints from reviewer launches (#17, NS-509). Added keyboard and empty-filter recovery checks for both explorers (#11, #16). Verification now checks [worksheet coverage](docs/release/0.1.0-readiness.md) separately from approval (NS-511).
 - Added [read-only PR parity](.github/workflows/pr-evidence.yml), JS/TS rethrow and repeated-comment questions, and one explicitly authorized Codex or Claude Code review with no automatic fallback (NS-507–509). Base-tip binding changes packet identities; regenerate pending packets before submitting decisions.
 - Added cross-version client removal, revision-bound development archives, extraction controls and a Linux and Windows CI matrix (NS-510). [All twelve release decisions](docs/release/0.1.0-readiness.md) remain on hold (NS-511).
@@ -26,9 +31,10 @@ The [backlog](BACKLOG.md#roadmap) owns detailed acceptance. These checks track r
 
 - [x] ADR-002 accepted for implementation on December 16, 2026, with a topic-branch push authorized separately from release.
 - [ ] Repeat [NS-501–506](BACKLOG.md#developer-tool) against the final release candidate. Development rehearsal is not release or pilot sign-off.
-- [ ] Confirm the P0 contract and workflows (#1–5, #14) with maintainer review.
+- [x] Maintainer confirmed the P0 contract and workflows (#1–5, #14) on December 16, 2026.
 - [ ] Verify #15 → #11 → #16 → #17 in a clean checkout and reconcile the independent build reviews. Hosted checks run after the authorized branch push, before merge.
-- [ ] #7: obtain blinded maintainer reviews and resolve missing effort evidence. Agent simulations and interrupted trials are not human approval.
+- [x] ADR-003 accepted for one experimental v0.1.0 decision on December 16, 2026.
+- [ ] #7: obtain blinded human maintainer reviews and measured effort, **or** record explicit maintainer acceptance of a new [ADR-003 comparison](docs/adr/003-experimental-agent-review.md) for experimental v0.1.0 only. Never mark the human criterion met by agents.
 - [ ] #8: reconcile all twelve candidate rules against the [pilot rubric](PILOT.md), resolve harmful findings and synchronize every shipped view. No blanket keep decision.
 - [ ] #9: verify module-specific exceptions, nearby counterexamples and precedence after #8.
 - [ ] #12: verify clean enable → change → review → removal on both Codex and Claude Code, versioned archive contents, provenance, links and standalone offline use after #8, #9 and #11. Do not reuse an old local ZIP.
@@ -45,7 +51,7 @@ These are development observations, not remote CI or maintainer sign-off. Repeat
 | #17 | In that clone, an unclosed MDX component failed the build; redirecting End to the first tab failed the narrow offline focus check. Running just the deep-link test under the required-check reporter failed despite that test passing. A mismatched event SHA was rejected locally at `da2fa85`. Linux artifact transport and hosted timing remain untested. |
 | Independent review | At `d73ca0a` two agents identified diverging reset state. The new test reproduced NS01 instead of NS02 on the site. `bc172e9` preserves the last visible rule, checks keyboard detail and overflow and verifies the visible brief. `da2fa85` rejects incomplete passing evidence. Neither fix changes ADR-001. |
 
-**Release hold:** The interrupted holdout and simulated reviews cannot substitute for #7. Do not promote the twelve candidates, introduce project exceptions as release policy or ship a bundle ahead of the documented dependencies. An alternative approval policy would need explicit maintainer agreement before changing these gates.
+**Release hold:** The interrupted holdout and prior simulated reviews cannot substitute for #7. Do not promote the twelve candidates, introduce project exceptions as release policy or ship a bundle ahead of the documented dependencies. The later ADR-003 exception is prospective only and does not promote these records.
 
 At `17fb76e`, an unknown `firstCheck` passed the validator. It now fails with the pattern and field named. In a disposable checkout of `fc360f1`, a failing step that edited a tracked file invalidated its evidence, removing the family selector from tab order failed at both widths, and hiding exceptions failed the static reference check. A synthetic alternative to the starting pattern R02 also exposed an offline startup error. The explorer now falls back to the first pattern if R02 is absent; no real IDs were changed. Panel selection and visibility, visible source links and the unhydrated explorer are covered in the browser checks.
 

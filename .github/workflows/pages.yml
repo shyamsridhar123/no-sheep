@@ -35,7 +35,7 @@ jobs:
           import { readFileSync } from 'node:fs';
           const gates = readFileSync('CHANGELOG.md','utf8').split(/^## Release gates$/m)[1]
             ?.split(/^## /m)[0].match(/^- .+$/gm);
-          if (gates?.length !== 9 || !gates.every(line => line.startsWith('- [x] '))) {
+          if (gates?.length !== 10 || !gates.every(line => line.startsWith('- [x] '))) {
             throw Error('Missing, changed or incomplete release checklist. See CHANGELOG.md.');
           }
           JS

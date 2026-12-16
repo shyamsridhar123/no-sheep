@@ -7,7 +7,8 @@ const {from,to} = Astro.props;
 const pdd = brief.split('## Proof-Driven Development')[1]?.split('## Only when contributing')[0];
 if (!pdd) throw Error('Missing PDD instructions');
 const markdown = (from === 'evidence-budget' ? pdd : '') + guideSection(from,to);
-const source = markdown.replaceAll('](no-sheep-agent.md)', `](${base}brief/)`)
+const linked = from === 'recipes' ? markdown.replace(/\]\(#([a-z]\d+)\)/g, `](${base}guide/#$1)`) : markdown;
+const source = linked.replaceAll('](no-sheep-agent.md)', `](${base}brief/)`)
   .replace(/\]\(((?:anti-slop|pdd-kit|antithesis)-[\w-]+\.(?:md|html|json))\)/g, `](${base}$1)`)
   .replaceAll('](BACKLOG.md#ns-104)', `](${base}pdd/)`)
   .replaceAll('](BACKLOG.md#', '](https://github.com/shyamsridhar123/no-sheep/blob/main/BACKLOG.md#')
