@@ -10,13 +10,27 @@ The first release should help a developer or coding agent prevent unnecessary wo
 
 Apply the four questions in [the vision issue](https://github.com/shyamsridhar123/no-sheep/issues/13) when proposing or prioritizing work. Identify the waste, the simpler approach that fits this repository, a case where the extra complexity is justified, and the cost to developers.
 
+## Delivery and marketing north star
+
+[Bright Factory Framework (BFF)](https://aiappsgbb.github.io/bff/) gives a visitor something to try before asking them to read the framework. A rule index alone cannot show why the same line is waste in one change and necessary in another. Borrow the path from example to action, not the autonomy levels.
+
+| BFF pattern | How No-Sheep uses it |
+| --- | --- |
+| Interactive autonomy dimmer | [Change the caller context](#ns-601), not the rule. Keep the order diff in view so the effect of a new requirement is visible. |
+| [Guided start](https://aiappsgbb.github.io/bff/get-started/) and [playbooks](https://aiappsgbb.github.io/bff/playbooks/) | [Start from the work in hand](#ns-602): a request, a diff or a team trial. Take instructions into the repo instead of sending code to a site. |
+| [Presenter view](https://aiappsgbb.github.io/bff/present/) | [Ask a team to make the call](#ns-603), then reveal the check. A shared step must explain itself without the speaker. |
+
+Make [the NS-406 static site](#ns-406) the primary way to discover and share No-Sheep. Developers take [the brief](no-sheep-agent.md) into their editor. Keep the Markdown guide and [offline explorer](anti-slop-explorer.html) usable without the site.
+
+**Success means a first useful decision.** From a shared link, a developer can apply the brief to a real diff and show which caller check supports removing or keeping code, or which fact is missing. Visits, copies and lines deleted alone do not count.
+
 ## Definition of done
 
 Proof-Driven Development (PDD) is mandatory for every backlog item, including new work. Follow [NS-104](#ns-104) from discovery through handoff. Before closing an item, show how the result serves the vision, how the evidence distinguishes it from a plausible mistake, and which behavior it preserves. Use the existing diff, examples or test results wherever they suffice.
 
 ## Roadmap
 
-The guide, catalog and standalone explorer exist today. The 16 delivery issues below describe proposed work. Each title links to the GitHub issue with the full scope, verification steps and evidence required for sign-off. The checklists mirror GitHub; an open box is not a passing result.
+Milestones 1–5 mirror 16 GitHub delivery issues and their sign-off checklists. Milestone 6 contains planning proposals, not new GitHub issues or release gates. An open box is not a passing result.
 
 | Milestone | Outcome | Work |
 | --- | --- | --- |
@@ -25,8 +39,9 @@ The guide, catalog and standalone explorer exist today. The 16 delivery issues b
 | [3 · Pilot](#ns-301) | Decide which rules to ship from paired maintainer reviews | NS-301–302 |
 | [4 · Adapt](#ns-401) | Tailor the rules, verify the offline explorer and share the framework | NS-401–404 |
 | [5 · Tooling and documentation](#ns-405) | Validate one catalog and publish consistent views for review | NS-405–407 |
+| [6 · Delivery and marketing](#ns-601) | Help a visitor try one change and show the decision to a team | NS-601–605 |
 
-P0 defines the first usable release. P1 extends coverage and adds maintainer tools. P2 covers packaging and CI. Follow the prerequisites rather than treating milestones as a strict sequence. The manual workflow and pilot do not depend on the CLI, site or CI.
+P0 defines the first usable release. P1 extends coverage, tooling and guided use. P2 covers packaging, CI and distribution. Follow the prerequisites rather than treating milestones as a strict sequence. The manual workflow and pilot do not depend on the CLI, site or CI.
 
 ## ADR-001 · Tooling and documentation
 
@@ -40,7 +55,7 @@ P0 defines the first usable release. P1 extends coverage and adds maintainer too
 
 ## P0 work products
 
-The [rule contract](anti-slop-field-guide.md#contract) and [portable prompts](no-sheep-agent.md) lead into the [prevention walkthrough](anti-slop-field-guide.md#prevent), [review cases](anti-slop-field-guide.md#review) and [five recipes](anti-slop-field-guide.md#recipes). The [pilot plan](PILOT.md) records starting behavior and a release rubric, not comparative results. PDD timing, blinded review and release decisions remain outstanding. Checkboxes below track GitHub sign-off.
+The [rule contract](anti-slop-field-guide.md#contract) and [portable prompts](no-sheep-agent.md) lead into the [prevention walkthrough](anti-slop-field-guide.md#prevent), [review cases](anti-slop-field-guide.md#review) and [five recipes](anti-slop-field-guide.md#recipes). The [pilot plan](PILOT.md) records starting behavior and a release rubric, not comparative results. PDD timing, blinded review and release decisions remain outstanding. Checkboxes in milestones 1–5 track GitHub sign-off.
 
 ## 1 · Prevent
 
@@ -325,6 +340,75 @@ Catch drift between a valid catalog and stale published views before release. Ru
 **Verify:** Show failures for a broken reference, stale HTML, invalid MDX and broken keyboard action. Restore each input and verify a clean run and matching artifact revision. Record elapsed time; do not publish on a pull request.
 
 **Prerequisites:** [NS-405](#ns-405), [NS-406](#ns-406), [NS-403](#ns-403).
+
+## 6 · Delivery and marketing · proposals
+
+<a id="ns-601"></a>
+
+### NS-601 · P1 · Show what to keep or cut on the homepage
+
+“You asked your agent to format the total. Why did it update order history?”
+
+- [ ] Show how No-Sheep helps developers simplify AI-generated code without losing behavior. Lead with **Try it on a change** and keep direct links to the brief, PDD, rules and explorer.
+- [ ] Instead of BFF’s autonomy dimmer, let readers change the caller context in the [NS01 order diff](anti-slop-field-guide.md#review). Show the proposed edit, the decision (**Remove**, **Keep** or **Ask**) and why. Use this annotated diff as the visual for the site, demo and link preview.
+
+**Required PDD acceptance** ([NS-104](#ns-104)) — Keep the formatter. Remove the history write on render, keep it once on open when required, and ask when the history contract is missing.
+
+**Verify:** Compare all three states with the guide, including zero writes after two renders versus one after an open and two renders. Check keyboard use at 320 and 1280 CSS pixels and readable alternatives without JavaScript.
+
+**Prerequisites:** [NS-201](#ns-201), [NS-406](#ns-406).
+
+<a id="ns-602"></a>
+
+### NS-602 · P1 · Turn “Get started” into three task playbooks
+
+- [ ] From **Try it on a change**, ask “What are you working on?” Route a request to [Implement](anti-slop-field-guide.md#prevent), a diff to [Review only](anti-slop-field-guide.md#review), and a team trial to [the pilot plan](PILOT.md). Give each a direct link that skips the question.
+- [ ] Show inputs, a worked example, the check and when to stop. Let people copy the canonical brief or open its Markdown for an agent. Keep [Codex and Claude Code setup](#ns-404) optional; no diff upload or contributor setup.
+
+**Required PDD acceptance** ([NS-104](#ns-104)) — The author preserves interior spaces and stored names in the customer card example. The reviewer makes no edits and can return zero findings. A team gets a protocol, not a verdict.
+
+**Verify:** Follow each route from home and a fresh deep link without JavaScript. Compare the copied brief with `no-sheep-agent.md` and exercise the two prompt modes separately.
+
+**Prerequisites:** [NS-102](#ns-102), [NS-201](#ns-201), [NS-406](#ns-406). Use the [NS-301](#ns-301) plan without waiting for results.
+
+<a id="ns-603"></a>
+
+### NS-603 · P1 · Let a teammate present No-Sheep from the site
+
+- [ ] Add **Present** to the homepage. Ask the audience whether to delete `saveRecentOrder`, reveal the changed requirement, then show the caller check. End with a link to review their own diff or plan a pilot.
+- [ ] Give each step a shareable link, keyboard navigation and a way back to the full example. Reuse the same guide and catalog content rather than maintaining a separate slide deck.
+
+**Required PDD acceptance** ([NS-104](#ns-104)) — Someone opening the **Keep** step directly must see why removing the write would break history, even if they missed the talk.
+
+**Verify:** Have a teammate run the tour from a local preview, then reopen the shared step in a new session and follow it to the matching rule and playbook.
+
+**Prerequisites:** [NS-601](#ns-601), [NS-602](#ns-602).
+
+<a id="ns-604"></a>
+
+### NS-604 · P2 · Draft and test the launch message
+
+- [ ] Draft a README introduction, social link preview (title, description and annotated diff) and short announcement. Point authors to **Try it on a change** and team leads to **Present**. Explain why keeping code can be the right outcome.
+- [ ] Label worked examples and candidate rules as such. Require reviewed [pilot decisions](#ns-302), denominators and limitations for any claim about savings or effectiveness.
+
+**Required PDD acceptance** ([NS-104](#ns-104)) — Remove unsupported claims from a draft even when CI passes or simulated reviewers agree. Keep the example and its check useful without a performance claim.
+
+**Verify:** In a local walkthrough, let a new reader start from the preview without coaching. Record starts, first useful decisions, time and blockers, not private diffs. Keep this separate from pilot evidence.
+
+**Prerequisites:** [NS-601](#ns-601) for the draft, [NS-603](#ns-603) for the team walkthrough. Do not post.
+
+<a id="ns-605"></a>
+
+### NS-605 · P2 · Rehearse GitHub Pages delivery locally
+
+- [ ] Preview the [Astro/Starlight build](#ns-406) at both the root and a Pages-style project path. Check navigation, search, assets, shared steps, rule anchors and portable downloads.
+- [ ] Document the release owner’s version, revision and rollback checks. Link only a matching approved [bundle](#ns-404), never a CI artifact or an old local ZIP.
+
+**Required PDD acceptance** ([NS-104](#ns-104)) — A root-only preview can hide a broken `/brief/` link under a project path. An unavailable bundle must not block copying the brief.
+
+**Verify:** Serve only the project subpath, open a launch link in a fresh browser, reach the exact Markdown brief and open the downloaded explorer offline. Repeat at the root and reject a mismatched bundle revision.
+
+**Prerequisites:** [NS-406](#ns-406) for local preview, [NS-407](#ns-407) and [NS-604](#ns-604) for the full rehearsal. GitHub Pages is a proposed destination. Keep CI review-only. Public hosting and outreach require the project’s release gates and separate authorization from the release owner.
 
 ## Scope
 
