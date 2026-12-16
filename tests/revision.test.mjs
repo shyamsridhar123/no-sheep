@@ -25,7 +25,8 @@ function verify(t, steps, { dirty = false, actions = false } = {}) {
   commit('--allow-empty', '-qm', 'Same tree, different revision');
   const revision = git('rev-parse', 'HEAD');
   if (dirty) writeFileSync(join(cwd, 'input'), 'local edit');
-  if (actions) Object.assign(env, { GITHUB_ACTIONS: 'true', GITHUB_SHA: revision });
+  if (actions) Object.assign(env, { GITHUB_ACTIONS: 'true', GITHUB_SHA: revision,
+    GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'color.ui', GIT_CONFIG_VALUE_0: 'never' });
   const result = spawnSync(process.execPath, ['verify.mjs'], { cwd, env, encoding: 'utf8' });
   assert.ifError(result.error);
   const build = JSON.parse(readFileSync(join(cwd, '.monitor/build.json'), 'utf8'));
