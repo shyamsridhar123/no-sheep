@@ -96,6 +96,7 @@ fn staged_from_subdir_selects_only_index_and_preserves_checkout() {
     assert_eq!(p["from"], head);
     assert_eq!(p["to"], "index");
     assert_eq!(p["intent"], intent);
+    assert!(p["handoff"].as_str().unwrap().contains("Do not edit"));
     assert_eq!(p["files"], json!([path, "root.txt"]));
     assert_eq!(p["patch"].as_str().unwrap().trim_end(), expected);
     assert_eq!(repo.packet("orders", &args), p);
@@ -267,7 +268,53 @@ fn requires_exactly_one_scope_and_option_values() {
         &["review", "--base"],
         &["review", "--staged", "--intent"],
         &["review", "--staged", "--unknown"],
+        &["review", "--staged", "--intent", "--json"],
+        &["review", "--staged", "--intent", "   "],
+        &["review", "--staged", "--staged"],
+        &["review", "--base", "main", "--base", "HEAD"],
     ] {
         repo.run("", CLI, args, 2);
     }
+}
+
+#[test]
+fn local_signal_is_a_question_not_an_automatic_verdict() {
+    let repo = Repo::new();
+    let path = "orders/page.ts";
+    let direct = "const another = orders.get(otherId);\n";
+    repo.write(path, direct);
+    repo.commit();
+    let wrapper = "function fetchOrder(id: string) { return orders.get(id); }\n";
+    repo.write(path, &format!("{direct}{wrapper}"));
+    repo.git(&["add", path]);
+    let p = repo.packet("", &["--staged"]);
+    assert_eq!(p["status"], "pending_review");
+    assert_eq!(p["questions"].as_array().unwrap().len(), 1);
+    let q = &p["questions"][0];
+    assert_eq!(q["rule"], "NS04");
+    assert_eq!(q["path"], path);
+    assert_eq!(q["line"], 2);
+    assert!(
+        q["precedent"]
+            .as_str()
+            .unwrap()
+            .starts_with("orders/page.ts:1 ")
+    );
+    let text = repo.run("", CLI, &["review", "--staged"], 0);
+    for field in [
+        "rule",
+        "question",
+        "cost",
+        "alternative",
+        "precedent",
+        "preserve",
+        "check",
+    ] {
+        assert!(text.contains(q[field].as_str().unwrap()), "{field}: {text}");
+    }
+    repo.write(path, &format!("{direct}export {wrapper}"));
+    repo.git(&["add", path]);
+    let public = repo.packet("", &["--staged"]);
+    assert_eq!(public["questions"], json!([]));
+    assert_eq!(public["status"], "pending_review");
 }
