@@ -48,6 +48,11 @@ fn rejects_invalid_structure_and_links() {
             json!(["W02"]),
             "I04",
         ),
+        (
+            "/patterns/0/firstCheck",
+            json!("missing-check"),
+            "missing-check",
+        ),
         ("/patterns/1/id", json!("I01"), "I01"),
         (
             "/patterns/0/sourceIds/0",

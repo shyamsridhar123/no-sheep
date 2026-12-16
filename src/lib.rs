@@ -60,6 +60,8 @@ fn links<'a>(row: &'a Value, field: &str, at: &str, targets: &Ids) -> Result<Ids
 pub fn validate(catalog: &Value) -> Result<(), String> {
     let families = array(&catalog["families"], "families")?;
     let family_ids = ids(families, "families", &["label"])?;
+    let checks = array(&catalog["checks"], "checks")?;
+    let check_ids = ids(checks, "checks", &["label"])?;
     let sources = array(&catalog["sources"], "sources")?;
     let source_ids = ids(sources, "sources", &["label", "kind", "url"])?;
     let patterns = array(&catalog["patterns"], "patterns")?;
@@ -79,6 +81,12 @@ pub fn validate(catalog: &Value) -> Result<(), String> {
         let at = format!("patterns[{}]", pattern["id"]);
         if !family_ids.contains(text(pattern, "family", &at)?) {
             return Err(format!("{at}.family: unknown {}", pattern["family"]));
+        }
+        if !check_ids.contains(text(pattern, "firstCheck", &at)?) {
+            return Err(format!(
+                "{at}.firstCheck: unknown {}",
+                pattern["firstCheck"]
+            ));
         }
         links(pattern, "sourceIds", &at, &source_ids)?;
     }
