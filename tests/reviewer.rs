@@ -1,0 +1,240 @@
+use serde_json::Value;
+use std::{
+    env::{self, consts::EXE_SUFFIX},
+    fs,
+    path::PathBuf,
+    process::{self, Command},
+    sync::{
+        OnceLock,
+        atomic::{AtomicUsize, Ordering},
+    },
+};
+
+const CLI: &str = env!("CARGO_BIN_EXE_no-sheep");
+const INTENT: &str = "Show the order total in €";
+const ALLOW: &str = "--allow-disclosure";
+
+// PATH contains only these three executables. Forward Git by absolute path, never a reviewer.
+const FAKE: &str = r##"
+use std::{env, fs, io::{self, Write}, process::{self, Command}};
+fn main() {
+    let exe = env::current_exe().unwrap();
+    let name = exe.file_stem().unwrap().to_str().unwrap();
+    if name == "git" {
+        let status = Command::new(env!("REAL_GIT")).args(env::args_os().skip(1)).status().unwrap();
+        process::exit(status.code().unwrap_or(1));
+    }
+    let dir = exe.parent().unwrap();
+    let mut calls = fs::OpenOptions::new().create(true).append(true).open(dir.join("calls")).unwrap();
+    writeln!(calls, "{name}").unwrap();
+    let input = io::read_to_string(io::stdin()).unwrap();
+    fs::write(dir.join("input"), &input).unwrap();
+    let packet = input.lines().last().unwrap();
+    let mut id = packet.split_once(r#""evidenceId""#).unwrap().1.split('"').nth(1).unwrap();
+    let mode = fs::read_to_string(dir.join("mode")).unwrap_or_default();
+    match mode.as_str() {
+        "malformed" => return println!("not JSON"),
+        "stale" => id = "wrong",
+        "drift" => { fs::copy(dir.join("new-index"), dir.join("repo/.git/index")).unwrap(); }
+        _ => ()
+    }
+    println!(r#"{{"version":1,"evidenceId":"{id}","outcome":"ask","question":"Record opens?"}}"#);
+    if mode == "oversized" { print!("{}", " ".repeat(1 << 20)); }
+    if mode == "nonzero" { process::exit(7); }
+}
+"##;
+
+fn check(cmd: &mut Command) {
+    let status = cmd.status().unwrap();
+    assert!(status.success(), "{cmd:?}: {status}");
+}
+
+struct Repo(PathBuf);
+
+impl Drop for Repo {
+    fn drop(&mut self) {
+        fs::remove_dir_all(&self.0).unwrap();
+    }
+}
+
+impl Repo {
+    fn new() -> Self {
+        static FAKE_BIN: OnceLock<(Vec<u8>, fs::Permissions)> = OnceLock::new();
+        static NEXT: AtomicUsize = AtomicUsize::new(0);
+        let id = NEXT.fetch_add(1, Ordering::Relaxed);
+        let dir = env::temp_dir().join(format!("no-sheep reviewer {}-{id}", process::id()));
+        fs::create_dir(&dir).unwrap();
+        let repo = Self(dir);
+        let dir = &repo.0;
+        let (bytes, permissions) = FAKE_BIN.get_or_init(|| {
+            let git = env::split_paths(&env::var_os("PATH").unwrap())
+                .filter(|p| p.is_absolute())
+                .map(|p| p.join(format!("git{EXE_SUFFIX}")))
+                .find(|p| p.is_file())
+                .unwrap();
+            fs::write(dir.join("fake.rs"), FAKE).unwrap();
+            check(
+                Command::new("rustc")
+                    .current_dir(dir)
+                    .env("REAL_GIT", git)
+                    .args(["--edition=2024", "fake.rs"]),
+            );
+            let bin = dir.join(format!("fake{EXE_SUFFIX}"));
+            (
+                fs::read(&bin).unwrap(),
+                fs::metadata(bin).unwrap().permissions(),
+            )
+        });
+        for name in ["git", "codex", "claude"] {
+            let path = dir.join(format!("{name}{EXE_SUFFIX}"));
+            fs::write(&path, bytes).unwrap();
+            fs::set_permissions(path, permissions.clone()).unwrap();
+        }
+        fs::create_dir(dir.join("repo")).unwrap();
+        check(repo.command("git").args(["init", "-q"]));
+        repo
+    }
+
+    fn command(&self, program: &str) -> Command {
+        let mut cmd = Command::new(program);
+        cmd.env_clear()
+            .current_dir(self.0.join("repo"))
+            .env("PATH", &self.0)
+            .env("HOME", &self.0)
+            .env("TMP", &self.0)
+            .env("TEMP", &self.0)
+            .env("TMPDIR", &self.0)
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .env("GIT_CONFIG_GLOBAL", self.0.join("no-config"))
+            .env("GIT_CEILING_DIRECTORIES", &self.0);
+        if let Some(root) = env::var_os("SystemRoot") {
+            cmd.env("SystemRoot", root);
+        }
+        cmd
+    }
+
+    fn stage(&self, text: &str, index: &str) {
+        fs::write(self.0.join("repo/order.txt"), text).unwrap();
+        check(
+            self.command("git")
+                .env("GIT_INDEX_FILE", self.0.join(index))
+                .args(["add", "order.txt"]),
+        );
+    }
+
+    fn staged() -> Self {
+        let repo = Self::new();
+        repo.stage("saveRecentOrder(order.id)\n", "repo/.git/index");
+        repo
+    }
+
+    fn review(&self, args: &[&str], ci: Option<&str>, code: i32) -> Value {
+        let mut cmd = self.command(CLI);
+        if let Some(key) = ci {
+            cmd.env(key, "true");
+        }
+        let out = cmd
+            .args(["review", "--staged"])
+            .args(args)
+            .arg("--json")
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(code), "{args:?}: {out:?}");
+        if code != 0 {
+            assert!(out.stdout.is_empty() && !out.stderr.is_empty(), "{out:?}");
+            return Value::Null;
+        }
+        serde_json::from_slice(&out.stdout).unwrap()
+    }
+}
+
+fn approved(client: &str) -> [&str; 5] {
+    ["--intent", INTENT, "--reviewer", client, ALLOW]
+}
+
+#[test]
+fn ns509_only_the_chosen_client_receives_the_staged_packet() {
+    for client in ["codex", "claude"] {
+        let repo = Repo::staged();
+        fs::write(repo.0.join("repo/order.txt"), "unstaged only").unwrap();
+        let packet = repo.review(&["--intent", INTENT], None, 0);
+        assert_eq!(packet["status"], "pending_review");
+        assert_eq!(packet["intent"], INTENT);
+        assert!(!repo.0.join("calls").exists());
+        let report = repo.review(&approved(client), None, 0);
+        assert_eq!(
+            fs::read_to_string(repo.0.join("calls")).unwrap(),
+            format!("{client}\n")
+        );
+        let input = fs::read_to_string(repo.0.join("input")).unwrap();
+        let (instructions, line) = input.trim_end().rsplit_once('\n').unwrap();
+        assert!(!instructions.trim().is_empty() && !input.contains("unstaged only"));
+        assert_eq!(serde_json::from_str::<Value>(line).unwrap(), packet);
+        assert_eq!(report["status"], "ask");
+        assert_eq!(report["question"], "Record opens?");
+        assert_eq!(report["reviewer"], client);
+        assert_eq!(report["evidenceId"], packet["evidenceId"]);
+    }
+}
+
+#[test]
+fn ns509_usage_errors_never_launch_a_reviewer() {
+    let repo = Repo::staged();
+    for args in [
+        &["--reviewer", "codex", "--intent", INTENT][..],
+        &["--reviewer", "claude", ALLOW],
+        &["--intent", INTENT, ALLOW],
+        &[
+            "--intent",
+            INTENT,
+            "--reviewer",
+            "codex",
+            ALLOW,
+            "--result",
+            "result.json",
+        ],
+    ] {
+        repo.review(args, None, 2);
+        assert!(!repo.0.join("calls").exists());
+    }
+}
+
+#[test]
+fn ns509_ci_never_launches_a_reviewer() {
+    let repo = Repo::staged();
+    for key in ["CI", "GITHUB_ACTIONS"] {
+        repo.review(&approved("codex"), Some(key), 1);
+        assert!(!repo.0.join("calls").exists());
+    }
+}
+
+#[test]
+fn ns509_empty_index_skips_review() {
+    let repo = Repo::new();
+    let report = repo.review(&approved("claude"), None, 0);
+    assert_eq!(report["status"], "no_changes");
+    assert!(!repo.0.join("calls").exists());
+}
+
+#[test]
+fn ns509_rejects_bad_responses_and_index_drift_without_retry() {
+    for mode in ["malformed", "nonzero", "oversized", "stale", "drift"] {
+        let repo = Repo::staged();
+        if mode == "drift" {
+            repo.stage("changed\n", "new-index");
+        }
+        fs::write(repo.0.join("mode"), mode).unwrap();
+        repo.review(&approved("codex"), None, 1);
+        assert_eq!(
+            fs::read_to_string(repo.0.join("calls")).unwrap(),
+            "codex\n",
+            "{mode}"
+        );
+        if mode == "drift" {
+            assert_eq!(
+                fs::read(repo.0.join("repo/.git/index")).unwrap(),
+                fs::read(repo.0.join("new-index")).unwrap()
+            );
+        }
+    }
+}

@@ -1,5 +1,5 @@
 use crate::change;
-use serde_json::json;
+use serde_json::{Value, json};
 use std::{
     ffi::OsString,
     io::{self, Read, Write},
@@ -78,6 +78,7 @@ pub struct Review<'a> {
     json: bool,
     result: Option<&'a Path>,
     event: Option<&'a Path>,
+    reviewer: Option<&'a str>,
 }
 
 impl<'a> Review<'a> {
@@ -89,6 +90,8 @@ impl<'a> Review<'a> {
         let mut intent = None;
         let mut json = false;
         let mut result = None;
+        let mut reviewer = None;
+        let mut consent = false;
         let value = |s: &'a OsString| {
             s.to_str()
                 .filter(|s| !s.starts_with("--") && !s.trim().is_empty())
@@ -100,12 +103,21 @@ impl<'a> Review<'a> {
                 "--base" if base.is_none() => base = Some(value(args.next()?)?),
                 "--intent" if intent.is_none() => intent = Some(value(args.next()?)?),
                 "--result" if result.is_none() => result = Some(Path::new(value(args.next()?)?)),
+                "--allow-disclosure" if !consent => consent = true,
+                "--reviewer" if reviewer.is_none() => {
+                    reviewer =
+                        Some(value(args.next()?).filter(|s| matches!(*s, "codex" | "claude"))?)
+                }
                 "--json" if !json => json = true,
                 _ => return None,
             }
         }
+        if consent != reviewer.is_some() || (consent && (result.is_some() || intent.is_none())) {
+            return None;
+        }
         (u8::from(staged) + u8::from(base.is_some()) + u8::from(event.is_some()) == 1).then_some(
             Self {
+                reviewer,
                 event,
                 base,
                 intent,
@@ -115,7 +127,7 @@ impl<'a> Review<'a> {
         )
     }
 
-    pub fn run(self) -> Result<(), String> {
+    fn collect(&self) -> Result<(Value, change::Change), String> {
         let event = self.event.map(Event::read).transpose()?;
         let base = self
             .base
@@ -165,9 +177,32 @@ impl<'a> Review<'a> {
         if let Some(e) = &event {
             packet["pullRequest"] = json!(e.number);
         }
-        let text = if let Some(path) = self.result {
-            let report =
-                crate::decision::validate(&input(path, "review result")?, &packet, &change)?;
+        Ok((packet, change))
+    }
+
+    pub fn run(self) -> Result<(), String> {
+        let (packet, change) = self.collect()?;
+        let empty = change.files.is_empty();
+        let response = if let Some(path) = self.result {
+            Some(input(path, "review result")?)
+        } else if let Some(client) = self.reviewer
+            && !empty
+        {
+            let bytes = crate::reviewer::request(client, &packet)?;
+            // The selected refs, instructions, or index can move while a client runs.
+            let (current, _) = self.collect()?;
+            if current != packet {
+                return Err("evidence changed during review; run a new review".into());
+            }
+            Some(bytes)
+        } else {
+            None
+        };
+        let text = if let Some(bytes) = response {
+            let mut report = crate::decision::validate(&bytes, &packet, &change)?;
+            if let Some(client) = self.reviewer {
+                report["reviewer"] = json!(client);
+            }
             if self.json {
                 format!("{report}\n")
             } else {
@@ -176,14 +211,17 @@ impl<'a> Review<'a> {
         } else if self.json {
             format!("{packet}\n")
         } else {
+            let scope = packet["scope"].as_str().unwrap();
+            let status = packet["status"].as_str().unwrap();
+            let id = packet["evidenceId"].as_str().unwrap();
             let mut text = format!(
                 "No-Sheep · {scope} · {status}\n{} → {}\nEvidence: {id}\n",
                 change.from, change.to
             );
-            if let Some(e) = event {
+            if let Some(number) = packet.get("pullRequest") {
                 text.push_str(&format!(
-                    "PR #{} · base {}\n",
-                    e.number, e.pull_request.base.sha
+                    "PR #{number} · base {}\n",
+                    change.base_tip.as_deref().unwrap()
                 ));
             }
             if !empty {
@@ -192,12 +230,12 @@ impl<'a> Review<'a> {
                 );
                 text.push_str(&format!("Request: {intent}\n"));
                 for path in &change.files {
-                    let paths = &instructions[path];
+                    let paths = &packet["instructions"][path];
                     if paths.as_array().is_some_and(|a| !a.is_empty()) {
                         text.push_str(&format!("Instructions for {path:?}: {paths}\n"));
                     }
                 }
-                for q in questions {
+                for q in packet["questions"].as_array().unwrap() {
                     let field = |name: &str| q[name].as_str().unwrap();
                     text.push_str(&format!(
                         "\n{} · {}:{} · {}\nPrecedent: {}\nCost: {}\nAlternative: {}\nPreserve: {}\nProposed check: {}\n",
