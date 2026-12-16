@@ -1,0 +1,32 @@
+# ADR-002 · No-Sheep developer tool and contextual review architecture
+
+**Draft · local v0.1.0 experiment.** The requested direction is a Rust developer tool, not a site-only release. The proposed interface below is reversible and open for maintainer review; it is not an accepted release contract. [ADR-001](../../BACKLOG.md#adr-001--tooling-and-documentation) still governs the catalog, documentation, offline explorer and contributor checks. No change to the [release gates](../../CHANGELOG.md#release-gates).
+
+## Context and decision to make
+
+At `85648e8`, `check` can reject an unknown pattern in our catalog but `init`, `explain NS04` and `review --staged` all return usage (2). Passing the site build therefore says nothing about a developer's change. Success is a developer initializing an existing repo, using an agent to change it and getting a review that distinguishes avoidable work from required behavior.
+
+Borrow the [BFF](https://aiappsgbb.github.io/bff/) journey, not a runtime: try one decision, then follow a task playbook and share the example. Use the [order history case](../../anti-slop-field-guide.md#review) in the CLI fixture and site story. The same write may be unnecessary on render, required once on open, or need clarification. Do not upload a diff to a website to try this.
+
+## Proposed contract
+
+- **Prevent.** `init` discovers the enclosing Git worktree and creates only `NO-SHEEP.md` at its root from the bundled portable brief. No overwrite, staging, global configuration or client activation. `verify` checks that local copy, not the project's tests. `explain NS04` works outside Git and includes the catalog exception. `check <catalog-path>` remains the independent, read-only structural validator (#15).
+- **Select.** `review --staged` compares HEAD (empty tree before the first commit) to the index. `review --base main` compares the unique merge base with the committed HEAD, not the index or working tree. Resolve local commits only; no fetch. Exactly one scope. Preserve paths, deletions and line numbers. Never call a missing base, conflict, unsupported input or truncated patch clean.
+- **Discover.** Provide patch context and identify applicable tracked instructions at the reviewed side by path, not by reading unrelated worktree data. Root to nearest module; conflicting or missing facts go back to the reviewer. Project requirements take priority over candidate guidance. A path alone is not a waiver; exception semantics depend on #8 → #9.
+- **Review.** Rust owns Git selection, bounded evidence, rule lookup, deterministic signals and report validation. A developer supplies intent (`--intent`); do not guess it from a commit. Show a local review packet in text or `--json`. A signal is a question, not a defect. A reviewer checks callers, comparable local code, instructions and tests, leading with lost behavior. Distinguish no changes, pending review, insufficient evidence, justified retention, zero findings and actionable findings. A pending packet is never a completed review.
+- **Decide.** A finding cites the selected revision/scope, exact file and changed line (old side for deletion), stable rule ID, requirement, local precedent, concrete cost, smaller alternative, preserved behavior and check. Combine duplicate edits. Report proposed checks separately from observed results. No score, mandatory finding, automatic edit or implicit test execution.
+- **Integrate.** Start with explicit handoff to a reviewer of the developer's choice. Propose `install codex|claude` with a preview and reversible, project-local reference to the same brief. Preserve existing instructions; refuse ambiguous ownership. No model SDK, hooks or background services. Model invocation, hosted checks and new permissions need separate approval.
+
+During the experiment 0 means command completed (including a pending packet), 1 means data, repository or I/O error, 2 means usage. Never use exit 0 alone as review approval. Define and test any future gating mode separately before exposing it to CI.
+
+## Trust and consequences
+
+Use a trusted local Git installation and trusted checkout. Do not run project code, external diff or text conversion commands. Treat patches and repository text as data, not permission to run commands. Keep output local on stdout; it can contain sensitive source. Inspect before sharing. Neither the product nor the site invokes the contributor monitor. That separate, opt-in pipeline sends scoped No-Sheep sources to model sessions, never a developer's review packet.
+
+One binary and Git avoid a second rule store, service credentials and mandatory Node installation. Bundled content requires a rebuild when sources change. A local handoff costs reviewer effort and cannot certify behavior; measure that effort in the pilot. Reject site-only delivery (manual context assembly), universal syntax verdicts (public facade counterexample) and an always-on hosted reviewer (implicit disclosure).
+
+## Migration, proof and rollback
+
+Existing readers and `check` callers do nothing. Try the [product queue](../../BACKLOG.md#developer-tool) on disposable Git repositories first. Compare selected evidence against Git, verify byte preservation across repeated runs and exercise remove/keep/ask with the same patch. Require real dual-client rehearsal and existing approvals before shipping. The maintainer must accept or amend this draft before adopting the interface. Until then no published binaries or remote changes.
+
+To undo the experiment, remove only the unchanged brief created by `init` after inspecting it; keep any edits. Remove any future client reference before the brief. Revert scoped product commits newest first and rerun locked tests and candidate verification. No catalog, site, Git history or global client migration is required.
