@@ -12,7 +12,7 @@ Apply the four questions in [the vision issue](https://github.com/shyamsridhar12
 
 ## Developer tool
 
-[ADR-002](docs/adr/002-developer-tool.md) was **accepted on December 16, 2026**. NS-501–507 are local issue IDs, not GitHub numbers. Build and verify the P0 slices in this order. In this local queue a check means development evidence, not release or GitHub sign-off. See the [checkpoint proof](CHANGELOG.md#developer-workflow-checkpoint). [NS-104](#ns-104) applies throughout.
+[ADR-002](docs/adr/002-developer-tool.md) was **accepted on December 16, 2026**. NS-501–511 are local issue IDs, not GitHub numbers. Build and verify the P0 slices in this order. In this local queue a check means development evidence, not release or GitHub sign-off. See the [checkpoint proof](CHANGELOG.md#developer-workflow-checkpoint). [NS-104](#ns-104) applies throughout.
 
 | Priority | Developer outcome | Depends on | Local work |
 | --- | --- | --- | --- |
@@ -23,6 +23,10 @@ Apply the four questions in [the vision issue](https://github.com/shyamsridhar12
 | P0 | Enable and remove the tool in both clients | NS-504 | [NS-505](#ns-505) |
 | P0 | Prove the workflow on real repositories | NS-505, [pilot protocol](#ns-301) | [NS-506](#ns-506) |
 | P1 | Review a PR without a second engine | NS-506, [CI](#ns-407) | [NS-507](#ns-507) |
+| P1 | Ask about justified vs redundant code | NS-504 | [NS-508](#ns-508) |
+| P1 | Request a reviewer explicitly | NS-507, NS-508 | [NS-509](#ns-509) |
+| P1 | Verify portable development archives and upgrades | NS-505, NS-507 | [NS-510](#ns-510) |
+| P0 release | Reconcile release evidence | NS-506, NS-509, NS-510, #7–9, #12 | [NS-511](#ns-511) |
 
 <a id="ns-501"></a>
 
@@ -80,6 +84,38 @@ Apply the four questions in [the vision issue](https://github.com/shyamsridhar12
 - [ ] After separate approval, bind the same report to reviewed commits with minimal read permissions. No public posting, model disclosure or merge gate by default.
 
 **PDD proof:** Compare local and PR evidence on identical commits. Reject stale heads, shallow missing bases and incomplete reviews; a fork must not gain credentials.
+
+<a id="ns-508"></a>
+
+### NS-508 · P1 · Expand deterministic questions
+
+- [ ] Reuse the selected patch, canonical candidate IDs and evidence fields. Ask only when local context supports the question. No finding by default.
+
+**PDD proof:** Check precise line numbers, unrelated context, supported error translation and explanatory comments. Compare small and large equivalent diffs. Keep NS04 behavior.
+
+<a id="ns-509"></a>
+
+### NS-509 · P1 · Request one explicit agent-assisted review
+
+- [ ] Require an explicit reviewer, local intent and per-call consent to send the packet. No implicit provider, fallback, hooks, model calls from CI or automated fixes. Validate returned evidence with the same Rust contract as file-based results.
+
+**PDD proof:** No subprocess on missing consent, empty diff or CI. Verify valid, interrupted, oversized, malformed and stale responses, including checkout drift during review. Verify each client on synthetic data only.
+
+<a id="ns-510"></a>
+
+### NS-510 · P1 · Verify development archives and safe upgrades
+
+- [ ] Produce host-specific development candidates with hashes and provenance. Verify extraction and smoke tests, demonstrate reversible client upgrades and refuse ambiguous content. No release publishing.
+
+**PDD proof:** Reject drift, corrupted artifacts and user edits; distinguish a pre-existing empty file from one installed by the CLI. Keep packaging checks separate from the user bundle in #12.
+
+<a id="ns-511"></a>
+
+### NS-511 · P0 release · Reconcile evidence without waiving gates
+
+- [ ] Account for all twelve rules, including missing exposure and unresolved decisions. Hold approval until the blinded pilot, rule decisions, exception checks and bundle gates are met in order.
+
+**PDD proof:** Missing evidence is not zero failures. Verify the decision record against [the pilot](PILOT.md) and [release gates](CHANGELOG.md#release-gates); no automatic promotion.
 
 ## Delivery and marketing north star
 
