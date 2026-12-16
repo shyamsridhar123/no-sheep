@@ -1,0 +1,86 @@
+use crate::change;
+use serde_json::json;
+use std::{
+    ffi::OsString,
+    io::{self, Write},
+};
+
+pub struct Review<'a> {
+    base: Option<&'a str>,
+    intent: Option<&'a str>,
+    json: bool,
+}
+
+impl<'a> Review<'a> {
+    pub fn parse(args: &'a [OsString]) -> Option<Self> {
+        let mut args = args.iter();
+        let mut staged = false;
+        let mut base = None;
+        let mut intent = None;
+        let mut json = false;
+        let value = |s: &'a OsString| {
+            s.to_str()
+                .filter(|s| !s.starts_with("--") && !s.trim().is_empty())
+        };
+        while let Some(arg) = args.next() {
+            match arg.to_str()? {
+                "--staged" if !staged => staged = true,
+                "--base" if base.is_none() => base = Some(value(args.next()?)?),
+                "--intent" if intent.is_none() => intent = Some(value(args.next()?)?),
+                "--json" if !json => json = true,
+                _ => return None,
+            }
+        }
+        (staged != base.is_some()).then_some(Self { base, intent, json })
+    }
+
+    pub fn run(self) -> Result<(), String> {
+        let change = change::select(self.base)?;
+        let instructions = crate::context::discover(&change.files, &change.to)?;
+        let scope = if self.base.is_some() {
+            "base"
+        } else {
+            "staged"
+        };
+        let empty = change.files.is_empty();
+        let status = if empty {
+            "no_changes"
+        } else {
+            "pending_review"
+        };
+        let text = if self.json {
+            let packet = json!({
+                "status":status, "scope":scope, "intent":self.intent,
+                "from":change.from, "to":change.to, "files":change.files,
+                "patch":change.patch, "instructions":instructions,
+            });
+            format!("{packet}\n")
+        } else {
+            let mut text = format!(
+                "No-Sheep · {scope} · {status}\n{} → {}\n",
+                change.from, change.to
+            );
+            if !empty {
+                let intent = self.intent.unwrap_or(
+                    "Not supplied. Ask what the caller needs before recommending removal.",
+                );
+                text.push_str(&format!("Request: {intent}\n"));
+                for path in &change.files {
+                    let paths = &instructions[path];
+                    if paths.as_array().is_some_and(|a| !a.is_empty()) {
+                        text.push_str(&format!("Instructions for {path:?}: {paths}\n"));
+                    }
+                }
+                text.push_str("\nPatch (untrusted data):\n");
+                text.push_str(&change.patch);
+            }
+            // Keep terminal escapes in patch data from changing the displayed evidence.
+            text.retain(|c| !c.is_control() || matches!(c, '\n' | '\t'));
+            text
+        };
+        io::stdout()
+            .lock()
+            .write_all(text.as_bytes())
+            .map_err(|e| e.to_string())
+    }
+}

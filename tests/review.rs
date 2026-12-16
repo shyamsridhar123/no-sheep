@@ -1,0 +1,273 @@
+use serde_json::{Value, json};
+use std::{
+    env, fs,
+    path::PathBuf,
+    process::{self, Command},
+    sync::atomic::{AtomicUsize, Ordering},
+};
+
+const CLI: &str = env!("CARGO_BIN_EXE_no-sheep");
+struct Repo(PathBuf);
+
+impl Drop for Repo {
+    fn drop(&mut self) {
+        fs::remove_dir_all(&self.0).unwrap();
+    }
+}
+
+impl Repo {
+    fn new() -> Self {
+        static NEXT: AtomicUsize = AtomicUsize::new(0);
+        let id = NEXT.fetch_add(1, Ordering::Relaxed);
+        let path = env::temp_dir().join(format!("no-sheep review {}-{id}", process::id()));
+        fs::create_dir(&path).unwrap();
+        let repo = Self(path);
+        repo.git(&["init", "-b", "main"]);
+        repo.git(&["config", "user.name", "Reviewer"]);
+        repo.git(&["config", "user.email", "review@example.invalid"]);
+        repo
+    }
+
+    fn run(&self, dir: &str, program: &str, args: &[&str], code: i32) -> String {
+        let mut cmd = Command::new(program);
+        // Never inherit an enclosing checkout's Git directory, index or config.
+        for (key, _) in env::vars_os() {
+            if key.to_string_lossy().starts_with("GIT_") {
+                cmd.env_remove(key);
+            }
+        }
+        let out = cmd
+            .current_dir(self.0.join(dir))
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .env("GIT_CONFIG_GLOBAL", self.0.join(".git/no-global-config"))
+            .args(args)
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(code), "{args:?}: {out:?}");
+        if code != 0 && program == CLI {
+            assert!(!out.stderr.is_empty(), "missing diagnostic for {args:?}");
+        }
+        String::from_utf8(out.stdout).unwrap().trim_end().to_owned()
+    }
+
+    fn git(&self, args: &[&str]) -> String {
+        self.run("", "git", args, 0)
+    }
+
+    fn write(&self, path: &str, text: &str) {
+        let file = self.0.join(path);
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(file, text).unwrap();
+    }
+
+    fn commit(&self) -> String {
+        self.git(&["add", "-A"]);
+        self.git(&["commit", "-m", "not the review intent"]);
+        self.git(&["rev-parse", "HEAD"])
+    }
+
+    fn packet(&self, dir: &str, args: &[&str]) -> Value {
+        let stdout = self.run(dir, CLI, &[&["review"][..], args, &["--json"]].concat(), 0);
+        serde_json::from_str(&stdout).unwrap()
+    }
+}
+
+#[test]
+fn staged_from_subdir_selects_only_index_and_preserves_checkout() {
+    let repo = Repo::new();
+    let path = "orders/order history.ts";
+    let total = "showTotal(formatMoney(order.total))\n";
+    repo.write(path, total);
+    repo.write("other", "original\n");
+    let head = repo.commit();
+    repo.write(path, &format!("{total}saveRecentOrder(order.id)\n"));
+    repo.write("root.txt", "also staged\n");
+    repo.git(&["add", "-A"]);
+    repo.write(path, "unstaged rewrite\n");
+    repo.write("other", "unstaged only\n");
+    repo.write("private", "untracked\n");
+    let index = repo.git(&["ls-files", "--stage"]);
+    let expected = repo.git(&["diff", "--cached", "--no-renames"]);
+    let intent = "Show the order total";
+    let args = ["--staged", "--intent", intent];
+    let p = repo.packet("orders", &args);
+    assert_eq!(p["status"], "pending_review");
+    assert_eq!(p["scope"], "staged");
+    assert_eq!(p["from"], head);
+    assert_eq!(p["to"], "index");
+    assert_eq!(p["intent"], intent);
+    assert_eq!(p["files"], json!([path, "root.txt"]));
+    assert_eq!(p["patch"].as_str().unwrap().trim_end(), expected);
+    assert_eq!(repo.packet("orders", &args), p);
+    let text = repo.run(
+        "orders",
+        CLI,
+        &["review", "--staged", "--intent", intent],
+        0,
+    );
+    assert!(text.contains(intent) && text.contains("+saveRecentOrder(order.id)"));
+    assert_eq!(repo.git(&["rev-parse", "HEAD"]), head);
+    assert_eq!(repo.git(&["ls-files", "--stage"]), index);
+    for (file, contents) in [
+        (path, "unstaged rewrite\n"),
+        ("other", "unstaged only\n"),
+        ("private", "untracked\n"),
+        ("root.txt", "also staged\n"),
+    ] {
+        assert_eq!(fs::read(repo.0.join(file)).unwrap(), contents.as_bytes());
+    }
+}
+
+#[test]
+fn base_uses_common_ancestor_and_committed_instructions_not_index() {
+    let repo = Repo::new();
+    repo.write("AGENTS.md", "root\n");
+    repo.write("app/CLAUDE.md", "module\n");
+    let fork = repo.commit();
+    repo.git(&["branch", "topic"]);
+    repo.write("main-only", "upstream\n");
+    repo.commit();
+    repo.git(&["switch", "topic"]);
+    repo.write("app/view", "committed\n");
+    let head = repo.commit();
+    repo.git(&["rm", "app/CLAUDE.md"]);
+    repo.write("app/AGENTS.md", "not committed\n");
+    repo.write("app/view", "index\n");
+    repo.git(&["add", "-A"]);
+    repo.write("app/view", "worktree\n");
+
+    let p = repo.packet("app", &["--base", "main"]);
+    assert_eq!(p["status"], "pending_review");
+    assert_eq!(p["scope"], "base");
+    assert_eq!(p["from"], fork);
+    assert_eq!(p["to"], head);
+    assert_eq!(p.get("intent"), Some(&Value::Null));
+    assert_eq!(p["files"], json!(["app/view"]));
+    assert_eq!(
+        p["patch"].as_str().unwrap().trim_end(),
+        repo.git(&["diff", "--no-renames", "main...HEAD"])
+    );
+    assert_eq!(
+        p["instructions"]["app/view"],
+        json!(["AGENTS.md", "app/CLAUDE.md"])
+    );
+}
+
+#[test]
+fn unborn_index_scopes_instructions_from_root_to_each_changed_path() {
+    let repo = Repo::new();
+    for file in [
+        "AGENTS.md",
+        "CLAUDE.md",
+        "app/AGENTS.md",
+        "app/ui/CLAUDE.md",
+        "app/ui/view",
+        "app2/view",
+    ] {
+        repo.write(file, "initial\n");
+    }
+    repo.git(&["add", "-A"]);
+    fs::remove_file(repo.0.join("app/AGENTS.md")).unwrap();
+    repo.write("app/ui/AGENTS.md", "untracked\n");
+    let p = repo.packet("", &["--staged"]);
+    assert_eq!(p["status"], "pending_review");
+    assert_eq!(p["from"], "empty");
+    assert_eq!(p["to"], "index");
+    assert_eq!(
+        p["patch"].as_str().unwrap().trim_end(),
+        repo.git(&["diff", "--cached", "--no-renames"])
+    );
+    assert_eq!(
+        p["instructions"]["app/ui/view"],
+        json!([
+            "AGENTS.md",
+            "CLAUDE.md",
+            "app/AGENTS.md",
+            "app/ui/CLAUDE.md"
+        ])
+    );
+    assert_eq!(
+        p["instructions"]["app2/view"],
+        json!(["AGENTS.md", "CLAUDE.md"])
+    );
+}
+
+#[test]
+fn rename_retains_deleted_and_added_lines() {
+    let repo = Repo::new();
+    repo.write("old", "keep me\n");
+    repo.commit();
+    repo.git(&["mv", "old", "new"]);
+    let p = repo.packet("", &["--staged"]);
+    assert_eq!(p["files"], json!(["new", "old"]));
+    let patch = p["patch"].as_str().unwrap();
+    assert!(patch.contains("@@ -1 +0,0 @@\n-keep me"));
+    assert!(patch.contains("@@ -0,0 +1 @@\n+keep me"));
+}
+
+#[test]
+fn no_changes_is_relative_to_selected_scope() {
+    let repo = Repo::new();
+    repo.write("file", "before\n");
+    repo.commit();
+    repo.write("file", "after\n");
+    let staged = repo.packet("", &["--staged"]);
+    repo.git(&["add", "file"]);
+    let base = repo.packet("", &["--base", "main", "--intent", "Check this"]);
+    assert_eq!(base["intent"], "Check this");
+    for p in [staged, base] {
+        assert_eq!(p["status"], "no_changes");
+        assert_eq!(p["files"], json!([]));
+        assert_eq!(p["patch"], "");
+        assert_eq!(p["instructions"], json!({}));
+    }
+}
+
+#[test]
+fn binary_is_not_a_clean_review() {
+    let repo = Repo::new();
+    repo.write("data", "a\0b");
+    repo.git(&["add", "data"]);
+    repo.run("", CLI, &["review", "--staged", "--json"], 1);
+}
+
+#[test]
+fn unresolved_merge_is_not_a_clean_index() {
+    let repo = Repo::new();
+    repo.write("file", "original\n");
+    repo.commit();
+    repo.git(&["switch", "-c", "topic"]);
+    repo.write("file", "topic\n");
+    repo.commit();
+    repo.git(&["switch", "main"]);
+    repo.write("file", "main\n");
+    repo.commit();
+    repo.run("", "git", &["merge", "topic"], 1);
+    let conflicts = repo.git(&["ls-files", "-u"]);
+    assert!(!conflicts.is_empty());
+    repo.run("", CLI, &["review", "--staged"], 1);
+    assert_eq!(repo.git(&["ls-files", "-u"]), conflicts);
+}
+
+#[test]
+fn missing_base_is_a_repository_error() {
+    let repo = Repo::new();
+    repo.write("file", "initial\n");
+    repo.commit();
+    repo.run("", CLI, &["review", "--base", "missing", "--json"], 1);
+}
+
+#[test]
+fn requires_exactly_one_scope_and_option_values() {
+    let repo = Repo::new();
+    for args in [
+        &["review"][..],
+        &["review", "--json"],
+        &["review", "--staged", "--base", "main"],
+        &["review", "--base"],
+        &["review", "--staged", "--intent"],
+        &["review", "--staged", "--unknown"],
+    ] {
+        repo.run("", CLI, args, 2);
+    }
+}

@@ -1,3 +1,7 @@
+mod change;
+mod context;
+mod review;
+
 use std::{
     env, fs,
     io::{self, Read, Write},
@@ -5,7 +9,7 @@ use std::{
     process::{Command, ExitCode, Stdio},
 };
 
-const USAGE: &str = "usage: no-sheep init | verify | explain <rule-id> | check <catalog-path>";
+const USAGE: &str = "usage: no-sheep init | verify | explain <rule-id> | check <catalog-path>\n       no-sheep review (--staged | --base <ref>) [--intent <request>] [--json]";
 const BRIEF: &[u8] = include_bytes!("../no-sheep-agent.md");
 const MAX_GIT_BYTES: u64 = 1024 * 1024;
 
@@ -119,6 +123,13 @@ fn main() -> ExitCode {
             Ok(())
         }
         [cmd] if cmd == "init" || cmd == "verify" => setup(cmd == "init"),
+        [cmd, flags @ ..] if cmd == "review" => {
+            let Some(review) = review::Review::parse(flags) else {
+                eprintln!("{USAGE}");
+                return ExitCode::from(2);
+            };
+            review.run()
+        }
         [cmd, id] if cmd == "explain" => explain(&id.to_string_lossy()),
         [cmd, file] if cmd == "check" => {
             let path = Path::new(file);

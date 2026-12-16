@@ -1,0 +1,193 @@
+use super::git;
+
+pub struct Change {
+    pub from: String,
+    pub to: String,
+    pub files: Vec<String>,
+    pub patch: String,
+}
+
+// Reject revision sets, exclusions and multiple merge bases, not just Git failures.
+fn oid(output: &str) -> Result<&str, String> {
+    let id = output.strip_suffix('\n').unwrap_or(output);
+    if matches!(id.len(), 40 | 64) && id.bytes().all(|b| b.is_ascii_hexdigit()) {
+        Ok(id)
+    } else {
+        Err("expected a single Git object ID".into())
+    }
+}
+
+pub fn select(base: Option<&str>) -> Result<Change, String> {
+    // --revs-only omits an unborn HEAD without swallowing command failures.
+    let info = git(&["rev-parse", "--is-inside-work-tree", "--revs-only", "HEAD"])?;
+    let head = info
+        .strip_prefix("true\n")
+        .ok_or("expected a Git worktree")?;
+    let (from, to) = match base {
+        None if head.is_empty() => ("empty".to_owned(), "index".to_owned()),
+        None => (oid(head)?.to_owned(), "index".to_owned()),
+        Some(base) => {
+            let head = oid(head).map_err(|_| "expected a committed HEAD")?;
+            let rev = git(&[
+                "rev-parse",
+                "--verify",
+                "--end-of-options",
+                &format!("{base}^{{commit}}"),
+            ])
+            .map_err(|e| format!("invalid local base: {e}"))?;
+            let bases = git(&["merge-base", "--all", oid(&rev)?, head])
+                .map_err(|e| format!("cannot find a common ancestor: {e}"))?;
+            let fork = oid(&bases).map_err(|_| "expected a unique merge base")?;
+            (fork.to_owned(), head.to_owned())
+        }
+    };
+
+    // Read metadata and hunks together, particularly for a mutable index.
+    let mut args = vec![
+        "diff",
+        "--raw",
+        "--numstat",
+        "-z",
+        "--unified=3",
+        "--no-renames",
+        "--no-relative",
+        "--no-ext-diff",
+        "--no-textconv",
+        "--no-color",
+        "--ignore-submodules=none",
+        "--src-prefix=a/",
+        "--dst-prefix=b/",
+    ];
+    let empty;
+    if base.is_some() {
+        args.extend([from.as_str(), to.as_str()]);
+    } else {
+        args.push("--cached");
+        if from == "empty" {
+            // Pin the empty tree in the repository's hash format. No -w; stdin is null.
+            empty = git(&["hash-object", "-t", "tree", "--stdin"])?;
+            args.push(oid(&empty)?);
+        } else {
+            args.push(&from);
+        }
+    }
+    args.push("--");
+    let (files, patch) = parse(&git(&args)?)?;
+    Ok(Change {
+        from,
+        to,
+        files,
+        patch,
+    })
+}
+
+fn parse(output: &str) -> Result<(Vec<String>, String), String> {
+    if output.is_empty() {
+        return Ok((vec![], String::new()));
+    }
+    let invalid = "incomplete or inconsistent Git diff";
+    let (metadata, patch) = output.split_once("\0\0").ok_or(invalid)?;
+    let mut records = metadata.split('\0').peekable();
+    let mut files = Vec::new();
+    // --raw -z: one header and one literal path per change with renames off.
+    while let Some(header) = records.next_if(|r| r.starts_with(':')) {
+        let path = records.next().ok_or(invalid)?;
+        if header.ends_with(" U") {
+            return Err(format!("unmerged index path: {path:?}"));
+        }
+        if header[1..].split(' ').take(2).any(|mode| mode == "160000") {
+            return Err(format!("unsupported submodule change: {path:?}"));
+        }
+        files.push(path.to_owned());
+    }
+    // --numstat -z marks binary data independently of Git's display language.
+    for path in &files {
+        let stat = records.next().ok_or(invalid)?;
+        if stat.starts_with("-\t-\t") {
+            return Err(format!("unsupported binary change: {path:?}"));
+        }
+        if stat.splitn(3, '\t').nth(2) != Some(path) {
+            return Err(invalid.into());
+        }
+    }
+    if patch.contains('\0') {
+        return Err("unsupported non-text patch".into());
+    }
+    if files.is_empty()
+        || records.next().is_some()
+        || !patch.ends_with('\n')
+        || patch
+            .lines()
+            .filter(|l| l.starts_with("diff --git "))
+            .count()
+            != files.len()
+    {
+        return Err(invalid.into());
+    }
+    Ok((files, patch.to_owned()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn requires_one_full_object_id() {
+        for len in [40, 64] {
+            let sha = "a".repeat(len);
+            assert_eq!(oid(&format!("{sha}\n")).unwrap(), sha);
+            for bad in [
+                String::new(),
+                format!("^{sha}"),
+                format!("{sha}\n{sha}\n"),
+                "z".repeat(len),
+                "a".repeat(len - 1),
+            ] {
+                assert!(oid(&bad).is_err());
+            }
+        }
+    }
+
+    #[test]
+    fn paths_come_from_nul_records_not_quoted_patch_lines() {
+        let name = "z/é\twith\nspace ";
+        let patch = "diff --git \"a/z/...\" \"b/z/...\"\ndeleted file mode 100644\n@@ -1 +0,0 @@\n-last \r\ndiff --git a/a b/a\nnew file mode 100644\n";
+        let data = format!(
+            ":100644 000000 a160000 0000000 D\0{name}\0:000000 100644 000 def A\0a\x001\t0\t{name}\x000\t0\ta\0\0{patch}"
+        );
+        let (files, actual) = parse(&data).unwrap();
+        assert_eq!(files, [name, "a"]);
+        assert_eq!(actual, patch);
+        assert_eq!(parse("").unwrap(), (vec![], String::new()));
+    }
+
+    #[test]
+    fn rejects_unmerged_binary_and_non_text_changes() {
+        for (header, stat, line) in [
+            (":000000 000000 000 000 U", "0\t0", "* Unmerged path f"),
+            (
+                ":100644 100644 abc def M",
+                "-\t-",
+                "Binary files a/f and b/f differ",
+            ),
+            (":000000 100644 000 def A", "1\t0", "+forced text\0"),
+            (":160000 000000 abc 000 D", "0\t1", "-Subproject commit abc"),
+        ] {
+            let data = format!("{header}\0f\0{stat}\tf\0\0diff --git a/f b/f\n{line}\n");
+            assert!(parse(&data).is_err(), "{data:?}");
+        }
+    }
+
+    #[test]
+    fn incomplete_or_mismatched_evidence_is_not_clean() {
+        let record = ":100644 100644 abc def M\0f\0";
+        for tail in [
+            "",
+            "1\t1\tf\0\0",
+            "1\t1\tf\0\0diff --git a/f b/f\n+cut",
+            "1\t1\tother\0\0diff --git a/f b/f\n",
+        ] {
+            assert!(parse(&format!("{record}{tail}")).is_err());
+        }
+    }
+}
