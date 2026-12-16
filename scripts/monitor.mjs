@@ -65,7 +65,7 @@ async function review([name, assignment]) {
   else files.push(...rustFiles, 'tests/revision.test.mjs','tests/monitor.test.mjs','tests/pr-evidence.test.mjs',
     'playwright.config.js','scripts/explorer.mjs','anti-slop-explorer.html','astro.config.mjs','src/filter.js',
     'src/components/Rule.astro','src/components/Filters.jsx','src/components/Guide.astro',
-    'src/content/docs/explorer.mdx','src/content/docs/brief.mdx','tests/offline.spec.js',
+    'src/content/docs/explorer.mdx','src/content/docs/brief.mdx','src/content/docs/review.mdx','tests/offline.spec.js',
     'tests/rules.js','tests/site.spec.js','tests/required.js','tests/drift.test.mjs');
   const evidence = new Set();
   const packet = files.map(file => {
