@@ -98,6 +98,14 @@ fn round_trip(client: &str, file: &str, other: &str) {
         run(&["install", client, "--apply"]);
         let installed = fs::read_to_string(&path).unwrap();
         assert!(installed.contains(BRIEF) && installed.contains(original.unwrap_or_default()));
+        if client == "codex" {
+            let portable = include_str!("../no-sheep-agent.md")
+                .split_once("## Only when contributing to No-Sheep")
+                .unwrap()
+                .0;
+            assert!(installed.contains(portable.trim()));
+            assert!(!installed.contains("## Only when contributing to No-Sheep"));
+        }
         run(&["install", client, "--apply"]);
         assert_eq!(fs::read_to_string(&path).unwrap(), installed);
         assert!(run(&["uninstall", client]).contains(file));

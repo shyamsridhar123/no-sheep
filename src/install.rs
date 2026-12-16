@@ -15,9 +15,13 @@ fn block(original: Option<&str>, client: &str) -> Result<String, String> {
         Some(text) => ("\n\n", crate::blob_id(text.as_bytes())?),
     };
     let reference = if client == "codex" {
-        "Before implementing or reviewing a change, read NO-SHEEP.md at the repository root and apply its portable instructions."
+        // A read-only client may load AGENTS.md but not be allowed to open a second file.
+        let (portable, _) = include_str!("../no-sheep-agent.md")
+            .split_once("## Only when contributing to No-Sheep")
+            .ok_or("cannot isolate the portable instructions")?;
+        format!("From [NO-SHEEP.md](NO-SHEEP.md):\n\n{}", portable.trim())
     } else {
-        "@NO-SHEEP.md"
+        "@NO-SHEEP.md".to_owned()
     };
     Ok(format!(
         "{separator}{MARKER}v1 {client} {owner} -->\n{reference}\n<!-- /no-sheep -->\n"
