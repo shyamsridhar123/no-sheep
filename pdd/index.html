@@ -1,0 +1,154 @@
+<!DOCTYPE html><html lang="en" dir="ltr" data-theme="dark" data-has-sidebar data-astro-cid-g5ptsecz><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><title>Proof-Driven Development | No-Sheep</title><link rel="canonical" href="https://shyamsridhar123.github.io/no-sheep/pdd/"/><link rel="sitemap" href="/no-sheep/sitemap-index.xml"/><link rel="shortcut icon" href="/no-sheep/sheep.svg" type="image/svg+xml"/><meta name="generator" content="Astro v7.4.14"/><meta name="generator" content="Starlight v0.43.2"/><meta property="og:title" content="Proof-Driven Development"/><meta property="og:type" content="article"/><meta property="og:url" content="https://shyamsridhar123.github.io/no-sheep/pdd/"/><meta property="og:locale" content="en"/><meta property="og:site_name" content="No-Sheep"/><meta name="twitter:card" content="summary_large_image"/><meta property="og:image" content="https://shyamsridhar123.github.io/no-sheep/order-preview.png"/><meta property="og:image:alt" content="A display-only change keeps the formatter and removes an unexpected order history write."/><script>
+	(() => {
+		const storedTheme =
+			typeof localStorage !== 'undefined' && localStorage.getItem('starlight-theme');
+		const theme =
+			storedTheme ||
+			(window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+		document.documentElement.dataset.theme = theme === 'light' ? 'light' : 'dark';
+	})();
+</script><link rel="stylesheet" href="/no-sheep/_astro/print.C9eyqPGL.css" media="print"><link rel="stylesheet" href="/no-sheep/_astro/common.D94pvUZq.css"><style>@layer starlight.components.icon{svg[data-astro-cid-hkc32dio]{color:var(--sl-icon-color);font-size:var(--sl-icon-size,1em);width:1em;height:1em;overflow:visible}}
+</style><script type="module" src="/no-sheep/_astro/page.cNngjUgL.js"></script></head><body data-astro-cid-g5ptsecz><a class="sl-skip-link" href="#_top" data-astro-cid-qb7clj6f>Skip to content</a><div class="page sl-flex" data-astro-cid-yntsjkba><header class="header" data-astro-cid-yntsjkba><div class="masthead" data-astro-cid-nen7h5rs><a class="brand" href="/no-sheep/" data-astro-cid-nen7h5rs><img src="/no-sheep/sheep.svg" width="36" height="33" alt="" data-astro-cid-nen7h5rs>No-Sheep</a><nav aria-label="Primary" data-astro-cid-nen7h5rs><a href="/no-sheep/#playbooks" data-astro-cid-nen7h5rs>Playbooks</a><a href="/no-sheep/brief/" data-astro-cid-nen7h5rs>Agent brief</a><a href="/no-sheep/pdd/" aria-current="page" data-astro-cid-nen7h5rs>PDD</a><a href="/no-sheep/rules/" data-astro-cid-nen7h5rs>Rules</a><a href="/no-sheep/explorer/" data-astro-cid-nen7h5rs>Explorer</a></nav><div class="search" data-astro-cid-nen7h5rs><site-search data-translations="{&quot;placeholder&quot;:&quot;Search&quot;}" data-astro-cid-b5kgnn7o="true"><button data-open-modal disabled aria-label="Search" aria-keyshortcuts="Control+K" data-astro-cid-b5kgnn7o><svg data-astro-cid-b5kgnn7o="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M21.71 20.29 18 16.61A9 9 0 1 0 16.61 18l3.68 3.68a.999.999 0 0 0 1.42 0 1 1 0 0 0 0-1.39ZM11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14Z"/></svg><span class="sl-hidden md:sl-block" aria-hidden="true" data-astro-cid-b5kgnn7o>Search</span><kbd class="sl-hidden md:sl-flex" style="display: none" data-astro-cid-b5kgnn7o><kbd data-astro-cid-b5kgnn7o>Ctrl</kbd><kbd data-astro-cid-b5kgnn7o>K</kbd></kbd></button><dialog style="padding: 0" aria-label="Search" data-astro-cid-b5kgnn7o><div class="dialog-frame sl-flex" data-astro-cid-b5kgnn7o><button data-close-modal class="sl-flex md:sl-hidden" data-astro-cid-b5kgnn7o>Cancel</button><div class="search-container" data-astro-cid-b5kgnn7o><div id="starlight__search" data-astro-cid-b5kgnn7o></div></div></div></dialog></site-search><script>
+	(() => {
+		const openBtn = document.querySelector('button[data-open-modal]');
+		const shortcut = openBtn?.querySelector('kbd');
+		if (!openBtn || !(shortcut instanceof HTMLElement)) return;
+		const platformKey = shortcut.querySelector('kbd');
+		if (platformKey && /(Mac|iPhone|iPod|iPad)/i.test(navigator.platform)) {
+			platformKey.textContent = '⌘';
+			openBtn.setAttribute('aria-keyshortcuts', 'Meta+K');
+		}
+		shortcut.style.display = '';
+	})();
+</script><script type="module" src="/no-sheep/_astro/Search.astro_astro_type_script_index_0_lang.BvjyZp91.js"></script></div><a class="present" href="/no-sheep/present/" data-astro-cid-nen7h5rs><svg viewBox="0 0 16 16" fill="currentColor" width="15" height="15" aria-hidden="true" data-astro-cid-nen7h5rs><path d="M3.5 2.5a1 1 0 0 1 1.5-.86l9 5.5a1 1 0 0 1 0 1.72l-9 5.5a1 1 0 0 1-1.5-.86z" data-astro-cid-nen7h5rs></path></svg>Present</a><a class="source" href="https://github.com/shyamsridhar123/no-sheep" aria-label="Source on GitHub" data-astro-cid-nen7h5rs><svg data-astro-cid-nen7h5rs="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.3rem;" data-astro-cid-hkc32dio><path d="M12 .3a12 12 0 0 0-3.8 23.38c.6.12.83-.26.83-.57L9 21.07c-3.34.72-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.08-.74.09-.73.09-.73 1.2.09 1.83 1.24 1.83 1.24 1.08 1.83 2.81 1.3 3.5 1 .1-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.14-.3-.54-1.52.1-3.18 0 0 1-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.28-1.55 3.29-1.23 3.29-1.23.64 1.66.24 2.88.12 3.18a4.65 4.65 0 0 1 1.23 3.22c0 4.61-2.8 5.63-5.48 5.92.42.36.81 1.1.81 2.22l-.01 3.29c0 .31.2.69.82.57A12 12 0 0 0 12 .3Z"/></svg></a><div class="theme" data-astro-cid-nen7h5rs><starlight-theme-select data-astro-cid-smhvfpqh="true"><label style="--sl-select-width: 6.25em" data-astro-cid-2z5xp7gb><span class="sr-only" data-astro-cid-2z5xp7gb>Select theme</span><span class="icon label-icon" data-astro-cid-2z5xp7gb><svg class="sl-theme-icon-dark" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M21.64 13a1 1 0 0 0-1.05-.14 8.049 8.049 0 0 1-3.37.73 8.15 8.15 0 0 1-8.14-8.1 8.59 8.59 0 0 1 .25-2A1 1 0 0 0 8 2.36a10.14 10.14 0 1 0 14 11.69 1 1 0 0 0-.36-1.05Zm-9.5 6.69A8.14 8.14 0 0 1 7.08 5.22v.27a10.15 10.15 0 0 0 10.14 10.14 9.784 9.784 0 0 0 2.1-.22 8.11 8.11 0 0 1-7.18 4.32v-.04Z"/></svg><svg class="sl-theme-icon-light" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M5 12a1 1 0 0 0-1-1H3a1 1 0 0 0 0 2h1a1 1 0 0 0 1-1Zm.64 5-.71.71a1 1 0 0 0 0 1.41 1 1 0 0 0 1.41 0l.71-.71A1 1 0 0 0 5.64 17ZM12 5a1 1 0 0 0 1-1V3a1 1 0 0 0-2 0v1a1 1 0 0 0 1 1Zm5.66 2.34a1 1 0 0 0 .7-.29l.71-.71a1 1 0 1 0-1.41-1.41l-.66.71a1 1 0 0 0 0 1.41 1 1 0 0 0 .66.29Zm-12-.29a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.71-.71a1.004 1.004 0 1 0-1.43 1.41l.73.71ZM21 11h-1a1 1 0 0 0 0 2h1a1 1 0 0 0 0-2Zm-2.64 6A1 1 0 0 0 17 18.36l.71.71a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.76-.66ZM12 6.5a5.5 5.5 0 1 0 5.5 5.5A5.51 5.51 0 0 0 12 6.5Zm0 9a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Zm0 3.5a1 1 0 0 0-1 1v1a1 1 0 0 0 2 0v-1a1 1 0 0 0-1-1Z"/></svg><svg class="sl-theme-icon-auto" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M21 14h-1V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v7H3a1 1 0 0 0-1 1v2a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3v-2a1 1 0 0 0-1-1ZM6 7a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v7H6V7Zm14 10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-1h16v1Z"/></svg></span><select autocomplete="off" data-astro-cid-2z5xp7gb><option value="dark" data-astro-cid-2z5xp7gb>Dark</option><option value="light" data-astro-cid-2z5xp7gb>Light</option><option value="auto" selected data-astro-cid-2z5xp7gb>Auto</option></select><svg class="icon caret" data-astro-cid-2z5xp7gb="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M17 9.17a1 1 0 0 0-1.41 0L12 12.71 8.46 9.17a1 1 0 1 0-1.41 1.42l4.24 4.24a1.002 1.002 0 0 0 1.42 0L17 10.59a1.002 1.002 0 0 0 0-1.42Z"/></svg></label></starlight-theme-select><script>(() => {
+		const theme = (typeof localStorage !== 'undefined' && localStorage.getItem('starlight-theme'));
+		if (theme) document.querySelectorAll('starlight-theme-select select').forEach((s) => { s.value = theme; });
+	})();</script><script type="module">var e=`starlight-theme`,t=e=>e===`auto`||e===`dark`||e===`light`?e:`auto`,n=()=>t(typeof localStorage<`u`&&localStorage.getItem(e));function r(t){typeof localStorage<`u`&&localStorage.setItem(e,t===`light`||t===`dark`?t:``)}var i=()=>matchMedia(`(prefers-color-scheme: light)`).matches?`light`:`dark`;function a(e){document.querySelectorAll(`starlight-theme-select select`).forEach(t=>{t.value=e}),document.documentElement.dataset.theme=e===`auto`?i():e,r(e)}matchMedia(`(prefers-color-scheme: light)`).addEventListener(`change`,()=>{n()===`auto`&&a(`auto`)});var o=class extends HTMLElement{constructor(){super(),a(n()),this.querySelector(`select`)?.addEventListener(`change`,e=>{e.currentTarget instanceof HTMLSelectElement&&a(t(e.currentTarget.value))})}};customElements.define(`starlight-theme-select`,o);</script></div></div><script type="module">var e=document.getElementById(`pages`);e?.addEventListener(`click`,t=>{t.target instanceof HTMLAnchorElement&&e.hidePopover()});</script></header><nav class="sidebar print:hidden" aria-label="Main" data-astro-cid-yntsjkba><button popovertarget="starlight__sidebar" class="sl-menu-button sl-flex md:sl-hidden print:hidden" data-astro-cid-r2osgdlg><svg class="open-menu" data-astro-cid-r2osgdlg="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M3 8h18a1 1 0 1 0 0-2H3a1 1 0 0 0 0 2Zm18 8H3a1 1 0 0 0 0 2h18a1 1 0 0 0 0-2Zm0-5H3a1 1 0 0 0 0 2h18a1 1 0 0 0 0-2Z"/></svg><svg class="close-menu" data-astro-cid-r2osgdlg="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="m13.41 12 6.3-6.29a1.004 1.004 0 1 0-1.42-1.42L12 10.59l-6.29-6.3a1.004 1.004 0 0 0-1.42 1.42l6.3 6.29-6.3 6.29a1 1 0 0 0 0 1.42.998.998 0 0 0 1.42 0l6.29-6.3 6.29 6.3a.999.999 0 0 0 1.42 0 1 1 0 0 0 0-1.42L13.41 12Z"/></svg><span class="sr-only" data-astro-cid-r2osgdlg>Menu</span></button><script type="module">var e=class extends HTMLElement{constructor(){super();let e=matchMedia(`(min-width: 50em)`),t=()=>{this.popover=e.matches?null:`auto`};t(),e.addEventListener(`change`,()=>t()),this.addEventListener(`toggle`,({newState:e})=>this.trapFocus(e===`open`))}trapFocus(e){document.querySelectorAll(`.main-frame, .sl-skip-link`).forEach(t=>{t.toggleAttribute(`inert`,e)})}};customElements.define(`sl-sidebar-pane`,e);</script><script type="module">var e=class extends HTMLElement{constructor(){super();let e=this.querySelector(`select`);e&&(e.addEventListener(`change`,e=>{e.currentTarget instanceof HTMLSelectElement&&(window.location.pathname=e.currentTarget.value)}),window.addEventListener(`pageshow`,t=>{if(!t.persisted)return;let n=e.querySelector(`option[selected]`)?.index;n!==e.selectedIndex&&(e.selectedIndex=n??0)}))}};customElements.define(`starlight-lang-select`,e);</script><sl-sidebar-pane popover id="starlight__sidebar" class="sidebar-pane" data-astro-cid-yntsjkba="true"><div class="sidebar-content sl-flex" data-astro-cid-yntsjkba><sl-sidebar-state-persist data-hash="1i9h8th" data-astro-cid-ipdry5cl="true"><script aria-hidden="true">
+		(() => {
+			try {
+				if (!matchMedia('(min-width: 50em)').matches) return;
+				/** @type {HTMLElement | null} */
+				const target = document.querySelector('sl-sidebar-state-persist');
+				const state = JSON.parse(sessionStorage.getItem('sl-sidebar-state') || '0');
+				if (!target || !state || target.dataset.hash !== state.hash) return;
+				window._starlightScrollRestore = state.scroll;
+				customElements.define(
+					'sl-sidebar-restore',
+					class SidebarRestore extends HTMLElement {
+						connectedCallback() {
+							try {
+								const idx = parseInt(this.dataset.index || '');
+								const details = this.closest('details');
+								if (details && typeof state.open[idx] === 'boolean') details.open = state.open[idx];
+							} catch {}
+						}
+					}
+				);
+			} catch {}
+		})();
+	</script><ul class="top-level" data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><details open data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Get started</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="0"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/no-sheep/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Home</span></a></li><li data-astro-cid-rmhv4bp6><a href="/no-sheep/brief/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Agent brief</span></a></li><li data-astro-cid-rmhv4bp6><a href="/no-sheep/present/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Present</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details open data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Playbooks</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="1"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/no-sheep/implement/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Implement</span></a></li><li data-astro-cid-rmhv4bp6><a href="/no-sheep/review/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Review only</span></a></li><li data-astro-cid-rmhv4bp6><a href="/no-sheep/pilot/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Team pilot</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details open data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Reference</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="2"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/no-sheep/pdd/" aria-current="page" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>PDD</span></a></li><li data-astro-cid-rmhv4bp6><a href="/no-sheep/rules/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Rule reference</span></a></li><li data-astro-cid-rmhv4bp6><a href="/no-sheep/explorer/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Rule explorer</span></a></li><li data-astro-cid-rmhv4bp6><a href="/no-sheep/guide/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Patterns and evidence</span></a></li></ul></details></li></ul><script aria-hidden="true">
+		(() => {
+			const scroller = document.getElementById('starlight__sidebar');
+			if (!window._starlightScrollRestore || !scroller) return;
+			scroller.scrollTop = window._starlightScrollRestore;
+			delete window._starlightScrollRestore;
+		})();
+	</script></sl-sidebar-state-persist><div class="md:sl-hidden"><div class="mobile-preferences sl-flex" data-astro-cid-p4azlveh><div class="social-icons" data-astro-cid-p4azlveh></div><starlight-theme-select data-astro-cid-smhvfpqh="true"><label style="--sl-select-width: 6.25em" data-astro-cid-2z5xp7gb><span class="sr-only" data-astro-cid-2z5xp7gb>Select theme</span><span class="icon label-icon" data-astro-cid-2z5xp7gb><svg class="sl-theme-icon-dark" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M21.64 13a1 1 0 0 0-1.05-.14 8.049 8.049 0 0 1-3.37.73 8.15 8.15 0 0 1-8.14-8.1 8.59 8.59 0 0 1 .25-2A1 1 0 0 0 8 2.36a10.14 10.14 0 1 0 14 11.69 1 1 0 0 0-.36-1.05Zm-9.5 6.69A8.14 8.14 0 0 1 7.08 5.22v.27a10.15 10.15 0 0 0 10.14 10.14 9.784 9.784 0 0 0 2.1-.22 8.11 8.11 0 0 1-7.18 4.32v-.04Z"/></svg><svg class="sl-theme-icon-light" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M5 12a1 1 0 0 0-1-1H3a1 1 0 0 0 0 2h1a1 1 0 0 0 1-1Zm.64 5-.71.71a1 1 0 0 0 0 1.41 1 1 0 0 0 1.41 0l.71-.71A1 1 0 0 0 5.64 17ZM12 5a1 1 0 0 0 1-1V3a1 1 0 0 0-2 0v1a1 1 0 0 0 1 1Zm5.66 2.34a1 1 0 0 0 .7-.29l.71-.71a1 1 0 1 0-1.41-1.41l-.66.71a1 1 0 0 0 0 1.41 1 1 0 0 0 .66.29Zm-12-.29a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.71-.71a1.004 1.004 0 1 0-1.43 1.41l.73.71ZM21 11h-1a1 1 0 0 0 0 2h1a1 1 0 0 0 0-2Zm-2.64 6A1 1 0 0 0 17 18.36l.71.71a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.76-.66ZM12 6.5a5.5 5.5 0 1 0 5.5 5.5A5.51 5.51 0 0 0 12 6.5Zm0 9a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Zm0 3.5a1 1 0 0 0-1 1v1a1 1 0 0 0 2 0v-1a1 1 0 0 0-1-1Z"/></svg><svg class="sl-theme-icon-auto" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M21 14h-1V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v7H3a1 1 0 0 0-1 1v2a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3v-2a1 1 0 0 0-1-1ZM6 7a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v7H6V7Zm14 10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-1h16v1Z"/></svg></span><select autocomplete="off" data-astro-cid-2z5xp7gb><option value="dark" data-astro-cid-2z5xp7gb>Dark</option><option value="light" data-astro-cid-2z5xp7gb>Light</option><option value="auto" selected data-astro-cid-2z5xp7gb>Auto</option></select><svg class="icon caret" data-astro-cid-2z5xp7gb="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M17 9.17a1 1 0 0 0-1.41 0L12 12.71 8.46 9.17a1 1 0 1 0-1.41 1.42l4.24 4.24a1.002 1.002 0 0 0 1.42 0L17 10.59a1.002 1.002 0 0 0 0-1.42Z"/></svg></label></starlight-theme-select><script>(() => {
+		const theme = (typeof localStorage !== 'undefined' && localStorage.getItem('starlight-theme'));
+		if (theme) document.querySelectorAll('starlight-theme-select select').forEach((s) => { s.value = theme; });
+	})();</script></div></div></div></sl-sidebar-pane></nav><div class="main-frame" data-astro-cid-yntsjkba><script type="module">var e=document.getElementById(`starlight__sidebar`),t=e?.querySelector(`sl-sidebar-state-persist`),n=`sl-sidebar-state`,r=()=>{let r=[],i=t?.dataset.hash||``;try{let e=sessionStorage.getItem(n),t=JSON.parse(e||`{}`);Array.isArray(t.open)&&t.hash===i&&(r=t.open)}catch{}return{hash:i,open:r,scroll:e?.scrollTop||0}},i=e=>{try{sessionStorage.setItem(n,JSON.stringify(e))}catch{}},a=()=>i(r()),o=(e,t)=>{let n=r();n.open[t]=e,i(n)};t?.addEventListener(`click`,e=>{if(!(e.target instanceof Element))return;let t=e.target.closest(`summary`)?.closest(`details`);if(!t)return;let n=t.querySelector(`sl-sidebar-restore`),r=parseInt(n?.dataset.index||``);isNaN(r)||o(!t.open,r)}),addEventListener(`visibilitychange`,()=>{document.visibilityState===`hidden`&&a()});</script><div class="lg:sl-flex" data-astro-cid-lrzkfocr><div class="main-pane" data-astro-cid-lrzkfocr><main data-pagefind-body lang="en" dir="ltr" data-astro-cid-g5ptsecz><div class="content-panel" data-astro-cid-a7po4psb><div class="sl-container" data-astro-cid-a7po4psb><h1 id="_top" data-astro-cid-bebwqqxs>Proof-Driven Development</h1></div></div><div class="content-panel" data-astro-cid-a7po4psb><div class="sl-container" data-astro-cid-a7po4psb><div class="sl-markdown-content"><p><a href="https://github.com/shyamsridhar123/no-sheep/issues/14">PDD</a> is mandatory for No-Sheep backlog work. Apply all eight stages, not eight reports. Use the <a href="https://github.com/shyamsridhar123/no-sheep/issues/13">vision</a> to weigh avoided work against effort. Reuse the request, diff and existing checks.</p>
+<ol>
+<li><strong>Intent</strong> — Identify the caller’s outcome and scope. If already satisfied, show the check and stop without edits.</li>
+<li><strong>Discovery</strong> — Read applicable instructions. Trace the changed path to its owner, callers and tests. Cite a local precedent before reuse. Prefer the current contract over a similar-looking example.</li>
+<li><strong>Specification</strong> — State observable success, supported options, compatibility and failure behavior. Surface material assumptions.</li>
+<li><strong>Counterexamples</strong> — Before editing, predict a wrong result and check it independently. Where an option changes the path, cross a boundary input with the default and relevant explicit settings, including zero when valid. Check exact output just across the limit as well as far beyond it: silent loss can precede an exception. Keep one case per distinct failure, not every combination.</li>
+<li><strong>Justification</strong> — Name the current need for each dependency, abstraction, file, setting, assumption or scope expansion. Keep justified complexity.</li>
+<li><strong>Implementation</strong> — Change the policy owner directly. Preserve public boundaries, types, errors and recovery. Validate at trust changes. Keep independent policies separate. Comment on constraints, not syntax.</li>
+<li><strong>Simplification</strong> — Remove only unnecessary work. For algorithm or data-processing changes, account for repeated scans, copying and allocations as input grows. Compare equivalent outputs and work at small and large sizes against the old path or a viable alternative. Use timings or operation counts if cost could grow; fewer passes need not be faster. Avoid a benchmark suite for a bounded edit.</li>
+<li><strong>Evidence</strong> — Run focused checks. A typo needs a diff; compatibility needs an independent old record; retries need a persisted-effect check. Report outcome, evidence and unresolved risk once. Do not repeat the patch, narrate routine steps, invent measurements or use scores.</li>
+</ol>
+<p>For reviews, inspect only relevant decisions. Reuse trustworthy checks for unchanged paths; probe new risks. Merge duplicate recommendations, skip style preferences and stop when the decision is supported.</p>
+<p>Candidate IDs: NS01 scope, NS02 reuse, NS03 policy ownership, NS04 forwarding, NS05 speculative options, NS06 validation, NS07 types and failures, NS08 dependencies, NS09 comments, NS10 obsolete paths, NS11 behavioral tests, NS12 module boundaries. A project exception requires a matching rule, path and reason. Project instructions take precedence; otherwise use the normal rules and their exceptions.</p>
+<p><a id="evidence-budget"></a></p>
+<h3 id="spend-review-time-where-the-outcome-can-change">Spend review time where the outcome can change</h3>
+<ul>
+<li><strong>Boundary × option.</strong> Trace which settings actually select different code. For a quantity formatter, compare an exact integer just outside the supported floating-point range and one far beyond it, with precision omitted, zero and positive. Derive the expected digits from the integer, not the formatter. A success-only check misses rounding; an exception-only fallback misses the first failure. Do not repeat a case across unrelated flags.</li>
+<li><strong>Equivalent work.</strong> When changing a parser or transform, first compare outputs on identical input. Exercise the changed mode at increasing sizes, including many small edits, not just one big record. Count operations or measure repeated runs with the same runtime and inputs. Rebuilding prefixes of lengths 1 through n copies n(n+1)/2 units in a flat buffer; a second linear pass can be cheaper. This model motivates a measurement, not a runtime claim. Keep the extra pass if it protects behavior or measured cost. A text correction needs neither benchmark nor new infrastructure.</li>
+<li><strong>Short handoff.</strong> Start with the changed contract and existing evidence. Check any uncovered failure or scaling risk, then stop. A clean review can say “No findings. The existing formatter preserves interior spaces; the card test covers blank input.” If two rules flag the same write, give one location, cost, smaller diff and check. Separate measured failures from untested concerns. Do not discard a distinct regression test just to shorten the patch.</li>
+</ul>
+<h3 id="how-much-proof-is-enough">How much proof is enough?</h3>
+<p><a href="/no-sheep/pdd/">PDD is mandatory</a>; eight steps do not require eight deliverables. These examples specify expected outcomes, not pilot observations.</p>
+<table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>Typo</th>
+<th>Compatibility feature</th>
+<th>Critical retry</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Intent</td>
+<td>Correct visible text.</td>
+<td>Read v2 without losing v1 labels.</td>
+<td>Retry a committed reservation after losing its response.</td>
+</tr>
+<tr>
+<td>Discovery</td>
+<td>Find the heading, not the API key.</td>
+<td>Inspect a frozen v1 record and the v2 reader.</td>
+<td>Trace the write and the ledger’s business key.</td>
+</tr>
+<tr>
+<td>Specification</td>
+<td>Only <code>Recieve</code> → <code>Receive</code>.</td>
+<td>Both versions yield <code>AB</code> for the fixtures below.</td>
+<td>One row and one ID per tenant and business reference.</td>
+</tr>
+<tr>
+<td>Counterexamples</td>
+<td>Global replacement renames a key.</td>
+<td>A successful v2-only read drops the old label.</td>
+<td>Deduplicating by transport ID inserts twice on a fresh attempt.</td>
+</tr>
+<tr>
+<td>Justification</td>
+<td>No new check harness.</td>
+<td>The v1 branch protects persisted records.</td>
+<td>A durable uniqueness constraint protects the committed effect.</td>
+</tr>
+<tr>
+<td>Implementation</td>
+<td>Edit the heading.</td>
+<td>Select the field by supported version.</td>
+<td>Enforce uniqueness in storage and return the existing ID on replay.</td>
+</tr>
+<tr>
+<td>Simplification</td>
+<td>Drop formatting churn.</td>
+<td>Remove the generic migration registry, not v1 support.</td>
+<td>Drop the in-memory retry cache, not conflict handling.</td>
+</tr>
+<tr>
+<td>Evidence</td>
+<td>Inspect the one-line diff below.</td>
+<td>Run the independent examples below.</td>
+<td>Read the committed ledger independently; check conflicts and distinct requests.</td>
+</tr>
+</tbody>
+</table>
+<pre><code class="language-diff">-## Recieve an order
++## Receive an order
+</code></pre>
+<p><strong>Compatibility.</strong> In this Python example the envelope has already been validated as v1 or v2. The frozen input does not come from the new writer. Unlike the <a href="/no-sheep/guide/#experiment">reversal experiment</a>, this failure loses the field entirely.</p>
+<pre><code class="language-python">v1 = {"version": 1, "label": "AB"}
+v2 = {"version": 2, "name": "AB"}
+
+def read_label(record):
+    return record["label"] if record["version"] == 1 else record["name"]
+
+assert v1.get("name", "") == ""  # The shorter, v2-only read silently loses AB.
+assert read_label(v1) == read_label(v2) == "AB"
+</code></pre>
+<p><strong>Retry.</strong> Extend the <a href="/no-sheep/guide/#examples">same-key review</a> with a stronger requirement: transport attempts can change. Commit <code>(tenant=A, reference=R, seats=2)</code> on attempt 1, discard the reply and repeat the payload on attempt 2. Read from a second connection: one row, original ID, two seats. Replaying <code>R</code> with three seats must report a conflict and leave that row unchanged. <code>A/S</code> and <code>B/R</code> must each create their own row. A key of just <code>R</code> would incorrectly merge tenants. This checks one local effect, not downstream delivery.</p></div><footer class="sl-flex" data-astro-cid-ddtxxk7k><div class="meta sl-flex" data-astro-cid-ddtxxk7k></div><div class="pagination-links print:hidden" dir="ltr" data-astro-cid-b5raizh3><a href="/no-sheep/pilot/" rel="prev" data-astro-cid-b5raizh3><svg data-astro-cid-b5raizh3="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.5rem;" data-astro-cid-hkc32dio><path d="M17 11H9.41l3.3-3.29a1.004 1.004 0 1 0-1.42-1.42l-5 5a1 1 0 0 0-.21.33 1 1 0 0 0 0 .76 1 1 0 0 0 .21.33l5 5a1.002 1.002 0 0 0 1.639-.325 1 1 0 0 0-.219-1.095L9.41 13H17a1 1 0 0 0 0-2Z"/></svg><span data-astro-cid-b5raizh3>Previous<br data-astro-cid-b5raizh3><span class="link-title" data-astro-cid-b5raizh3>Team pilot</span></span></a><a href="/no-sheep/rules/" rel="next" data-astro-cid-b5raizh3><svg data-astro-cid-b5raizh3="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.5rem;" data-astro-cid-hkc32dio><path d="M17.92 11.62a1.001 1.001 0 0 0-.21-.33l-5-5a1.003 1.003 0 1 0-1.42 1.42l3.3 3.29H7a1 1 0 0 0 0 2h7.59l-3.3 3.29a1.002 1.002 0 0 0 .325 1.639 1 1 0 0 0 1.095-.219l5-5a1 1 0 0 0 .21-.33 1 1 0 0 0 0-.76Z"/></svg><span data-astro-cid-b5raizh3>Next<br data-astro-cid-b5raizh3><span class="link-title" data-astro-cid-b5raizh3>Rule reference</span></span></a></div></footer></div></div></main></div></div></div></div></body></html>

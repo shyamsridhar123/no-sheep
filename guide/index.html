@@ -1,0 +1,748 @@
+<!DOCTYPE html><html lang="en" dir="ltr" data-theme="dark" data-has-sidebar data-astro-cid-g5ptsecz><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><title>Patterns and evidence | No-Sheep</title><link rel="canonical" href="https://shyamsridhar123.github.io/no-sheep/guide/"/><link rel="sitemap" href="/no-sheep/sitemap-index.xml"/><link rel="shortcut icon" href="/no-sheep/sheep.svg" type="image/svg+xml"/><meta name="generator" content="Astro v7.4.14"/><meta name="generator" content="Starlight v0.43.2"/><meta property="og:title" content="Patterns and evidence"/><meta property="og:type" content="article"/><meta property="og:url" content="https://shyamsridhar123.github.io/no-sheep/guide/"/><meta property="og:locale" content="en"/><meta property="og:site_name" content="No-Sheep"/><meta name="twitter:card" content="summary_large_image"/><meta property="og:image" content="https://shyamsridhar123.github.io/no-sheep/order-preview.png"/><meta property="og:image:alt" content="A display-only change keeps the formatter and removes an unexpected order history write."/><script>
+	(() => {
+		const storedTheme =
+			typeof localStorage !== 'undefined' && localStorage.getItem('starlight-theme');
+		const theme =
+			storedTheme ||
+			(window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+		document.documentElement.dataset.theme = theme === 'light' ? 'light' : 'dark';
+	})();
+</script><link rel="stylesheet" href="/no-sheep/_astro/print.C9eyqPGL.css" media="print"><link rel="stylesheet" href="/no-sheep/_astro/common.D94pvUZq.css"><style>@layer starlight.components.icon{svg[data-astro-cid-hkc32dio]{color:var(--sl-icon-color);font-size:var(--sl-icon-size,1em);width:1em;height:1em;overflow:visible}}
+</style><script type="module" src="/no-sheep/_astro/page.cNngjUgL.js"></script></head><body data-astro-cid-g5ptsecz><a class="sl-skip-link" href="#_top" data-astro-cid-qb7clj6f>Skip to content</a><div class="page sl-flex" data-astro-cid-yntsjkba><header class="header" data-astro-cid-yntsjkba><div class="masthead" data-astro-cid-nen7h5rs><a class="brand" href="/no-sheep/" data-astro-cid-nen7h5rs><img src="/no-sheep/sheep.svg" width="36" height="33" alt="" data-astro-cid-nen7h5rs>No-Sheep</a><nav aria-label="Primary" data-astro-cid-nen7h5rs><a href="/no-sheep/#playbooks" data-astro-cid-nen7h5rs>Playbooks</a><a href="/no-sheep/brief/" data-astro-cid-nen7h5rs>Agent brief</a><a href="/no-sheep/pdd/" data-astro-cid-nen7h5rs>PDD</a><a href="/no-sheep/rules/" data-astro-cid-nen7h5rs>Rules</a><a href="/no-sheep/explorer/" data-astro-cid-nen7h5rs>Explorer</a></nav><div class="search" data-astro-cid-nen7h5rs><site-search data-translations="{&quot;placeholder&quot;:&quot;Search&quot;}" data-astro-cid-b5kgnn7o="true"><button data-open-modal disabled aria-label="Search" aria-keyshortcuts="Control+K" data-astro-cid-b5kgnn7o><svg data-astro-cid-b5kgnn7o="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M21.71 20.29 18 16.61A9 9 0 1 0 16.61 18l3.68 3.68a.999.999 0 0 0 1.42 0 1 1 0 0 0 0-1.39ZM11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14Z"/></svg><span class="sl-hidden md:sl-block" aria-hidden="true" data-astro-cid-b5kgnn7o>Search</span><kbd class="sl-hidden md:sl-flex" style="display: none" data-astro-cid-b5kgnn7o><kbd data-astro-cid-b5kgnn7o>Ctrl</kbd><kbd data-astro-cid-b5kgnn7o>K</kbd></kbd></button><dialog style="padding: 0" aria-label="Search" data-astro-cid-b5kgnn7o><div class="dialog-frame sl-flex" data-astro-cid-b5kgnn7o><button data-close-modal class="sl-flex md:sl-hidden" data-astro-cid-b5kgnn7o>Cancel</button><div class="search-container" data-astro-cid-b5kgnn7o><div id="starlight__search" data-astro-cid-b5kgnn7o></div></div></div></dialog></site-search><script>
+	(() => {
+		const openBtn = document.querySelector('button[data-open-modal]');
+		const shortcut = openBtn?.querySelector('kbd');
+		if (!openBtn || !(shortcut instanceof HTMLElement)) return;
+		const platformKey = shortcut.querySelector('kbd');
+		if (platformKey && /(Mac|iPhone|iPod|iPad)/i.test(navigator.platform)) {
+			platformKey.textContent = '⌘';
+			openBtn.setAttribute('aria-keyshortcuts', 'Meta+K');
+		}
+		shortcut.style.display = '';
+	})();
+</script><script type="module" src="/no-sheep/_astro/Search.astro_astro_type_script_index_0_lang.BvjyZp91.js"></script></div><a class="present" href="/no-sheep/present/" data-astro-cid-nen7h5rs><svg viewBox="0 0 16 16" fill="currentColor" width="15" height="15" aria-hidden="true" data-astro-cid-nen7h5rs><path d="M3.5 2.5a1 1 0 0 1 1.5-.86l9 5.5a1 1 0 0 1 0 1.72l-9 5.5a1 1 0 0 1-1.5-.86z" data-astro-cid-nen7h5rs></path></svg>Present</a><a class="source" href="https://github.com/shyamsridhar123/no-sheep" aria-label="Source on GitHub" data-astro-cid-nen7h5rs><svg data-astro-cid-nen7h5rs="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.3rem;" data-astro-cid-hkc32dio><path d="M12 .3a12 12 0 0 0-3.8 23.38c.6.12.83-.26.83-.57L9 21.07c-3.34.72-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.08-.74.09-.73.09-.73 1.2.09 1.83 1.24 1.83 1.24 1.08 1.83 2.81 1.3 3.5 1 .1-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.14-.3-.54-1.52.1-3.18 0 0 1-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.28-1.55 3.29-1.23 3.29-1.23.64 1.66.24 2.88.12 3.18a4.65 4.65 0 0 1 1.23 3.22c0 4.61-2.8 5.63-5.48 5.92.42.36.81 1.1.81 2.22l-.01 3.29c0 .31.2.69.82.57A12 12 0 0 0 12 .3Z"/></svg></a><div class="theme" data-astro-cid-nen7h5rs><starlight-theme-select data-astro-cid-smhvfpqh="true"><label style="--sl-select-width: 6.25em" data-astro-cid-2z5xp7gb><span class="sr-only" data-astro-cid-2z5xp7gb>Select theme</span><span class="icon label-icon" data-astro-cid-2z5xp7gb><svg class="sl-theme-icon-dark" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M21.64 13a1 1 0 0 0-1.05-.14 8.049 8.049 0 0 1-3.37.73 8.15 8.15 0 0 1-8.14-8.1 8.59 8.59 0 0 1 .25-2A1 1 0 0 0 8 2.36a10.14 10.14 0 1 0 14 11.69 1 1 0 0 0-.36-1.05Zm-9.5 6.69A8.14 8.14 0 0 1 7.08 5.22v.27a10.15 10.15 0 0 0 10.14 10.14 9.784 9.784 0 0 0 2.1-.22 8.11 8.11 0 0 1-7.18 4.32v-.04Z"/></svg><svg class="sl-theme-icon-light" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M5 12a1 1 0 0 0-1-1H3a1 1 0 0 0 0 2h1a1 1 0 0 0 1-1Zm.64 5-.71.71a1 1 0 0 0 0 1.41 1 1 0 0 0 1.41 0l.71-.71A1 1 0 0 0 5.64 17ZM12 5a1 1 0 0 0 1-1V3a1 1 0 0 0-2 0v1a1 1 0 0 0 1 1Zm5.66 2.34a1 1 0 0 0 .7-.29l.71-.71a1 1 0 1 0-1.41-1.41l-.66.71a1 1 0 0 0 0 1.41 1 1 0 0 0 .66.29Zm-12-.29a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.71-.71a1.004 1.004 0 1 0-1.43 1.41l.73.71ZM21 11h-1a1 1 0 0 0 0 2h1a1 1 0 0 0 0-2Zm-2.64 6A1 1 0 0 0 17 18.36l.71.71a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.76-.66ZM12 6.5a5.5 5.5 0 1 0 5.5 5.5A5.51 5.51 0 0 0 12 6.5Zm0 9a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Zm0 3.5a1 1 0 0 0-1 1v1a1 1 0 0 0 2 0v-1a1 1 0 0 0-1-1Z"/></svg><svg class="sl-theme-icon-auto" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M21 14h-1V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v7H3a1 1 0 0 0-1 1v2a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3v-2a1 1 0 0 0-1-1ZM6 7a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v7H6V7Zm14 10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-1h16v1Z"/></svg></span><select autocomplete="off" data-astro-cid-2z5xp7gb><option value="dark" data-astro-cid-2z5xp7gb>Dark</option><option value="light" data-astro-cid-2z5xp7gb>Light</option><option value="auto" selected data-astro-cid-2z5xp7gb>Auto</option></select><svg class="icon caret" data-astro-cid-2z5xp7gb="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M17 9.17a1 1 0 0 0-1.41 0L12 12.71 8.46 9.17a1 1 0 1 0-1.41 1.42l4.24 4.24a1.002 1.002 0 0 0 1.42 0L17 10.59a1.002 1.002 0 0 0 0-1.42Z"/></svg></label></starlight-theme-select><script>(() => {
+		const theme = (typeof localStorage !== 'undefined' && localStorage.getItem('starlight-theme'));
+		if (theme) document.querySelectorAll('starlight-theme-select select').forEach((s) => { s.value = theme; });
+	})();</script><script type="module">var e=`starlight-theme`,t=e=>e===`auto`||e===`dark`||e===`light`?e:`auto`,n=()=>t(typeof localStorage<`u`&&localStorage.getItem(e));function r(t){typeof localStorage<`u`&&localStorage.setItem(e,t===`light`||t===`dark`?t:``)}var i=()=>matchMedia(`(prefers-color-scheme: light)`).matches?`light`:`dark`;function a(e){document.querySelectorAll(`starlight-theme-select select`).forEach(t=>{t.value=e}),document.documentElement.dataset.theme=e===`auto`?i():e,r(e)}matchMedia(`(prefers-color-scheme: light)`).addEventListener(`change`,()=>{n()===`auto`&&a(`auto`)});var o=class extends HTMLElement{constructor(){super(),a(n()),this.querySelector(`select`)?.addEventListener(`change`,e=>{e.currentTarget instanceof HTMLSelectElement&&a(t(e.currentTarget.value))})}};customElements.define(`starlight-theme-select`,o);</script></div></div><script type="module">var e=document.getElementById(`pages`);e?.addEventListener(`click`,t=>{t.target instanceof HTMLAnchorElement&&e.hidePopover()});</script></header><nav class="sidebar print:hidden" aria-label="Main" data-astro-cid-yntsjkba><button popovertarget="starlight__sidebar" class="sl-menu-button sl-flex md:sl-hidden print:hidden" data-astro-cid-r2osgdlg><svg class="open-menu" data-astro-cid-r2osgdlg="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M3 8h18a1 1 0 1 0 0-2H3a1 1 0 0 0 0 2Zm18 8H3a1 1 0 0 0 0 2h18a1 1 0 0 0 0-2Zm0-5H3a1 1 0 0 0 0 2h18a1 1 0 0 0 0-2Z"/></svg><svg class="close-menu" data-astro-cid-r2osgdlg="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="m13.41 12 6.3-6.29a1.004 1.004 0 1 0-1.42-1.42L12 10.59l-6.29-6.3a1.004 1.004 0 0 0-1.42 1.42l6.3 6.29-6.3 6.29a1 1 0 0 0 0 1.42.998.998 0 0 0 1.42 0l6.29-6.3 6.29 6.3a.999.999 0 0 0 1.42 0 1 1 0 0 0 0-1.42L13.41 12Z"/></svg><span class="sr-only" data-astro-cid-r2osgdlg>Menu</span></button><script type="module">var e=class extends HTMLElement{constructor(){super();let e=matchMedia(`(min-width: 50em)`),t=()=>{this.popover=e.matches?null:`auto`};t(),e.addEventListener(`change`,()=>t()),this.addEventListener(`toggle`,({newState:e})=>this.trapFocus(e===`open`))}trapFocus(e){document.querySelectorAll(`.main-frame, .sl-skip-link`).forEach(t=>{t.toggleAttribute(`inert`,e)})}};customElements.define(`sl-sidebar-pane`,e);</script><script type="module">var e=class extends HTMLElement{constructor(){super();let e=this.querySelector(`select`);e&&(e.addEventListener(`change`,e=>{e.currentTarget instanceof HTMLSelectElement&&(window.location.pathname=e.currentTarget.value)}),window.addEventListener(`pageshow`,t=>{if(!t.persisted)return;let n=e.querySelector(`option[selected]`)?.index;n!==e.selectedIndex&&(e.selectedIndex=n??0)}))}};customElements.define(`starlight-lang-select`,e);</script><sl-sidebar-pane popover id="starlight__sidebar" class="sidebar-pane" data-astro-cid-yntsjkba="true"><div class="sidebar-content sl-flex" data-astro-cid-yntsjkba><sl-sidebar-state-persist data-hash="1i9h8th" data-astro-cid-ipdry5cl="true"><script aria-hidden="true">
+		(() => {
+			try {
+				if (!matchMedia('(min-width: 50em)').matches) return;
+				/** @type {HTMLElement | null} */
+				const target = document.querySelector('sl-sidebar-state-persist');
+				const state = JSON.parse(sessionStorage.getItem('sl-sidebar-state') || '0');
+				if (!target || !state || target.dataset.hash !== state.hash) return;
+				window._starlightScrollRestore = state.scroll;
+				customElements.define(
+					'sl-sidebar-restore',
+					class SidebarRestore extends HTMLElement {
+						connectedCallback() {
+							try {
+								const idx = parseInt(this.dataset.index || '');
+								const details = this.closest('details');
+								if (details && typeof state.open[idx] === 'boolean') details.open = state.open[idx];
+							} catch {}
+						}
+					}
+				);
+			} catch {}
+		})();
+	</script><ul class="top-level" data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><details open data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Get started</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="0"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/no-sheep/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Home</span></a></li><li data-astro-cid-rmhv4bp6><a href="/no-sheep/brief/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Agent brief</span></a></li><li data-astro-cid-rmhv4bp6><a href="/no-sheep/present/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Present</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details open data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Playbooks</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="1"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/no-sheep/implement/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Implement</span></a></li><li data-astro-cid-rmhv4bp6><a href="/no-sheep/review/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Review only</span></a></li><li data-astro-cid-rmhv4bp6><a href="/no-sheep/pilot/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Team pilot</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details open data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Reference</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="2"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/no-sheep/pdd/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>PDD</span></a></li><li data-astro-cid-rmhv4bp6><a href="/no-sheep/rules/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Rule reference</span></a></li><li data-astro-cid-rmhv4bp6><a href="/no-sheep/explorer/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Rule explorer</span></a></li><li data-astro-cid-rmhv4bp6><a href="/no-sheep/guide/" aria-current="page" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Patterns and evidence</span></a></li></ul></details></li></ul><script aria-hidden="true">
+		(() => {
+			const scroller = document.getElementById('starlight__sidebar');
+			if (!window._starlightScrollRestore || !scroller) return;
+			scroller.scrollTop = window._starlightScrollRestore;
+			delete window._starlightScrollRestore;
+		})();
+	</script></sl-sidebar-state-persist><div class="md:sl-hidden"><div class="mobile-preferences sl-flex" data-astro-cid-p4azlveh><div class="social-icons" data-astro-cid-p4azlveh></div><starlight-theme-select data-astro-cid-smhvfpqh="true"><label style="--sl-select-width: 6.25em" data-astro-cid-2z5xp7gb><span class="sr-only" data-astro-cid-2z5xp7gb>Select theme</span><span class="icon label-icon" data-astro-cid-2z5xp7gb><svg class="sl-theme-icon-dark" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M21.64 13a1 1 0 0 0-1.05-.14 8.049 8.049 0 0 1-3.37.73 8.15 8.15 0 0 1-8.14-8.1 8.59 8.59 0 0 1 .25-2A1 1 0 0 0 8 2.36a10.14 10.14 0 1 0 14 11.69 1 1 0 0 0-.36-1.05Zm-9.5 6.69A8.14 8.14 0 0 1 7.08 5.22v.27a10.15 10.15 0 0 0 10.14 10.14 9.784 9.784 0 0 0 2.1-.22 8.11 8.11 0 0 1-7.18 4.32v-.04Z"/></svg><svg class="sl-theme-icon-light" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M5 12a1 1 0 0 0-1-1H3a1 1 0 0 0 0 2h1a1 1 0 0 0 1-1Zm.64 5-.71.71a1 1 0 0 0 0 1.41 1 1 0 0 0 1.41 0l.71-.71A1 1 0 0 0 5.64 17ZM12 5a1 1 0 0 0 1-1V3a1 1 0 0 0-2 0v1a1 1 0 0 0 1 1Zm5.66 2.34a1 1 0 0 0 .7-.29l.71-.71a1 1 0 1 0-1.41-1.41l-.66.71a1 1 0 0 0 0 1.41 1 1 0 0 0 .66.29Zm-12-.29a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.71-.71a1.004 1.004 0 1 0-1.43 1.41l.73.71ZM21 11h-1a1 1 0 0 0 0 2h1a1 1 0 0 0 0-2Zm-2.64 6A1 1 0 0 0 17 18.36l.71.71a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.76-.66ZM12 6.5a5.5 5.5 0 1 0 5.5 5.5A5.51 5.51 0 0 0 12 6.5Zm0 9a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Zm0 3.5a1 1 0 0 0-1 1v1a1 1 0 0 0 2 0v-1a1 1 0 0 0-1-1Z"/></svg><svg class="sl-theme-icon-auto" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M21 14h-1V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v7H3a1 1 0 0 0-1 1v2a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3v-2a1 1 0 0 0-1-1ZM6 7a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v7H6V7Zm14 10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-1h16v1Z"/></svg></span><select autocomplete="off" data-astro-cid-2z5xp7gb><option value="dark" data-astro-cid-2z5xp7gb>Dark</option><option value="light" data-astro-cid-2z5xp7gb>Light</option><option value="auto" selected data-astro-cid-2z5xp7gb>Auto</option></select><svg class="icon caret" data-astro-cid-2z5xp7gb="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M17 9.17a1 1 0 0 0-1.41 0L12 12.71 8.46 9.17a1 1 0 1 0-1.41 1.42l4.24 4.24a1.002 1.002 0 0 0 1.42 0L17 10.59a1.002 1.002 0 0 0 0-1.42Z"/></svg></label></starlight-theme-select><script>(() => {
+		const theme = (typeof localStorage !== 'undefined' && localStorage.getItem('starlight-theme'));
+		if (theme) document.querySelectorAll('starlight-theme-select select').forEach((s) => { s.value = theme; });
+	})();</script></div></div></div></sl-sidebar-pane></nav><div class="main-frame" data-astro-cid-yntsjkba><script type="module">var e=document.getElementById(`starlight__sidebar`),t=e?.querySelector(`sl-sidebar-state-persist`),n=`sl-sidebar-state`,r=()=>{let r=[],i=t?.dataset.hash||``;try{let e=sessionStorage.getItem(n),t=JSON.parse(e||`{}`);Array.isArray(t.open)&&t.hash===i&&(r=t.open)}catch{}return{hash:i,open:r,scroll:e?.scrollTop||0}},i=e=>{try{sessionStorage.setItem(n,JSON.stringify(e))}catch{}},a=()=>i(r()),o=(e,t)=>{let n=r();n.open[t]=e,i(n)};t?.addEventListener(`click`,e=>{if(!(e.target instanceof Element))return;let t=e.target.closest(`summary`)?.closest(`details`);if(!t)return;let n=t.querySelector(`sl-sidebar-restore`),r=parseInt(n?.dataset.index||``);isNaN(r)||o(!t.open,r)}),addEventListener(`visibilitychange`,()=>{document.visibilityState===`hidden`&&a()});</script><div class="lg:sl-flex" data-astro-cid-lrzkfocr><div class="main-pane" data-astro-cid-lrzkfocr><main data-pagefind-body lang="en" dir="ltr" data-astro-cid-g5ptsecz><div class="content-panel" data-astro-cid-a7po4psb><div class="sl-container" data-astro-cid-a7po4psb><h1 id="_top" data-astro-cid-bebwqqxs>Patterns and evidence</h1></div></div><div class="content-panel" data-astro-cid-a7po4psb><div class="sl-container" data-astro-cid-a7po4psb><div class="sl-markdown-content">
+<p><a href="#repositories">Repositories</a> · <a href="#examples">Worked examples</a> · <a href="#experiment">Compatibility experiment</a> · <a href="#scope">Scope</a></p>
+<p><a id="patterns"></a></p>
+<h2 id="pattern-catalog">Pattern catalog</h2>
+<p>The IDs link the catalog, repository survey and explorer. Each pattern names its first check. Several forms of evidence can contribute to the same decision.</p>
+<table>
+<thead>
+<tr>
+<th>Family</th>
+<th align="right">Source lookup</th>
+<th align="right">Code inspection</th>
+<th align="right">Behavioral test</th>
+<th align="right">Human review</th>
+<th align="right">Measurement</th>
+<th align="right">All</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="#family-intent">Intent and scope</a></td>
+<td align="right">1</td>
+<td align="right">2</td>
+<td align="right">0</td>
+<td align="right">1</td>
+<td align="right">1</td>
+<td align="right">5</td>
+</tr>
+<tr>
+<td><a href="#family-structure">Structure and reuse</a></td>
+<td align="right">0</td>
+<td align="right">5</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">1</td>
+<td align="right">6</td>
+</tr>
+<tr>
+<td><a href="#family-runtime">Runtime behavior</a></td>
+<td align="right">0</td>
+<td align="right">1</td>
+<td align="right">5</td>
+<td align="right">0</td>
+<td align="right">1</td>
+<td align="right">7</td>
+</tr>
+<tr>
+<td><a href="#family-dependencies">Dependencies and trust</a></td>
+<td align="right">3</td>
+<td align="right">1</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">4</td>
+</tr>
+<tr>
+<td><a href="#family-tests">Test integrity</a></td>
+<td align="right">0</td>
+<td align="right">1</td>
+<td align="right">4</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">5</td>
+</tr>
+<tr>
+<td><a href="#family-writing">Writing and evidence</a></td>
+<td align="right">1</td>
+<td align="right">0</td>
+<td align="right">1</td>
+<td align="right">1</td>
+<td align="right">1</td>
+<td align="right">4</td>
+</tr>
+<tr>
+<td><a href="#family-ui">UI and accessibility</a></td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">3</td>
+<td align="right">1</td>
+<td align="right">0</td>
+<td align="right">4</td>
+</tr>
+<tr>
+<td><a href="#family-release">Review and release</a></td>
+<td align="right">1</td>
+<td align="right">2</td>
+<td align="right">0</td>
+<td align="right">1</td>
+<td align="right">1</td>
+<td align="right">5</td>
+</tr>
+<tr>
+<td><strong>All cataloged patterns</strong></td>
+<td align="right"><strong>6</strong></td>
+<td align="right"><strong>12</strong></td>
+<td align="right"><strong>13</strong></td>
+<td align="right"><strong>4</strong></td>
+<td align="right"><strong>5</strong></td>
+<td align="right"><strong>40</strong></td>
+</tr>
+</tbody>
+</table>
+<p><a id="family-intent"></a></p>
+<h3 id="intent-and-scope">Intent and scope</h3>
+<p><a id="i01"></a></p>
+<h4 id="i01--turn-a-request-into-an-observable-outcome">I01 · Turn a request into an observable outcome</h4>
+<p>The request says “make retries robust.” Everyone can agree while picturing a different result.</p>
+<p><strong>First check · Human review.</strong> Ask the owner for a failure example and an acceptance condition at the public entry point. Record what the user sees and what must be persisted.</p>
+<p><strong>Passing evidence</strong><br>
+The owner can judge one concrete before-and-after example, including what happens on a repeated request.</p>
+<p><a href="#repo-karpathy">multica-ai/andrej-karpathy-skills</a> — Surface assumptions and write a verifiable goal.<br>
+<a href="#repo-superpowers">obra/superpowers</a> — Keep the acceptance example with the change plan.</p>
+<p><a href="https://google.github.io/eng-practices/review/reviewer/looking-for.html">Google Engineering Practices · Code review</a> · <a href="https://www.gov.uk/service-manual/user-research/start-by-learning-user-needs">GOV.UK Service Manual · Learning about users and their needs</a> · <a href="https://proceedings.neurips.cc/paper_files/paper/2023/hash/43e9d647ccd3e4b7b5baab53f0368686-Abstract-Conference.html">Liu et al. · EvalPlus</a></p>
+<p><a id="i02"></a></p>
+<h4 id="i02--trace-the-entry-point-a-user-actually-reaches">I02 · Trace the entry point a user actually reaches</h4>
+<p>A helper passes its tests, but the live route still calls the previous implementation.</p>
+<p><strong>First check · Code inspection.</strong> Follow one representative request through routing, configuration, adapters and storage. Exercise that same route after the edit.</p>
+<p><strong>Passing evidence</strong><br>
+An entry-point test fails on the previous revision and passes on the proposed revision.</p>
+<p><a href="https://google.github.io/eng-practices/review/reviewer/looking-for.html">Google Engineering Practices · Code review</a> · <a href="https://testing.googleblog.com/2024/02/increase-test-fidelity-by-avoiding-mocks.html">Google Testing Blog · Test fidelity</a></p>
+<p><a id="i03"></a></p>
+<h4 id="i03--keep-the-patch-tied-to-one-purpose">I03 · Keep the patch tied to one purpose</h4>
+<p>A bug fix also renames files, reformats unrelated modules and introduces a new extension point.</p>
+<p><strong>First check · Code inspection.</strong> Assign each changed hunk to the requested behavior, its verification or a necessary prerequisite. Split independently useful work into a separate change.</p>
+<p><strong>Passing evidence</strong><br>
+A reviewer can trace every changed file to the acceptance example or an explicit prerequisite.</p>
+<p><a href="#repo-karpathy">multica-ai/andrej-karpathy-skills</a> — Prompt for surgical changes.<br>
+<a href="#repo-superpowers">obra/superpowers</a> — Break work into small, verifiable steps.</p>
+<p><a href="https://google.github.io/eng-practices/review/developer/small-cls.html">Google Engineering Practices · Small changes</a> · <a href="https://google.github.io/eng-practices/review/reviewer/looking-for.html">Google Engineering Practices · Code review</a></p>
+<p><a id="i04"></a></p>
+<h4 id="i04--evaluate-repository-instructions-on-real-tasks">I04 · Evaluate repository instructions on real tasks</h4>
+<p>The instruction file grows after each incident. Its claims of saving time have never been tested.</p>
+<p><strong>First check · Measurement.</strong> Compare the same representative tasks with and without a specific instruction change. Keep model, tools and budget fixed. Repeat paired runs when feasible.</p>
+<p><strong>Passing evidence</strong><br>
+Record task success, elapsed time and cost separately, including failures and variation. Keep instructions that earn their place under the chosen goal.</p>
+<p><a href="#repo-karpathy">multica-ai/andrej-karpathy-skills</a> — A candidate instruction set to evaluate, with no assumed uplift.</p>
+<p><a href="https://arxiv.org/html/2602.11988v3">Gloaguen et al. · Evaluating AGENTS.md</a> · <a href="https://arxiv.org/html/2601.20404v2">Lulla et al. · AGENTS.md and agent efficiency</a></p>
+<p><a id="i05"></a></p>
+<h4 id="i05--trace-each-new-requirement-to-a-decision">I05 · Trace each new requirement to a decision</h4>
+<p>An agent quietly adds a new permission, approval step, constraint or product rule.</p>
+<p><strong>First check · Source lookup.</strong> Find the requirement in the issue, specification, established behavior or a recorded owner decision. Escalate a genuinely unresolved choice and remove an unsupported constraint.</p>
+<p><strong>Passing evidence</strong><br>
+The patch links the decision or retains the existing contract. A regression example covers the previously valid workflow.</p>
+<p><a href="#repo-karpathy">multica-ai/andrej-karpathy-skills</a> — Call out assumptions before encoding them.</p>
+<p><a href="https://google.github.io/eng-practices/review/reviewer/looking-for.html">Google Engineering Practices · Code review</a> · <a href="https://www.gov.uk/service-manual/user-research/start-by-learning-user-needs">GOV.UK Service Manual · Learning about users and their needs</a></p>
+<p><a id="family-structure"></a></p>
+<h3 id="structure-and-reuse">Structure and reuse</h3>
+<p><a id="s01"></a></p>
+<h4 id="s01--find-duplicate-implementations-of-one-policy">S01 · Find duplicate implementations of one policy</h4>
+<p>Two handlers now calculate the same eligibility rule. A later change updates only one.</p>
+<p><strong>First check · Code inspection.</strong> Locate both definitions and their callers. Confirm they encode the same policy and should change together before giving them a common implementation.</p>
+<p><strong>Passing evidence</strong><br>
+A policy change reaches both routes through one owner and both public behaviors remain covered.</p>
+<p><a href="#repo-jscpd">kucherenko/jscpd</a> — Locate repeated token sequences and compare both sites.<br>
+<a href="#repo-fallow">fallow-rs/fallow</a> — Flag duplication introduced by this change.<br>
+<a href="#repo-coherence">PostHog/coherence</a> — Check repeated definitions against project conventions.</p>
+<p><a href="https://google.github.io/eng-practices/review/reviewer/looking-for.html">Google Engineering Practices · Code review</a> · <a href="https://arxiv.org/abs/2603.24755v2">Orlanski et al. · SlopCodeBench</a></p>
+<p><a id="s02"></a></p>
+<h4 id="s02--give-an-abstraction-a-concrete-purpose">S02 · Give an abstraction a concrete purpose</h4>
+<p>A factory, adapter and interface merely forward one call and use no extension point.</p>
+<p><strong>First check · Code inspection.</strong> Trace the callers. Name the contract, second implementation, system boundary or isolation need. Inline pass-through layers that serve none of these.</p>
+<p><strong>Passing evidence</strong><br>
+The supported path still works, and each remaining layer can be explained in terms of an actual caller or boundary.</p>
+<p><a href="#repo-ponytail">DietrichGebert/ponytail</a> — Look for an existing primitive or a direct implementation.<br>
+<a href="#repo-deslop">deterministic-machines/deslop-please</a> — Locate shallow modules for inspection.<br>
+<a href="#repo-antfu">antfu/eslint-plugin-slop</a> — Flag transparent wrappers and aliases.</p>
+<p><a href="https://google.github.io/eng-practices/review/reviewer/looking-for.html">Google Engineering Practices · Code review</a></p>
+<p><a id="s03"></a></p>
+<h4 id="s03--prove-a-symbol-is-unused-before-removing-it">S03 · Prove a symbol is unused before removing it</h4>
+<p>A patch adds an export with no known caller, or a scanner proposes deleting a plugin hook.</p>
+<p><strong>First check · Code inspection.</strong> Check imports, framework entry points, generated access, runtime registration and any public API commitment. Configure known entry points before removal.</p>
+<p><strong>Passing evidence</strong><br>
+After removing the candidate, supported builds, integration paths and published API checks still pass.</p>
+<p><a href="#repo-knip">webpro-nl/knip</a> — Find candidate unused exports, files and dependencies.<br>
+<a href="#repo-fallow">fallow-rs/fallow</a> — Identify new dead code relative to a base.</p>
+<p><a href="https://google.github.io/eng-practices/review/reviewer/looking-for.html">Google Engineering Practices · Code review</a></p>
+<p><a id="s04"></a></p>
+<h4 id="s04--break-an-import-cycle-at-its-ownership-boundary">S04 · Break an import cycle at its ownership boundary</h4>
+<p>A domain module imports an adapter that imports the domain module again.</p>
+<p><strong>First check · Code inspection.</strong> Inspect the dependency path and move the shared contract to its natural owner, or invert the edge that violates the intended direction.</p>
+<p><strong>Passing evidence</strong><br>
+The shortest offending cycle disappears and a narrow dependency rule catches a reintroduction.</p>
+<p><a href="#repo-cruiser">sverweij/dependency-cruiser</a> — Show the cycle path and enforce module direction.<br>
+<a href="#repo-deslop">deterministic-machines/deslop-please</a> — List candidate dependency cycles.</p>
+<p><a href="https://google.github.io/eng-practices/review/reviewer/looking-for.html">Google Engineering Practices · Code review</a></p>
+<p><a id="s05"></a></p>
+<h4 id="s05--make-one-component-own-each-business-rule">S05 · Make one component own each business rule</h4>
+<p>UI and persistence layers both decide which state transitions are allowed.</p>
+<p><strong>First check · Code inspection.</strong> Trace a transition through both layers. Move the decision to its domain owner and route callers through that interface. Keep presentation and storage concerns local.</p>
+<p><strong>Passing evidence</strong><br>
+Two public paths produce the same decision. An import or specification rule enforces the intended boundary.</p>
+<p><a href="#repo-cruiser">sverweij/dependency-cruiser</a> — Enforce permitted dependency directions.<br>
+<a href="#repo-coherence">PostHog/coherence</a> — Encode the agreed rule in a project specification.<br>
+<a href="#repo-desloppify">peteromallet/desloppify</a> — Identify boundaries for a human to review.</p>
+<p><a href="https://google.github.io/eng-practices/review/reviewer/looking-for.html">Google Engineering Practices · Code review</a></p>
+<p><a id="s06"></a></p>
+<h4 id="s06--track-structural-drift-across-successive-changes">S06 · Track structural drift across successive changes</h4>
+<p>A feature passes each checkpoint while duplication, paths through a function or coordination between files keeps growing.</p>
+<p><strong>First check · Measurement.</strong> Compare the same modules across successive accepted changes under fixed analysis settings. Inspect the changes behind an upward movement.</p>
+<p><strong>Passing evidence</strong><br>
+The trend identifies named files and a concrete maintenance cost. A cleanup preserves earlier behavior and reduces the cited burden.</p>
+<p><a href="#repo-bench">SprocketLab/slop-code-bench</a> — Study successive specification changes under benchmark conditions.<br>
+<a href="#repo-fallow">fallow-rs/fallow</a> — Compare changes against the chosen base.<br>
+<a href="#repo-desloppify">peteromallet/desloppify</a> — Track findings and rescans over time.</p>
+<p><a href="https://arxiv.org/abs/2603.24755v2">Orlanski et al. · SlopCodeBench</a> · <a href="https://google.github.io/eng-practices/review/reviewer/looking-for.html">Google Engineering Practices · Code review</a></p>
+<p><a id="family-runtime"></a></p>
+<h3 id="runtime-behavior">Runtime behavior</h3>
+<p><a id="r01"></a></p>
+<h4 id="r01--make-failure-visible-to-the-caller">R01 · Make failure visible to the caller</h4>
+<p>A dependency fails. An empty catch returns a plausible empty list, so the caller reports success.</p>
+<p><strong>First check · Behavioral test.</strong> Make the dependency return a controlled failure. Define which exceptions represent an expected empty result and propagate or translate the others at the boundary.</p>
+<p><strong>Passing evidence</strong><br>
+A true empty result and a dependency failure produce distinct, contractually correct outcomes and useful diagnostic context.</p>
+<p><a href="#repo-slopscan">modem-dev/slop-scan</a> — Locate hidden-error and empty-catch candidates.<br>
+<a href="#repo-exslop">elixir-vibe/ex_slop</a> — Flag swallowed failures in Elixir.</p>
+<p><a href="https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/">AWS Builders’ Library · Idempotent APIs</a> · <a href="https://google.github.io/eng-practices/review/reviewer/looking-for.html">Google Engineering Practices · Code review</a></p>
+<p><a id="r02"></a></p>
+<h4 id="r02--repeat-a-request-after-its-acknowledgement-is-lost">R02 · Repeat a request after its acknowledgement is lost</h4>
+<p>A create request succeeds, its response gets lost, and the same logical request creates a second record.</p>
+<p><strong>First check · Behavioral test.</strong> Give the operation an explicit idempotency contract. Repeat the same key and payload across a lost response. Persist the key and local effect atomically when they share a store.</p>
+<p><strong>Passing evidence</strong><br>
+Exactly one logical record exists and the retry returns the agreed identity. A fresh key still creates a new record. Test reusing the key with a different payload.</p>
+<p><a href="#repo-hypothesis">HypothesisWorks/hypothesis</a> — Generate sequences of new requests and retries against a model of recorded effects. The harness must supply any simulated lost acknowledgement.</p>
+<p><a href="https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/">AWS Builders’ Library · Idempotent APIs</a> · <a href="https://www.postgresql.org/docs/current/ddl-constraints.html">PostgreSQL · Constraints</a> · <a href="https://hypothesis.readthedocs.io/en/latest/stateful.html">Hypothesis · Stateful testing</a></p>
+<p><a id="r03"></a></p>
+<h4 id="r03--force-two-writes-to-interleave">R03 · Force two writes to interleave</h4>
+<p>Both workers observe an available slot before either writes. Each isolated request looks correct.</p>
+<p><strong>First check · Behavioral test.</strong> Synchronize two callers at the read/write boundary. Enforce the business invariant in the shared store with a constraint, conditional write or suitable transaction.</p>
+<p><strong>Passing evidence</strong><br>
+With independent connections, the invariant survives the forced overlap and each caller gets a documented success, conflict or retry outcome.</p>
+<p><a href="https://www.postgresql.org/docs/current/ddl-constraints.html">PostgreSQL · Constraints</a> · <a href="https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/">AWS Builders’ Library · Idempotent APIs</a></p>
+<p><a id="r04"></a></p>
+<h4 id="r04--validate-data-where-it-enters-the-system">R04 · Validate data where it enters the system</h4>
+<p>A cast makes an unknown response look like a domain object. The first malformed input fails much later.</p>
+<p><strong>First check · Code inspection.</strong> Find the trust boundary. Parse external data into a validated shape there and pass the narrowed value onward. Keep casts only where a caller can verify the precondition.</p>
+<p><strong>Passing evidence</strong><br>
+An invalid fixture produces a predictable boundary error. A valid fixture passes without relying on an unchecked assertion.</p>
+<p><a href="#repo-cloudflare">cloudflare/oxlint-config</a> — Flag selected assertion and guard patterns.<br>
+<a href="#repo-original">dmmulroy/anti-slop</a> — Flag unsafe assertions, including double assertions and non-null claims, for a boundary review.<br>
+<a href="#repo-antfu">antfu/eslint-plugin-slop</a> — Find chained assertions worth inspecting.</p>
+<p><a href="https://www.typescriptlang.org/docs/handbook/2/everyday-types.html#type-assertions">TypeScript Handbook · Type assertions</a></p>
+<p><a id="r05"></a></p>
+<h4 id="r05--exercise-data-produced-by-the-previous-version">R05 · Exercise data produced by the previous version</h4>
+<p>Tests construct only new records. A deployment cannot read old payloads or stored state.</p>
+<p><strong>First check · Behavioral test.</strong> Keep a sanitized fixture produced by the previous released writer. Exercise the new reader and, where mixed versions are supported, the old reader with a new payload.</p>
+<p><strong>Passing evidence</strong><br>
+All supported version pairs read the documented fields and defaults. An unsupported change has an explicit migration or compatibility boundary.</p>
+<p><a href="#repo-hypothesis">HypothesisWorks/hypothesis</a> — Generate valid legacy records from a frozen grammar and compare with independent expected fields.</p>
+<p><a href="https://protobuf.dev/programming-guides/proto3/#updating">Protocol Buffers · Updating a message type</a> · <a href="https://hypothesis.readthedocs.io/en/latest/quickstart.html">Hypothesis · Quickstart</a></p>
+<p><a id="r06"></a></p>
+<h4 id="r06--count-queries-as-input-size-grows">R06 · Count queries as input size grows</h4>
+<p>Listing ten records issues roughly ten more queries than listing one.</p>
+<p><strong>First check · Measurement.</strong> Capture actual database statements for a representative relationship at two sizes. Fix the access path with appropriate batching or loading, then rerun the same workload.</p>
+<p><strong>Passing evidence</strong><br>
+The query count follows the intended bound for the workload, and the result set and ordering still match the contract.</p>
+<p><a href="#repo-exslop">elixir-vibe/ex_slop</a> — Find common query-per-item patterns in Elixir/Ecto.</p>
+<p><a href="https://docs.sqlalchemy.org/en/20/orm/queryguide/relationships.html#lazy-loading">SQLAlchemy · Relationship loading</a></p>
+<p><a id="r07"></a></p>
+<h4 id="r07--verify-authorization-at-the-server-boundary">R07 · Verify authorization at the server boundary</h4>
+<p>The interface hides an action, but the implementation relies on the client to decide who may use it.</p>
+<p><strong>First check · Behavioral test.</strong> Write a server-level acceptance test with two synthetic identities and owned fixture records. Encode the allowed and denied cases in the policy at the resource boundary.</p>
+<p><strong>Passing evidence</strong><br>
+The allowed fixture succeeds. The denied fixture receives the expected response and its resource is unchanged.</p>
+<p><a href="#repo-semgrep">semgrep/semgrep</a> — Enforce a project-specific route or policy convention as a secondary check.</p>
+<p><a href="https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html">OWASP · Authorization</a></p>
+<p><a id="family-dependencies"></a></p>
+<h3 id="dependencies-and-trust">Dependencies and trust</h3>
+<p><a id="d01"></a></p>
+<h4 id="d01--confirm-a-proposed-packages-identity">D01 · Confirm a proposed package’s identity</h4>
+<p>A proposed dependency has a plausible name or resembles an established package.</p>
+<p><strong>First check · Source lookup.</strong> Start from the intended project’s own install documentation. Match registry, scope, owner or repository and exact version. Where available, examine build provenance.</p>
+<p><strong>Passing evidence</strong><br>
+A reviewer can follow the upstream-to-registry link and identify the intended artifact. Ambiguous identities have been resolved before installation.</p>
+<p><a href="https://www.usenix.org/conference/usenixsecurity25/presentation/spracklen">Spracklen et al. · Package hallucinations</a> · <a href="https://docs.npmjs.com/viewing-package-provenance/">npm · Viewing package provenance</a> · <a href="https://docs.npmjs.com/cli/v11/commands/npm-view/">npm · Package metadata and versions</a></p>
+<p><a id="d02"></a></p>
+<h4 id="d02--verify-apis-against-the-installed-version">D02 · Verify APIs against the installed version</h4>
+<p>The method exists in an online example, but the application pins a version with a different signature.</p>
+<p><strong>First check · Source lookup.</strong> Read the lockfile or installed package metadata, then open the docs or declarations for that version. Exercise the call in the same supported environment as CI.</p>
+<p><strong>Passing evidence</strong><br>
+A minimal call compiles or executes against the recorded version and produces the expected result.</p>
+<p><a href="https://docs.npmjs.com/cli/v11/commands/npm-view/">npm · Package metadata and versions</a> · <a href="https://docs.npmjs.com/cli/v11/commands/npm-ci/">npm · Clean installs with npm ci</a></p>
+<p><a id="d03"></a></p>
+<h4 id="d03--justify-a-new-dependency-against-existing-capabilities">D03 · Justify a new dependency against existing capabilities</h4>
+<p>A change adds a package for work already handled by a project utility or the supported runtime.</p>
+<p><strong>First check · Code inspection.</strong> Search the actual codebase and supported standard library. Compare the required semantics, edge cases and maintenance burden before choosing the implementation.</p>
+<p><strong>Passing evidence</strong><br>
+The patch uses an existing capability or documents a concrete missing capability. Tests preserve the original behavior.</p>
+<p><a href="#repo-ponytail">DietrichGebert/ponytail</a> — Prompt an explicit existing-code and standard-library search.<br>
+<a href="#repo-knip">webpro-nl/knip</a> — Find unused dependencies once the project graph is configured.</p>
+<p><a href="https://google.github.io/eng-practices/review/reviewer/looking-for.html">Google Engineering Practices · Code review</a></p>
+<p><a id="d04"></a></p>
+<h4 id="d04--check-the-resolved-dependency-set">D04 · Check the resolved dependency set</h4>
+<p>A manifest suggests a safe version, but the deployed lockfile resolves another version or CI regenerates it.</p>
+<p><strong>First check · Source lookup.</strong> Inspect the lockfile diff and actual resolution. Perform a clean locked install and match the resolved artifact against published advisories for its ecosystem.</p>
+<p><strong>Passing evidence</strong><br>
+The locked install succeeds and each applicable advisory has a recorded disposition. Package identity was established separately.</p>
+<p><a href="#repo-osvscanner">google/osv-scanner</a> — Match the resolved graph or supported lockfile against OSV advisories.</p>
+<p><a href="https://docs.npmjs.com/cli/v11/commands/npm-ci/">npm · Clean installs with npm ci</a> · <a href="https://osv.dev/">OSV · Vulnerability database</a></p>
+<p><a id="family-tests"></a></p>
+<h3 id="test-integrity">Test integrity</h3>
+<p><a id="t01"></a></p>
+<h4 id="t01--use-the-real-boundary-when-a-mock-can-hide-a-defect">T01 · Use the real boundary when a mock can hide a defect</h4>
+<p>The mock returns exactly the shape the code assumes. A real request fails on a header, serialization detail or adapter configuration.</p>
+<p><strong>First check · Behavioral test.</strong> Retain fast unit tests and add one contract test through the production adapter against a controlled peer or disposable instance. Assert the received request and public result.</p>
+<p><strong>Passing evidence</strong><br>
+Changing the wire field, path or response parser breaks the new test while the original mock-only test may still pass.</p>
+<p><a href="#repo-superpowers">obra/superpowers</a> — Red/green workflow can preserve a failing boundary example.</p>
+<p><a href="https://testing.googleblog.com/2024/02/increase-test-fidelity-by-avoiding-mocks.html">Google Testing Blog · Test fidelity</a> · <a href="https://playwright.dev/docs/test-assertions">Playwright · Assertions</a></p>
+<p><a id="t02"></a></p>
+<h4 id="t02--check-that-an-assertion-can-catch-the-wrong-answer">T02 · Check that an assertion can catch the wrong answer</h4>
+<p>The test only asserts a truthy response, a success code or that a method was called.</p>
+<p><strong>First check · Behavioral test.</strong> Choose a plausible wrong result. Change the implementation temporarily or run a targeted mutation and confirm the test detects the mistake.</p>
+<p><strong>Passing evidence</strong><br>
+A meaningful, reachable mutation fails for the expected reason. Equivalent or unreachable survivors have an explanation.</p>
+<p><a href="#repo-stryker">stryker-mutator/stryker-js</a> — Generate mutations and inspect surviving changes.<br>
+<a href="#repo-coherence">PostHog/coherence</a> — Perturb behavior under project-defined specifications.</p>
+<p><a href="https://proceedings.neurips.cc/paper_files/paper/2023/hash/43e9d647ccd3e4b7b5baab53f0368686-Abstract-Conference.html">Liu et al. · EvalPlus</a> · <a href="https://stryker-mutator.io/docs/mutation-testing-elements/equivalent-mutants/">Stryker · Equivalent mutants</a> · <a href="https://antithesis.com/blog/2026/mutation-testing/">Antithesis · Mutation testing its rqlite workload</a></p>
+<p><a id="t03"></a></p>
+<h4 id="t03--build-an-independent-expected-result">T03 · Build an independent expected result</h4>
+<p>The test calculates expected totals using the same helper, formula or generated implementation it intends to check.</p>
+<p><strong>First check · Code inspection.</strong> Derive expected values from a reviewed specification, hand-calculated fixture, reference model or independent implementation. Trace how the oracle was produced.</p>
+<p><strong>Passing evidence</strong><br>
+Altering the production rule leaves the expected value unchanged and breaks the test on a specific fixture.</p>
+<p><a href="#repo-hypothesis">HypothesisWorks/hypothesis</a> — Use an independent reference model as a property oracle.</p>
+<p><a href="https://proceedings.neurips.cc/paper_files/paper/2023/hash/43e9d647ccd3e4b7b5baab53f0368686-Abstract-Conference.html">Liu et al. · EvalPlus</a> · <a href="https://google.github.io/eng-practices/review/reviewer/looking-for.html">Google Engineering Practices · Code review</a></p>
+<p><a id="t04"></a></p>
+<h4 id="t04--generate-boundary-cases-from-a-domain-property">T04 · Generate boundary cases from a domain property</h4>
+<p>Examples cover a happy path and one familiar error. Inputs can combine emptiness, repeated values or unusual orderings.</p>
+<p><strong>First check · Behavioral test.</strong> State a domain property and generate valid structured inputs around boundaries. Retain the smallest failing example and add a concrete regression if warranted.</p>
+<p><strong>Passing evidence</strong><br>
+A counterexample is replayable and violates a meaningful invariant. Test the generator or inspect examples to confirm it reaches the cases of interest.</p>
+<p><a href="#repo-hypothesis">HypothesisWorks/hypothesis</a> — Generate and shrink examples for an explicit property.</p>
+<p><a href="https://hypothesis.readthedocs.io/en/latest/quickstart.html">Hypothesis · Quickstart</a> · <a href="https://proceedings.neurips.cc/paper_files/paper/2023/hash/43e9d647ccd3e4b7b5baab53f0368686-Abstract-Conference.html">Liu et al. · EvalPlus</a> · <a href="https://cseweb.ucsd.edu/~mcoblenz/assets/pdf/OOPSLA_2025_PBT.pdf">Ravi &#x26; Coblenz · Empirical evaluation of property-based testing in Python</a></p>
+<p><a id="t05"></a></p>
+<h4 id="t05--replace-timing-guesses-with-observable-synchronization">T05 · Replace timing guesses with observable synchronization</h4>
+<p>A test sleeps for a fixed interval or passes only when rerun after failure.</p>
+<p><strong>First check · Behavioral test.</strong> Wait for the actual event, condition or commit under a bounded deadline. Use a controllable clock for time semantics. Capture a failing seed, ordering or trace where possible.</p>
+<p><strong>Passing evidence</strong><br>
+The test detects a missing event and reports its absence. Repeated and reordered runs exercise the previously flaky path.</p>
+<p><a href="#repo-deslop">deterministic-machines/deslop-please</a> — Surface selected sleeps and timing patterns for inspection.</p>
+<p><a href="https://docs.pytest.org/en/stable/explanation/flaky.html">pytest · Flaky tests</a> · <a href="https://playwright.dev/docs/test-assertions">Playwright · Assertions</a></p>
+<p><a id="family-writing"></a></p>
+<h3 id="writing-and-evidence">Writing and evidence</h3>
+<p><a id="w01"></a></p>
+<h4 id="w01--check-that-each-citation-supports-its-exact-claim">W01 · Check that each citation supports its exact claim</h4>
+<p>The DOI or link resolves, but the study evaluated another population, comparison or outcome.</p>
+<p><strong>First check · Source lookup.</strong> Open the primary source and find the table, passage or experiment. Compare the sentence with its population, comparator, unit, conditions and uncertainty.</p>
+<p><strong>Passing evidence</strong><br>
+A reviewer can point to the result that entails the sentence. Split, narrow or remove claims extending beyond that result.</p>
+<p><a href="https://aclanthology.org/2023.emnlp-main.398/">Gao et al. · ALCE citation evaluation</a> · <a href="https://arxiv.org/html/2601.20404v2">Lulla et al. · AGENTS.md and agent efficiency</a> · <a href="https://arxiv.org/html/2602.11988v3">Gloaguen et al. · Evaluating AGENTS.md</a></p>
+<p><a id="w02"></a></p>
+<h4 id="w02--measure-a-claimed-improvement">W02 · Measure a claimed improvement</h4>
+<p>A PR promises faster runs or fewer errors without preserving a baseline, input size or environment.</p>
+<p><strong>First check · Measurement.</strong> Measure the same representative workload before and after the change under the same conditions. Record repetitions, variability and the metric that matters to users.</p>
+<p><strong>Passing evidence</strong><br>
+The claim names the workload, metric and comparison. Include the observed spread and keep claims within what the experiment measured.</p>
+<p><a href="https://pyperf.readthedocs.io/en/latest/run_benchmark.html">pyperf · Running a benchmark</a> · <a href="https://sre.google/workbook/monitoring/">Google SRE Workbook · Monitoring</a></p>
+<p><a id="w03"></a></p>
+<h4 id="w03--execute-the-example-exactly-as-published">W03 · Execute the example exactly as published</h4>
+<p>A tutorial looks plausible, but its snippet needs undeclared setup or uses an obsolete call.</p>
+<p><strong>First check · Behavioral test.</strong> Run the published commands in a clean, supported environment with only the documented prerequisites. Where practical, execute the example in CI.</p>
+<p><strong>Passing evidence</strong><br>
+A reader can reproduce the stated output with the published inputs and versions. An incompatible edit breaks the documentation check.</p>
+<p><a href="https://docs.python.org/3/library/doctest.html">Python · doctest</a> · <a href="https://docs.npmjs.com/cli/v11/commands/npm-ci/">npm · Clean installs with npm ci</a></p>
+<p><a id="w04"></a></p>
+<h4 id="w04--replace-generic-instructions-with-a-reader-task">W04 · Replace generic instructions with a reader task</h4>
+<p>“Configure the service appropriately” leaves the reader guessing which file to change or how to recognize success.</p>
+<p><strong>First check · Human review.</strong> Give the instruction to someone in its intended audience. Revise it around the prerequisite, action, exact artifact and observable result that they needed.</p>
+<p><strong>Passing evidence</strong><br>
+A fresh reader completes the task from the text and can distinguish success from a common failure.</p>
+<p><a href="https://developers.google.com/tech-writing/one/clear-sentences">Google Technical Writing · Clear sentences</a> · <a href="https://www.gov.uk/service-manual/user-research/using-moderated-usability-testing">GOV.UK Service Manual · Moderated usability testing</a> · <a href="https://www.gov.uk/service-manual/user-research/start-by-learning-user-needs">GOV.UK Service Manual · Learning about users and their needs</a></p>
+<p><a id="family-ui"></a></p>
+<h3 id="ui-and-accessibility">UI and accessibility</h3>
+<p><a id="u01"></a></p>
+<h4 id="u01--test-whether-the-interface-serves-its-primary-task">U01 · Test whether the interface serves its primary task</h4>
+<p>An interchangeable card grid or large hero pushes a frequent action out of view. A style critique alone cannot settle the design.</p>
+<p><strong>First check · Human review.</strong> Give representative users a realistic task on the current design. Observe their first action, where they look for the control and whether they finish unaided.</p>
+<p><strong>Passing evidence</strong><br>
+The chosen hierarchy supports actual task completion. Preserve observations and the design decision they changed.</p>
+<p><a href="#repo-impeccable">pbakaus/impeccable</a> — Generate design critiques to investigate in a task session.</p>
+<p><a href="https://www.gov.uk/service-manual/user-research/using-moderated-usability-testing">GOV.UK Service Manual · Moderated usability testing</a> · <a href="https://www.gov.uk/service-manual/user-research/start-by-learning-user-needs">GOV.UK Service Manual · Learning about users and their needs</a></p>
+<p><a id="u02"></a></p>
+<h4 id="u02--complete-a-task-with-keyboard-and-assistive-technology">U02 · Complete a task with keyboard and assistive technology</h4>
+<p>A page passes automated rules, but focus disappears after a modal closes or the result is never announced.</p>
+<p><strong>First check · Behavioral test.</strong> Walk the core task with a keyboard and a screen reader. Check focus order, names, error feedback and return focus. Run an automated scan on the same states.</p>
+<p><strong>Passing evidence</strong><br>
+A user can reach, operate and leave each control, and learns the outcome. Record the browser, assistive technology and task tested.</p>
+<p><a href="#repo-axe">dequelabs/axe-core</a> — Detect automatable rules and identify incomplete checks.<br>
+<a href="#repo-impeccable">pbakaus/impeccable</a> — Review interface issues alongside task testing.</p>
+<p><a href="https://www.w3.org/WAI/test-evaluate/tools/selecting/">W3C WAI · Selecting evaluation tools</a></p>
+<p><a id="u03"></a></p>
+<h4 id="u03--exercise-empty-loading-error-and-recovery-states">U03 · Exercise empty, loading, error and recovery states</h4>
+<p>A polished success screen goes blank on a slow request, loses input on an error or allows a second submission.</p>
+<p><strong>First check · Behavioral test.</strong> Drive the UI through a slow response, an empty result, a controlled failure and recovery. Preserve user input and expose the appropriate next action.</p>
+<p><strong>Passing evidence</strong><br>
+The user can tell what happened, recover or retry where allowed, and complete the task without an unintended duplicate effect.</p>
+<p><a href="https://design-system.service.gov.uk/components/error-message/">GOV.UK Design System · Error message</a> · <a href="https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/">AWS Builders’ Library · Idempotent APIs</a> · <a href="https://antithesis.com/blog/2026/reliable-ui/">Antithesis · Hegel and Bombadil dropdown case</a></p>
+<p><a id="u04"></a></p>
+<h4 id="u04--check-reflow-at-narrow-widths-and-high-zoom">U04 · Check reflow at narrow widths and high zoom</h4>
+<p>Controls collide, labels clip or a form requires two-dimensional scrolling when zoomed.</p>
+<p><strong>First check · Behavioral test.</strong> Test the actual workflow at a 320 CSS-pixel viewport width and its zoom equivalent for horizontal writing. Check wrapping, focus visibility and task completion.</p>
+<p><strong>Passing evidence</strong><br>
+Content and actions remain operable under the applicable WCAG reflow criterion. Document any content whose meaning genuinely requires two dimensions.</p>
+<p><a href="https://www.w3.org/WAI/WCAG22/Understanding/reflow.html">W3C WAI · Understanding reflow</a></p>
+<p><a id="family-release"></a></p>
+<h3 id="review-and-release">Review and release</h3>
+<p><a id="g01"></a></p>
+<h4 id="g01--match-the-green-check-to-the-revision-under-review">G01 · Match the green check to the revision under review</h4>
+<p>A review cites a green run from an earlier commit or from a workflow that skipped the affected path.</p>
+<p><strong>First check · Source lookup.</strong> Open the run and record the triggering event, tested revision or merge ref, job selection and result. Compare with the candidate revision and merge policy.</p>
+<p><strong>Passing evidence</strong><br>
+The intended jobs ran on the reviewed head or intended integration commit, with evidence of which revision was checked.</p>
+<p><a href="https://docs.github.com/en/actions/how-tos/monitor-workflows/use-workflow-run-logs">GitHub Actions · Workflow run logs</a> · <a href="https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request">GitHub Actions · Pull request event revisions</a></p>
+<p><a id="g02"></a></p>
+<h4 id="g02--review-findings-introduced-by-the-change">G02 · Review findings introduced by the change</h4>
+<p>A project-wide scanner produces a large backlog. A new violation hides among unrelated findings.</p>
+<p><strong>First check · Code inspection.</strong> Choose and record the comparison base. Examine new and worsened findings on the change while retaining ownership of historical debt.</p>
+<p><strong>Passing evidence</strong><br>
+CI calls out a deliberately reintroduced violation in the diff and reports its location. The existing backlog stays separately traceable.</p>
+<p><a href="#repo-fallow">fallow-rs/fallow</a> — Compare head to a known base.<br>
+<a href="#repo-slopscan">modem-dev/slop-scan</a> — Report introduced findings with a rule and location.<br>
+<a href="#repo-antfu">antfu/eslint-plugin-slop</a> — Limit opinionated lint to relevant changed code where configured.</p>
+<p><a href="https://google.github.io/eng-practices/review/developer/small-cls.html">Google Engineering Practices · Small changes</a> · <a href="https://google.github.io/eng-practices/review/reviewer/looking-for.html">Google Engineering Practices · Code review</a></p>
+<p><a id="g03"></a></p>
+<h4 id="g03--triage-the-submission-using-evidence-a-maintainer-can-inspect">G03 · Triage the submission using evidence a maintainer can inspect</h4>
+<p>A reviewer infers patch quality from writing style, contributor history or an automated authorship score.</p>
+<p><strong>First check · Human review.</strong> Request a concrete failing example, actual expected behavior, relevant source and patch-level evidence. If contributor signals manage queue access, give maintainers a review path for exceptions.</p>
+<p><strong>Passing evidence</strong><br>
+Two submissions with the same technical evidence get the same technical disposition. Queue decisions and patch decisions have separate reasons.</p>
+<p><a href="#repo-vouch">mitchellh/vouch</a> — Use explicit trust relationships for participation decisions.<br>
+<a href="#repo-peak">peakoss/anti-slop</a> — Treat metadata heuristics as triage inputs and allow reconsideration.</p>
+<p><a href="https://daniel.haxx.se/blog/2025/07/14/death-by-a-thousand-slops/">Daniel Stenberg · Triage costs at curl</a> · <a href="https://google.github.io/eng-practices/review/reviewer/looking-for.html">Google Engineering Practices · Code review</a> · <a href="https://arxiv.org/abs/2304.02819">Liang et al. · Bias in GPT text detectors</a></p>
+<p><a id="g04"></a></p>
+<h4 id="g04--tie-rollout-to-a-user-visible-signal">G04 · Tie rollout to a user-visible signal</h4>
+<p>A change is declared successful at merge. Nothing tracks whether requests now fail or take longer in production.</p>
+<p><strong>First check · Measurement.</strong> Choose a service indicator linked to the change, establish the comparison population and baseline, and assign an owner and action threshold for a limited rollout.</p>
+<p><strong>Passing evidence</strong><br>
+The owner can compare the candidate and reference populations over a stated window and show what would pause or reverse the rollout.</p>
+<p><a href="https://sre.google/workbook/monitoring/">Google SRE Workbook · Monitoring</a> · <a href="https://sre.google/workbook/canarying-releases/">Google SRE Workbook · Canarying releases</a></p>
+<p><a id="g05"></a></p>
+<h4 id="g05--keep-suppressions-narrow-and-reviewable">G05 · Keep suppressions narrow and reviewable</h4>
+<p>A directory-wide ignore or generic disable comment silences a valid exception and future defects.</p>
+<p><strong>First check · Code inspection.</strong> Inspect every new suppression. Limit it to a rule and location, record why the case is safe, and test that a nearby violating example still triggers the check.</p>
+<p><strong>Passing evidence</strong><br>
+The intended exception is quiet and a neighboring violation is detected. An owner or review condition is recorded for temporary exceptions.</p>
+<p><a href="#repo-semgrep">semgrep/semgrep</a> — Verify that a local suppression only covers the intended finding.<br>
+<a href="#repo-cloudflare">cloudflare/oxlint-config</a> — Inspect which preset or rule is disabled.</p>
+<p><a href="https://docs.semgrep.dev/ignoring-files-folders-code">Semgrep · Narrowing ignored findings</a> · <a href="https://google.github.io/eng-practices/review/reviewer/looking-for.html">Google Engineering Practices · Code review</a></p>
+<p><a id="repositories"></a></p>
+<h2 id="github-repository-survey">GitHub repository survey</h2>
+<p>GitHub reported the star counts below on <strong>December 13, 2026, at 8:52 p.m. CST</strong>. The survey includes 17 projects with at least 1,000 stars and seven smaller projects selected for a specific capability or upstream relationship. The counts measure interest in each whole repository. An agent workflow, a lint preset and a testing library have different audiences. Each repository name links to the revision inspected, so later changes to its README or defaults can be distinguished from this snapshot. <a href="https://docs.github.com/en/rest/repos/repos#get-a-repository">GitHub REST · Repository metadata</a></p>
+<p>For JavaScript and TypeScript linting, the maintainer of <code>dmmulroy/anti-slop</code> says Cloudflare adopted most of the rules and directs new users to its preset. This explains why the smaller repository belongs beside the more-starred original. For Python correctness, Hypothesis can generate and shrink a failing input once someone specifies what the answer should satisfy. For contributor triage, a vouch or metadata rule answers a different question from whether the patch preserves behavior. <a href="https://github.com/dmmulroy/anti-slop/tree/63dbb09f73438e550a6991dc6d778f979ffbf183#readme">Dillon Mulroy · Anti-slop upstream notice</a> · <a href="https://hypothesis.readthedocs.io/en/latest/quickstart.html">Hypothesis · Quickstart</a> · <a href="https://google.github.io/eng-practices/review/reviewer/looking-for.html">Google Engineering Practices · Code review</a></p>
+<h3 id="anti-slop-code-tools">Anti-slop code tools</h3>
+<p>Tools expressly aimed at low-quality code and the upstream ruleset that adopted much of the original anti-slop linter.</p>
+<p><a id="repo-original"></a></p>
+<p><strong><a href="https://github.com/dmmulroy/anti-slop/tree/63dbb09f73438e550a6991dc6d778f979ffbf183">dmmulroy/anti-slop</a></strong> · 6,728 stars · JavaScript and TypeScript</p>
+<p>Ships lint rules for assertion casts, copy-pasted type shapes and selected Effect error-handling wrappers. The maintainer directs new users to cloudflare/oxlint-config, which adopted most rules. Check preset differences. <a href="#r04">R04</a></p>
+<p><a id="repo-desloppify"></a></p>
+<p><strong><a href="https://github.com/peteromallet/desloppify/tree/3a7735d531a96b6a226bfbdc9fd662b14195f857">peteromallet/desloppify</a></strong> · 4,269 stars · Multiple languages</p>
+<p>Combines structural findings with model-assisted review and tracks fixes through rescans. The score includes subjective judgments. Review individual findings and the project's license terms. <a href="#s05">S05</a> · <a href="#s06">S06</a></p>
+<p><a id="repo-deslop"></a></p>
+<p><strong><a href="https://github.com/deterministic-machines/deslop-please/tree/18337978d886e819c96e540740fe81cf1ec11c1f">deterministic-machines/deslop-please</a></strong> · 1,861 stars · Multiple languages</p>
+<p>Flags cycles, shallow modules, exposed fields and selected time-based testing patterns. An adapter, data type or timed operation can have a legitimate purpose. Inspect callers and contracts. <a href="#s02">S02</a> · <a href="#s04">S04</a> · <a href="#t05">T05</a></p>
+<p><a id="repo-cloudflare"></a></p>
+<p><strong><a href="https://github.com/cloudflare/oxlint-config/tree/3a533e662d9a71a839b90f5ad0ab26fccebf1e9a">cloudflare/oxlint-config</a></strong> · 494 stars · JavaScript and TypeScript</p>
+<p>Supplies lint rules for guards, promises, assertions and contracts, including rules adopted from dmmulroy/anti-slop. Some rules express team preferences. Test presets against representative code before enforcing them. <a href="#r04">R04</a> · <a href="#g05">G05</a></p>
+<p><a id="repo-slopscan"></a></p>
+<p><strong><a href="https://github.com/modem-dev/slop-scan/tree/bb366ef0b5ebb8c25e4c5f8c2dcb6533a55b23ce">modem-dev/slop-scan</a></strong> · 342 stars · JavaScript and TypeScript</p>
+<p>Reports newly introduced patterns such as empty catches, pass-through wrappers and repeated test setup. Rule matches can include intentional adapters or fallbacks. Read the finding at its call site. <a href="#r01">R01</a> · <a href="#g02">G02</a></p>
+<p><a id="repo-coherence"></a></p>
+<p><strong><a href="https://github.com/PostHog/coherence/tree/3639bccbace5bb0cefe70cdb6f745a40c2267c8d">PostHog/coherence</a></strong> · 246 stars · Project-specific specifications</p>
+<p>Checks declared conventions, repeated definitions and boundaries, and can perturb behavior to assess test coverage. Coverage depends on the specifications, languages and boundaries declared by the project. <a href="#s01">S01</a> · <a href="#s05">S05</a> · <a href="#t02">T02</a></p>
+<p><a id="repo-exslop"></a></p>
+<p><strong><a href="https://github.com/elixir-vibe/ex_slop/tree/10f508ecc3b84b3e7dfbc8daa6d7e9b64a24ce04">elixir-vibe/ex_slop</a></strong> · 180 stars · Elixir and Ecto</p>
+<p>Flags examples such as swallowed exceptions, filtering after an unbounded load and a query per item. Many rules rely on Elixir and Ecto semantics. Confirm performance findings with query instrumentation. <a href="#r01">R01</a> · <a href="#r06">R06</a></p>
+<p><a id="repo-antfu"></a></p>
+<p><strong><a href="https://github.com/antfu/eslint-plugin-slop/tree/98391afefc5000c0a40dfaf83c647dce479a80ee">antfu/eslint-plugin-slop</a></strong> · 136 stars · JavaScript and TypeScript</p>
+<p>Flags chained assertions, trivial aliases and transparent wrappers alongside editorial preferences. A punctuation preference and an unsafe cast have different consequences. Review rules individually. <a href="#s02">S02</a> · <a href="#r04">R04</a> · <a href="#g02">G02</a></p>
+<h3 id="engineering-checks">Engineering checks</h3>
+<p>General-purpose checks that produce evidence for specific failure modes, including duplication, weak assertions and integration drift.</p>
+<p><a id="repo-semgrep"></a></p>
+<p><strong><a href="https://github.com/semgrep/semgrep/tree/b4c8eefe0266a513f5e159ea8bd9ab8a9e7f8fef">semgrep/semgrep</a></strong> · 18,330 stars · Multiple languages</p>
+<p>Matches source against rules such as a prohibited internal API or a missing project-specific safeguard. Rules need examples and counterexamples. Community Edition has function and file analysis limits. <a href="#r07">R07</a> · <a href="#g05">G05</a></p>
+<p><a id="repo-knip"></a></p>
+<p><strong><a href="https://github.com/webpro-nl/knip/tree/70c8ae321fc4f066c40cfdbbc13859d7990c8797">webpro-nl/knip</a></strong> · 12,840 stars · JavaScript and TypeScript</p>
+<p>Traces project entry points to find unused files, exports and dependencies. Framework conventions, runtime registration and public exports require configuration and review before deletion. <a href="#s03">S03</a> · <a href="#d03">D03</a></p>
+<p><a id="repo-osvscanner"></a></p>
+<p><strong><a href="https://github.com/google/osv-scanner/tree/12e48eaaf7ceebb7db9d46dc7b481404dc695c73">google/osv-scanner</a></strong> · 11,771 stars · Multiple package ecosystems</p>
+<p>Compares supported dependency data and versions with known advisories in OSV. Coverage depends on advisory data and the resolved dependency list. Check the publisher and intended package separately. <a href="#d04">D04</a></p>
+<p><a id="repo-hypothesis"></a></p>
+<p><strong><a href="https://github.com/HypothesisWorks/hypothesis/tree/48a250a070d252645aa2c66b657e1a3aa29196b8">HypothesisWorks/hypothesis</a></strong> · 9,466 stars · Python</p>
+<p>Generates examples for a stated property and shrinks failures to smaller counterexamples. The guarantee is only as meaningful as the property and the inputs the strategy can generate. <a href="#r02">R02</a> · <a href="#r05">R05</a> · <a href="#t03">T03</a> · <a href="#t04">T04</a></p>
+<p><a id="repo-axe"></a></p>
+<p><strong><a href="https://github.com/dequelabs/axe-core/tree/6890d81f92f698fd384f967827ac65a9413af196">dequelabs/axe-core</a></strong> · 8,017 stars · Web interfaces</p>
+<p>Runs accessibility rules against the rendered document and reports violations and incomplete checks. Focus order, task completion and the usefulness of accessible names need direct evaluation. <a href="#u02">U02</a></p>
+<p><a id="repo-cruiser"></a></p>
+<p><strong><a href="https://github.com/sverweij/dependency-cruiser/tree/78facbc560d54ff57584b4c119e49d36f1ca6ed0">sverweij/dependency-cruiser</a></strong> · 7,529 stars · JavaScript and TypeScript</p>
+<p>Checks dependency direction, cycles and other rules expressed against the module graph. Rules need to reflect the project's intended architecture and recognized imports. <a href="#s04">S04</a> · <a href="#s05">S05</a></p>
+<p><a id="repo-jscpd"></a></p>
+<p><strong><a href="https://github.com/kucherenko/jscpd/tree/55b9f3e774fea9bc3b1325e5c18c23669b67ba9d">kucherenko/jscpd</a></strong> · 6,693 stars · Multiple languages</p>
+<p>Reports both locations of repeated token sequences so a reviewer can compare the underlying concepts. Similar text can implement separate policies that must evolve independently. <a href="#s01">S01</a></p>
+<p><a id="repo-fallow"></a></p>
+<p><strong><a href="https://github.com/fallow-rs/fallow/tree/d9e486a0914d5351417cd1f0d0d6dc0fee2a9a2f">fallow-rs/fallow</a></strong> · 5,504 stars · JavaScript and TypeScript</p>
+<p>Compares revisions for introduced dead code, duplication, complexity and architectural findings. Choice of base and configuration affects the change report. A signal needs a caller or behavior check. <a href="#s01">S01</a> · <a href="#s03">S03</a> · <a href="#s06">S06</a> · <a href="#g02">G02</a></p>
+<p><a id="repo-stryker"></a></p>
+<p><strong><a href="https://github.com/stryker-mutator/stryker-js/tree/43a059b3b8535d2bca9f411b472334e6183cbaea">stryker-mutator/stryker-js</a></strong> · 3,507 stars · JavaScript and TypeScript</p>
+<p>Changes small parts of source code and runs the existing tests to see which changes survive. A surviving mutant can be behaviorally equivalent. Check reachability and semantics before adding a test. <a href="#t02">T02</a></p>
+<h3 id="agent-and-design-workflows">Agent and design workflows</h3>
+<p>Instructions and review methods that change how work is produced. Each still needs a check on the resulting artifact.</p>
+<p><a id="repo-superpowers"></a></p>
+<p><strong><a href="https://github.com/obra/superpowers/tree/522986dabe61efd8bee711a6ffe30df679cf6195">obra/superpowers</a></strong> · 337,382 stars · Coding agents</p>
+<p>Takes a change from a design and small implementation steps through tests and verification. A faithfully followed workflow can still encode a wrong acceptance condition. <a href="#i01">I01</a> · <a href="#i03">I03</a> · <a href="#t01">T01</a></p>
+<p><a id="repo-karpathy"></a></p>
+<p><strong><a href="https://github.com/multica-ai/andrej-karpathy-skills/tree/2c606141936f1eeef17fa3043a72095b4765b9c2">multica-ai/andrej-karpathy-skills</a></strong> · 240,978 stars · Coding agents</p>
+<p>Prompts an agent to state assumptions, keep a patch narrow and define a verifiable outcome. Community-authored guidance inspired by Andrej Karpathy. Following the instructions still requires independent verification. <a href="#i01">I01</a> · <a href="#i03">I03</a> · <a href="#i04">I04</a> · <a href="#i05">I05</a></p>
+<p><a id="repo-ponytail"></a></p>
+<p><strong><a href="https://github.com/DietrichGebert/ponytail/tree/5cc61361772831d090f2f4c37129580d3be692ff">DietrichGebert/ponytail</a></strong> · 212,135 stars · Coding agents</p>
+<p>Asks an agent to look for an existing implementation, native feature or standard-library function before adding code. A shorter patch can still lose required validation, accessibility or error handling. <a href="#s02">S02</a> · <a href="#d03">D03</a></p>
+<p><a id="repo-impeccable"></a></p>
+<p><strong><a href="https://github.com/pbakaus/impeccable/tree/e009f2ec23b43ddc9ff975ec7cdf15aa17f904f4">pbakaus/impeccable</a></strong> · 126,187 stars · Frontend interfaces</p>
+<p>Uses product context, design critique and interface audits to surface generic or ill-fitting UI decisions. The intended audience and a real task determine whether the design works. <a href="#u01">U01</a> · <a href="#u02">U02</a></p>
+<h3 id="contribution-policies">Contribution policies</h3>
+<p>Mechanisms for managing incoming work and contributor trust. These address reviewer load.</p>
+<p><a id="repo-vouch"></a></p>
+<p><strong><a href="https://github.com/mitchellh/vouch/tree/d66fa29a64600490892131ad87597c30c91fcac4">mitchellh/vouch</a></strong> · 5,235 stars · Maintainer workflow</p>
+<p>Records explicit vouches and lets maintainers use community trust information in participation decisions. An experimental trust mechanism. The patch still needs a technical review, including when the author is vouched. <a href="#g03">G03</a></p>
+<p><a id="repo-peak"></a></p>
+<p><strong><a href="https://github.com/peakoss/anti-slop/tree/40a1cf0df3c40360df88f1e1f654dafb9b4e71c5">peakoss/anti-slop</a></strong> · 898 stars · GitHub pull requests</p>
+<p>Applies configurable heuristics to pull requests, changed files and contributor signals, with optional automatic closure. Metadata can flag a valid contribution. A reviewer needs a way to reconsider the decision. <a href="#g03">G03</a></p>
+<h3 id="agent-benchmark">Agent benchmark</h3>
+<p>A research harness for evaluating agents across successive feature changes.</p>
+<p><a id="repo-bench"></a></p>
+<p><strong><a href="https://github.com/SprocketLab/slop-code-bench/tree/de70a479acce7b565d2d0c772f48d7c881c15510">SprocketLab/slop-code-bench</a></strong> · 381 stars · Agent evaluation</p>
+<p>Measures solutions across successive changes to the specification, tracking correctness and structural degradation. The paper evaluates a Python track and uses specific metrics. A result cannot grade an arbitrary pull request. <a href="#s06">S06</a></p>
+<p><a id="deep-dives"></a></p>
+<h2 id="antithesis-and-pdd-kit">Antithesis and PDD Kit</h2>
+<p>Consider a reservation API whose owner requires one durable reservation per logical request. A property test can compare short sequences against a small reference model. With two writers, an integration test can force one known overlap. Antithesis can explore more schedules while the actual components run. A Verus contract can describe a modeled transition for every input satisfying its preconditions. For any of these, someone still needs to decide how to treat a lost acknowledgement, a repeated key with different contents and a failed dependency. <a href="https://hypothesis.readthedocs.io/en/latest/stateful.html">Hypothesis · Stateful testing</a> · <a href="https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/">AWS Builders’ Library · Idempotent APIs</a> · <a href="https://antithesis.com/docs/introduction/how_antithesis_works/">Antithesis · How the platform works</a> · <a href="https://githubnext.com/projects/pdd-kit/">GitHub Next and Microsoft Research · PDD Kit</a></p>
+<table>
+<thead>
+<tr>
+<th>Approach</th>
+<th>What a successful check establishes</th>
+<th>What the reviewer must still establish</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Unit or integration example</td>
+<td>The specified outcome held for a named input on the exercised path.</td>
+<td>That the expected result is independent and the path reaches production code.</td>
+</tr>
+<tr>
+<td>Generated property test</td>
+<td>The stated relation held on the generated cases. A failure can yield a smaller counterexample.</td>
+<td>That the generator reaches meaningful cases and the property would reject an important defect.</td>
+</tr>
+<tr>
+<td>Targeted mutation</td>
+<td>The check rejected a particular deliberate change for an observable reason.</td>
+<td>That the change matters and alternative incorrect implementations would also be noticed.</td>
+</tr>
+<tr>
+<td>Antithesis exploration</td>
+<td>An instrumented system maintained a property over explored histories or yielded a replayable violation.</td>
+<td>That the triggering situation occurred, the workload used real boundaries and the property observed the business effect.</td>
+</tr>
+<tr>
+<td>Verus proof in the PDD workflow</td>
+<td>The modeled function meets its formal clauses under its stated assumptions.</td>
+<td>That the clauses capture the owner's intent, production reaches the checked code and external components honor their contracts.</td>
+</tr>
+</tbody>
+</table>
+<p><a href="https://hypothesis.readthedocs.io/en/latest/quickstart.html">Hypothesis · Quickstart</a> · <a href="https://stryker-mutator.io/docs/mutation-testing-elements/equivalent-mutants/">Stryker · Equivalent mutants</a> · <a href="https://antithesis.com/docs/product/writing_tests/assertions/">Antithesis · Assertion and reachability semantics</a> · <a href="https://antithesis.com/docs/product/debugging/">Antithesis · Deterministic debugging</a> · <a href="https://githubnext.com/projects/pdd-kit/">GitHub Next and Microsoft Research · PDD Kit</a> · <a href="https://github.com/verus-lang/verus">Verus · Verifier for Rust</a></p>
+<h3 id="antithesis">Antithesis</h3>
+<p><strong>Can a running system violate a property under an unusual ordering or failure?</strong></p>
+<p>Exercise a running system under varied schedules and faults. Pair a reachability check for a meaningful situation with an assertion over the resulting business state. Deterministic replay can preserve the execution that falsified it.</p>
+<p>Antithesis opened a dropdown, disabled it while it was open, and selected an option. Its value changed. Hegel generated component states and Bombadil supplied browser actions. Mantine’s merged date-picker fix supplies an upstream example in the same class. The authors report that some maintainers chose a different behavior.</p>
+<p>For a retry-prone service, commit a reservation, drop its acknowledgement, and resubmit the same key. Establish that the retry happened after the commit and check through an independent database connection that exactly one reservation exists. Keep the failing history. Hegel and Bombadil can run locally, and the Antithesis feature-workload skill can exercise local assertions. The hosted engine adds deterministic system exploration and time-travel debugging.</p>
+<p>A passing run describes only the histories explored and properties checked. A run that never reaches a post-commit retry supplies no evidence about the duplicate-reservation case.</p>
+<p>The inventory covers all 75 public antithesishq repositories (50 non-forks, 25 forks), the 123 Learn index entries, 127 documentation pages and four external research or context records. An additional check covered 128 official channel uploads, 29 podcast feed entries and six Copenhagen sessions. Fifty uploads match Learn by video ID, and all 29 audio entries have matching videos. The explorer folds matching editions together into 413 entries. Recordings were indexed by metadata. The 45 core items given deeper treatment are identified in the inventory. <a href="https://antithesis.com/docs/introduction/how_antithesis_works/">Antithesis · How the platform works</a> · <a href="https://antithesis.com/docs/product/writing_tests/assertions/">Antithesis · Assertion and reachability semantics</a> · <a href="https://antithesis.com/docs/product/debugging/">Antithesis · Deterministic debugging</a> · <a href="https://hegel.dev/">Antithesis · Hegel generators and shrinking</a> · <a href="https://github.com/antithesishq/bombadil">Antithesis · Bombadil browser property tests</a> · <a href="https://antithesis.com/blog/2026/reliable-ui/">Antithesis · Hegel and Bombadil dropdown case</a> · <a href="https://github.com/mantinedev/mantine/pull/9411">Mantine · Date-picker regression fix #9411</a> · <a href="https://antithesis.com/blog/2026/agent_skills/">Carl Sverre · Antithesis skills for agents</a> · <a href="https://raw.githubusercontent.com/antithesishq/antithesis-skills/acd775db74f55d47c037a3ee97858bd0c96791aa/README.md">Antithesis · Local feature workloads and skill migration</a> · <a href="https://github.com/orgs/antithesishq/repositories">GitHub · Public Antithesis organization repositories</a> · <a href="https://antithesis.com/learn/">Antithesis · Learn index</a> · <a href="https://antithesis.com/blog/2026/mutation-testing/">Antithesis · Mutation testing its rqlite workload</a> · <a href="https://www.youtube.com/playlist?list=UUz4hzKOYqRA9tBrvbw_fQjg">Antithesis · Official video uploads</a> · <a href="https://anchor.fm/s/1068d6eac/podcast/rss">The BugBash Podcast · Publisher’s feed</a> · <a href="https://antithesis.com/bugbash/europe/2026/?tab=agenda">Antithesis · Bug Bash Europe program</a></p>
+<p>Applicable patterns include <a href="#r02">R02</a> · <a href="#r03">R03</a> · <a href="#t01">T01</a> · <a href="#t02">T02</a> · <a href="#t03">T03</a> · <a href="#t04">T04</a> · <a href="#t05">T05</a> · <a href="#g01">G01</a> · <a href="#u03">U03</a>. <a href="/no-sheep/antithesis-review.md">Full review</a> · <a href="/no-sheep/antithesis-inventory.json">Item-level inventory</a></p>
+<h3 id="github-next-pdd-kit">GitHub Next PDD Kit</h3>
+<p><strong>Do the stated requirements actually rule out an implementation users would reject?</strong></p>
+<p>GitHub Next and Microsoft Research demonstrate a proof-driven workflow for Rust. Humans review obligations and trusted assumptions. Verus checks the modeled code against the written contract, and tests exercise real boundaries.</p>
+<p>A third party reconstructed the Pet Store login specification. All five selected mutations were rejected, while two incorrect token lifetimes still verified. The diagram describes a 24-hour lifetime. The checked clauses omitted the link between the signed expiry and the clock.</p>
+<p>For the next change, have the owner name a plausible implementation that satisfies the clauses and still gives a wrong result. Trace the shipping entry point and convert the missing rule into a property with an independent expected value. This part of the method can be used today without installing the prototype.</p>
+<p>GitHub Next described the Kit as a limited research preview at Universe on October 29, 2026. Chopin is its public planning host. The review found no author-designated public Kit release or complete Pet Store checkout as of December 13. The reconstruction used substitute types. Its reported verifier results were inspected without rerunning them.</p>
+<p>Microsoft Research published its demonstration on November 5, 2026. A separate October 7 BugBash episode with Verus researchers and an Antithesis engineer discusses adding proofs to existing Rust code. Both projects raise the question of which assumptions a reviewer can check at the system boundary. <a href="https://githubnext.com/projects/pdd-kit/">GitHub Next and Microsoft Research · PDD Kit</a> · <a href="https://githubnext.com/talks/whats-next-with-github-next/">GitHub Universe · The PDD Kit demonstration</a> · <a href="https://github.com/shivankur-code/pdd-kit-login-counterworlds/blob/e902671feaff73d95681b3dcd63bef920345b208/verus-login/RESULTS.md">Independent Verus reconstruction of the published login contract</a> · <a href="https://github.com/githubnext/chopin/tree/84122de6d805390517b00b0e54bb38bd35c96955">GitHub Next · Chopin host at the inspected revision</a> · <a href="https://github.com/verus-lang/verus">Verus · Verifier for Rust</a> · <a href="https://www.microsoft.com/en-us/research/blog/formally-verifying-agent-written-full-stack-web-apps-with-pdd-kit/">Microsoft Research · Verified Rust login and trust boundary</a> · <a href="https://podcasters.spotify.com/pod/show/antithesis1/episodes/Retrofitting-Proofs-onto-Existing-Rust-Codebases-e3q34ac">The BugBash Podcast · Retrofitting proofs onto existing Rust code</a></p>
+<p>Applicable patterns include <a href="#i01">I01</a> · <a href="#i02">I02</a> · <a href="#i05">I05</a> · <a href="#r05">R05</a> · <a href="#t01">T01</a> · <a href="#t02">T02</a> · <a href="#t03">T03</a> · <a href="#g01">G01</a>. <a href="/no-sheep/pdd-kit-review.md">Full review</a></p>
+<p><a id="empirical"></a></p>
+<h2 id="what-the-empirical-evidence-supports">What the empirical evidence supports</h2>
+<p>These findings come from different tasks, populations and types of evidence. A measured result has its study's denominator. A maintainer account describes that maintainer's experience.</p>
+<h3 id="weak-test-suites-can-mis-rank-solutions">Weak test suites can mis-rank solutions</h3>
+<p><em>Benchmark experiment.</em> Liu et al. expanded HumanEval's tests approximately 80-fold and evaluated 26 language models. Stronger tests exposed previously accepted programs and changed some model rankings.</p>
+<p>These were benchmark functions. The experiment gives a reason to challenge an oracle, while the defect rate in a production service requires its own data. <a href="https://proceedings.neurips.cc/paper_files/paper/2023/hash/43e9d647ccd3e4b7b5baab53f0368686-Abstract-Conference.html">Liu et al. · EvalPlus</a></p>
+<h3 id="property-tests-exposed-different-mutations-in-existing-python-suites">Property tests exposed different mutations in existing Python suites</h3>
+<p><em>Observational corpus and mutation study.</em> Ravi and Coblenz examined 426 Python projects using Hypothesis and evaluated mutations in 40. An average property test exposed about 50 times as many mutants as an average unit test in that sample. Unit tests were far more numerous and detected more mutants overall.</p>
+<p>The unit of comparison was one test. Multiple generated inputs can run within one property test, developers chose which properties to write, and the study did not compare authoring or maintenance costs. This gives no causal estimate for production defects or AI-generated changes. <a href="https://cseweb.ucsd.edu/~mcoblenz/assets/pdf/OOPSLA_2025_PBT.pdf">Ravi &#x26; Coblenz · Empirical evaluation of property-based testing in Python</a></p>
+<h3 id="a-distributed-test-campaign-exposed-gaps-in-its-own-assertions">A distributed test campaign exposed gaps in its own assertions</h3>
+<p><em>Vendor-run mutation experiment.</em> Antithesis tried 19 mutations across 46 cloud runs against an rqlite test workload. The runs produced a violation for 11 of the 13 selected properties. For two properties, the workload never produced failing evidence.</p>
+<p>The two unresolved properties may reflect the workload, fault configuration or specification. For one of them the authors suggested enabling disk faults. These counts apply to the selected mutations on one system. <a href="https://antithesis.com/blog/2026/mutation-testing/">Antithesis · Mutation testing its rqlite workload</a></p>
+<h3 id="a-sequence-of-green-changes-can-hide-structural-drift">A sequence of green changes can hide structural drift</h3>
+<p><em>Research preprint.</em> SlopCodeBench v2 had 15 agents extend solutions over 36 problems and 196 checkpoints. Across the authors’ trajectories, their complexity-concentration measure rose in 77% and their redundant-code measure rose in 75.5%.</p>
+<p>The measures operationalize selected aspects of maintainability in the evaluated setting. Inspect actual ownership and change cost before treating a metric increase as a defect. <a href="https://arxiv.org/abs/2603.24755v2">Orlanski et al. · SlopCodeBench</a></p>
+<h3 id="package-suggestions-warrant-identity-checks">Package suggestions warrant identity checks</h3>
+<p><em>Peer-reviewed security study.</em> Spracklen et al. evaluated 16 models on 576,000 Python and JavaScript samples. They reported average percentages of hallucinated packages of at least 5.2% for the commercial models and 21.7% for the open-source models evaluated.</p>
+<p>Those figures concern package suggestions in that experiment. They are unsuitable as estimates for all production dependencies, languages or current models. <a href="https://www.usenix.org/conference/usenixsecurity25/presentation/spracklen">Spracklen et al. · Package hallucinations</a></p>
+<h3 id="instruction-files-have-task-dependent-effects">Instruction files have task-dependent effects</h3>
+<p><em>Two empirical studies.</em> Lulla et al. replayed 124 PR-derived tasks across 10 repositories. With AGENTS.md, median wall-clock time fell from 98.57 to 70.34 seconds and median output tokens from 2,925 to 2,440. Gloaguen et al. found no statistically significant change in issue resolution from adding model-generated files. Mean inference cost for those files rose 20% on SWE-bench and 23% on CTXbench.</p>
+<p>The former studied operational metrics and sanity-checked a sample of outputs. The latter tested task resolution. Different tasks, agents, file construction and outcome measures preclude pooling the percentages. <a href="https://arxiv.org/html/2601.20404v2">Lulla et al. · AGENTS.md and agent efficiency</a> · <a href="https://arxiv.org/html/2602.11988v3">Gloaguen et al. · Evaluating AGENTS.md</a></p>
+<h3 id="citation-coverage-and-claim-support-need-checking">Citation coverage and claim support need checking</h3>
+<p><em>Peer-reviewed benchmark.</em> Gao et al.'s ALCE evaluates fluency, correctness and citation quality separately. On its ELI5 task, even the best evaluated systems lacked complete citation support roughly half the time.</p>
+<p>The observation concerns that dataset and those systems. Check the paper and the exact claim when reviewing technical writing. <a href="https://aclanthology.org/2023.emnlp-main.398/">Gao et al. · ALCE citation evaluation</a></p>
+<h3 id="low-quality-submissions-consume-skilled-review-time">Low-quality submissions consume skilled review time</h3>
+<p><em>First-person maintainer account and separate detector study.</em> curl maintainer Daniel Stenberg described several maintainers spending time investigating low-quality reports. Separately, Liang et al. found that text detectors frequently misclassified English essays written by non-native speakers.</p>
+<p>The curl account documents a workflow cost. The detector experiment evaluated prose. Neither supplies a validated score for deciding whether a particular patch is correct. <a href="https://daniel.haxx.se/blog/2025/07/14/death-by-a-thousand-slops/">Daniel Stenberg · Triage costs at curl</a> · <a href="https://arxiv.org/abs/2304.02819">Liang et al. · Bias in GPT text detectors</a></p>
+<p><a id="examples"></a></p>
+<h2 id="three-worked-reviews">Three worked reviews</h2>
+<p>These are illustrative change reviews. The fourth example below includes code and an observed local run.</p>
+<h3 id="a-retry-creates-two-reservations">A retry creates two reservations</h3>
+<p>A reservation service commits reservation A and loses its response. The client retries the same operation. Both calls look successful in isolation, but a second reservation appears.</p>
+<p>Send key K and payload P through the public create endpoint. Stop delivery of the first acknowledgement after commit, repeat K and P, then read the reservations from an independent connection. Also try a fresh key and a conflicting payload for K.</p>
+<p><strong>Expected result</strong><br>
+For the same tenant and key, both successful responses identify the same reservation and the ledger contains exactly one row. A fresh logical request creates its own row. The conflicting payload follows the documented error contract.</p>
+<p>This example covers one effect in one transactional store. If an external service also acts, verify its own idempotency contract or the dispatch-and-consumption protocol. A database uniqueness constraint alone covers only the local row. <a href="https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/">AWS Builders’ Library · Idempotent APIs</a> · <a href="https://www.postgresql.org/docs/current/ddl-constraints.html">PostgreSQL · Constraints</a></p>
+<p><a href="#i01">I01</a> · <a href="#r02">R02</a> · <a href="#r03">R03</a> · <a href="#t03">T03</a></p>
+<h3 id="a-green-mock-masks-a-broken-adapter">A green mock masks a broken adapter</h3>
+<p>The mock expects createInvoice(total=1200) and returns an invoice ID. The production adapter serializes that number under total, while the provider contract requires amount_minor.</p>
+<p>Point the real adapter at a local HTTP peer that implements the independently reviewed contract. Exercise invoice creation from the public entry point and let the peer reject a missing amount_minor. Keep the existing unit test for domain behavior.</p>
+<p><strong>Expected result</strong><br>
+The peer receives amount_minor equal to 1200 and the caller receives the returned ID. Temporarily change the field name back to total. The contract test must fail on the rejected payload.</p>
+<p>The field names and provider are illustrative. A local peer can drift from a real provider. Pin its contract or periodically run an authorized sandbox conformance check. <a href="https://testing.googleblog.com/2024/02/increase-test-fidelity-by-avoiding-mocks.html">Google Testing Blog · Test fidelity</a> · <a href="https://stryker-mutator.io/docs/mutation-testing-elements/equivalent-mutants/">Stryker · Equivalent mutants</a></p>
+<p><a href="#i02">I02</a> · <a href="#t01">T01</a> · <a href="#t02">T02</a></p>
+<h3 id="a-genuine-paper-is-attached-to-the-wrong-claim">A genuine paper is attached to the wrong claim</h3>
+<p>Suppose a proposal says, “AGENTS.md makes agents 28.64% more likely to produce a correct fix,” and cites Lulla et al. The citation exists and the number appears in the paper.</p>
+<p>Read Table 1 and the metrics section. The 28.64% is a reduction in median elapsed time on the study’s 124 PR-derived tasks. The authors did not run a comprehensive semantic correctness evaluation.</p>
+<p><strong>Expected result</strong><br>
+A supported sentence is “Median runtime fell from 98.57 to 70.34 seconds on these tasks.” A claim about correctness needs an independently scored success outcome, its denominator and a comparison.</p>
+<p>Gloaguen et al. do measure issue resolution in a different setup. Their study belongs in the discussion as separate evidence. Combining its outcome with the first study’s percentage would create a new unsupported result. <a href="https://arxiv.org/html/2601.20404v2">Lulla et al. · AGENTS.md and agent efficiency</a> · <a href="https://arxiv.org/html/2602.11988v3">Gloaguen et al. · Evaluating AGENTS.md</a> · <a href="https://aclanthology.org/2023.emnlp-main.398/">Gao et al. · ALCE citation evaluation</a></p>
+<p><a href="#i04">I04</a> · <a href="#w01">W01</a> · <a href="#w02">W02</a></p>
+<p><a id="experiment"></a></p>
+<h2 id="two-wrong-components-pass-every-round-trip">Two wrong components pass every round trip</h2>
+<p>Enumerate all 15 labels of length zero through three over A and B. The changed writer reverses payload bytes and its reader reverses them back. Cross-check the reader against an independently encoded, frozen v1 contract. Each input is one label, and each count uses the same denominator. The two changed components agreed on 15/15 labels. The reader preserved only 9/15 old records. After correcting the reader, all 15 old records decoded as specified. The first failing old label was AB, returned as BA. This illustrates <a href="#r05">R05</a> · <a href="#t02">T02</a> · <a href="#t03">T03</a> · <a href="#t04">T04</a>. <a href="https://protobuf.dev/programming-guides/proto3/#updating">Protocol Buffers · Updating a message type</a> · <a href="https://hypothesis.readthedocs.io/en/latest/quickstart.html">Hypothesis · Quickstart</a></p>
+<p>Run the following with Python 3. It uses only the standard library.</p>
+<pre><code class="language-python">from itertools import product
+
+labels = ["".join(chars) for size in range(4) for chars in product("AB", repeat=size)]
+
+def v1_bytes(label):
+    # Frozen wire contract: one length byte, then ASCII in the original order.
+    return bytes([len(label)]) + label.encode("ascii")
+
+def new_writer(label):
+    return bytes([len(label)]) + label[::-1].encode("ascii")
+
+def new_reader(record):
+    size = record[0]
+    assert len(record) == size + 1
+    return record[1:].decode("ascii")[::-1]
+
+def corrected_reader(record):
+    size = record[0]
+    assert len(record) == size + 1
+    return record[1:].decode("ascii")
+
+round_trips = sum(new_reader(new_writer(s)) == s for s in labels)
+old_records = sum(new_reader(v1_bytes(s)) == s for s in labels)
+fixed_records = sum(corrected_reader(v1_bytes(s)) == s for s in labels)
+print(f"New writer + new reader: {round_trips}/{len(labels)}")
+print(f"Frozen v1 bytes + new reader: {old_records}/{len(labels)}")
+print(f"Frozen v1 bytes + corrected reader: {fixed_records}/{len(labels)}")
+print(f"First mismatch: v1 AB -> {new_reader(v1_bytes('AB'))}")
+assert (round_trips, old_records, fixed_records) == (15, 9, 15)
+</code></pre>
+<p>Observed with Python 3.12.10, standard library.</p>
+<pre><code class="language-text">New writer + new reader: 15/15
+Frozen v1 bytes + new reader: 9/15
+Frozen v1 bytes + corrected reader: 15/15
+First mismatch: v1 AB -> BA
+</code></pre>
+<p>This is an exhaustive check of an intentionally tiny input set and a single compatibility direction. It does not measure a product, verify malformed inputs, or establish that a real historical writer followed the example grammar. Shipping the corrected reader alongside the reversed writer would create a separate incompatibility.</p>
+<p><a id="scope"></a></p>
+<h2 id="scope-and-reproducibility">Scope and reproducibility</h2>
+<ul>
+<li>The field guide is an editorial synthesis of original research, maintainer reports, standards guidance, project documentation and versioned public repositories. The 40 entries cover eight families. The matrix counts catalog entries assigned to their first check. The underlying data includes the intervention, passing evidence, sources and tool mappings for each entry.</li>
+<li>The GitHub sample is purposive and code-first. It includes directly named anti-slop tools, generally applicable checks, agent workflows, contribution policies and an iterative benchmark. Tool availability and star counts are time-sensitive. All 24 projects were public and unarchived in the snapshot. The ≥1,000 threshold is an editorial convention for this guide. A star is a property of the whole repository. <a href="https://docs.github.com/en/rest/repos/repos#get-a-repository">GitHub REST metadata</a></li>
+<li>The Antithesis review inventories public repositories and defined publication indexes. The PDD Kit review distinguishes the official demonstration, the public planning host and a third-party reconstruction. Each review describes its access and evidence limits. <a href="/no-sheep/antithesis-review.md">Antithesis review</a> · <a href="/no-sheep/pdd-kit-review.md">PDD Kit review</a></li>
+<li>The workspace contained no application when the research began. The executed compatibility example is a controlled demonstration. Platform results in the two reviews are attributed to their original authors. The guide makes no estimate of production impact, false-positive rates or comparative tool effectiveness.</li>
+</ul>
+<p><a href="/no-sheep/anti-slop-explorer.html">Interactive explorer</a> · <a href="/no-sheep/anti-slop-catalog.json">Machine-readable catalog and source URLs</a> · <a href="/no-sheep/antithesis-inventory.json">Antithesis inventory</a></p></div><footer class="sl-flex" data-astro-cid-ddtxxk7k><div class="meta sl-flex" data-astro-cid-ddtxxk7k></div><div class="pagination-links print:hidden" dir="ltr" data-astro-cid-b5raizh3><a href="/no-sheep/explorer/" rel="prev" data-astro-cid-b5raizh3><svg data-astro-cid-b5raizh3="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.5rem;" data-astro-cid-hkc32dio><path d="M17 11H9.41l3.3-3.29a1.004 1.004 0 1 0-1.42-1.42l-5 5a1 1 0 0 0-.21.33 1 1 0 0 0 0 .76 1 1 0 0 0 .21.33l5 5a1.002 1.002 0 0 0 1.639-.325 1 1 0 0 0-.219-1.095L9.41 13H17a1 1 0 0 0 0-2Z"/></svg><span data-astro-cid-b5raizh3>Previous<br data-astro-cid-b5raizh3><span class="link-title" data-astro-cid-b5raizh3>Rule explorer</span></span></a></div></footer></div></div></main></div></div></div></div></body></html>
