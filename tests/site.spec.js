@@ -1,10 +1,10 @@
 import {test,expect} from '@playwright/test';
 import {readFileSync} from 'node:fs';
 import catalog from '../anti-slop-catalog.json' with {type:'json'};
-import {checkFilters, checkFocus, checkRule} from './rules.js';
+import {checkFilters, checkRule} from './rules.js';
 
 for (const width of [320, 1280]) {
-  test(`site navigation ${width}`, async ({page}) => {
+  test(`site keyboard family ${width}`, async ({page}) => {
     await page.setViewportSize({width,height:800});
     await page.goto('/explorer/');
     const search = page.getByRole('searchbox', {name: 'Find a rule'});
@@ -13,11 +13,14 @@ for (const width of [320, 1280]) {
       await page.keyboard.press('Tab');
       return search.evaluate(el => el.matches(':focus-visible'));
     }, {intervals: [50], message: 'Tab reaches Find a rule with keyboard focus'}).toBe(true);
-    await expect(search).toBeInViewport();
-    await checkFocus(search);
-
     await checkFilters(page);
+  });
+
+  test(`site navigation ${width}`, async ({page}) => {
+    await page.setViewportSize({width,height:800});
+    await page.goto('/explorer/');
     const select=page.locator('#ns-rule');
+    await expect(select).toBeVisible();
     for (const rule of catalog.framework.rules) {
       await select.selectOption(rule.id);
       const detail = page.locator('article.rule:visible');
@@ -25,27 +28,28 @@ for (const width of [320, 1280]) {
       await checkRule(detail,rule);
     }
   });
-}
 
-test.describe('static reference',()=>{
-  test.use({javaScriptEnabled:false,viewport:{width:320,height:800}});
-  test('deep link, exact brief and portable files', async ({page})=>{
-    await page.goto('/rules/#ns02');
-    await expect(page.locator('#ns02')).toBeInViewport();
-    for (const rule of catalog.framework.rules) await checkRule(page.locator('#'+rule.id.toLowerCase()),rule);
-    await page.goto('/brief/');
-    const brief = readFileSync('no-sheep-agent.md','utf8').replaceAll('\r\n','\n');
-    await expect(page.locator('#brief')).toBeVisible();
-    expect(await page.locator('#brief').inputValue()).toBe(brief);
-    for (const file of ['no-sheep-agent.md','anti-slop-explorer.html','anti-slop-catalog.json']) {
-      expect(readFileSync(`dist/${file}`).equals(readFileSync(file))).toBe(true);
-    }
-    await page.goto('/explorer/');
-    await expect(page.locator('article.rule:visible')).toHaveCount(catalog.framework.rules.length);
-    for (const rule of catalog.framework.rules) await checkRule(page.locator('#'+rule.id.toLowerCase()),rule);
-    await page.goto('/pdd/');
-    await expect(page.locator('main')).toContainText('Counterexamples');
-    await page.goto('/review/');
-    await expect(page.locator('main')).toContainText('saveRecentOrder');
+  test.describe('no-JS reference',()=>{
+    test.use({javaScriptEnabled:false,viewport:{width,height:800}});
+    test(`deep link, exact brief and portable files ${width}`, async ({page})=>{
+      await page.goto('/rules/#ns02');
+      await expect(page.locator('#ns02')).toBeInViewport();
+      for (const rule of catalog.framework.rules) await checkRule(page.locator('#'+rule.id.toLowerCase()),rule);
+      await page.goto('/brief/');
+      const brief = readFileSync('no-sheep-agent.md','utf8').replaceAll('\r\n','\n');
+      await expect(page.locator('#brief')).toBeVisible();
+      expect(await page.locator('#brief').inputValue()).toBe(brief);
+      for (const file of ['no-sheep-agent.md','anti-slop-explorer.html','anti-slop-catalog.json']) {
+        expect(readFileSync(`dist/${file}`).equals(readFileSync(file))).toBe(true);
+      }
+      await page.goto('/explorer/');
+      await expect(page.locator('#ns-rule')).toBeHidden();
+      await expect(page.locator('article.rule:visible')).toHaveCount(catalog.framework.rules.length);
+      for (const rule of catalog.framework.rules) await checkRule(page.locator('#'+rule.id.toLowerCase()),rule);
+      await page.goto('/pdd/');
+      await expect(page.locator('main')).toContainText('Counterexamples');
+      await page.goto('/review/');
+      await expect(page.locator('main')).toContainText('saveRecentOrder');
+    });
   });
-});
+}

@@ -3,6 +3,7 @@ import catalog from '../anti-slop-catalog.json' with { type: 'json' };
 
 export async function checkFocus(control, outlineStyle = 'auto') {
   await expect(control).toBeFocused();
+  await expect(control).toBeInViewport();
   await expect(control).toHaveCSS('outline-style', outlineStyle);
   expect(await control.evaluate(el => {
     const style = getComputedStyle(el);
@@ -21,27 +22,42 @@ export async function checkFilters(page, outlineStyle = 'auto') {
   const {rules} = catalog.framework;
   const ns02 = rules.find(rule => rule.id === 'NS02');
   const heading = visibleDetails.getByRole('heading', {name: ns02.title, exact: true});
-  await expect(search).toBeVisible({timeout: 2000});
-  await search.fill('ns02');
-  await filter.selectOption('Structure and reuse');
-  await expect(count).toHaveText('1 rule');
-  await expect(picker).toBeEnabled();
-  await expect(options).toHaveCount(1);
-  await expect(picker).toHaveValue(ns02.id);
-  await expect(visibleDetails).toHaveCount(1);
-  await expect(heading).toBeVisible();
 
-  await filter.selectOption('Intent and scope');
-  await expect(count).toHaveText('No matching rules');
-  await expect(count).toBeVisible();
-  await expect(picker).toBeVisible();
-  await expect(picker).toBeDisabled();
-  await expect(options).toHaveCount(0);
-  await expect(visibleDetails).toHaveCount(0);
+  async function checkMatch() {
+    await expect(count).toHaveText('1 rule');
+    await expect(picker).toBeEnabled();
+    await expect(options).toHaveCount(1);
+    await expect(picker).toHaveValue(ns02.id);
+    await expect(visibleDetails).toHaveCount(1);
+    await expect(heading).toBeVisible();
+  }
 
-  await search.focus();
+  async function changeFamily(key, family) {
+    await page.keyboard.press(key);
+    await expect(filter).toHaveValue(family);
+    await expect(search).toHaveValue('ns02');
+    await expect(count).toBeVisible();
+    await expect(picker).toBeVisible();
+    if (family === ns02.family) {
+      await checkMatch();
+    } else {
+      await expect(count).toHaveText('No matching rules');
+      await expect(picker).toBeDisabled();
+      await expect(options).toHaveCount(0);
+      await expect(visibleDetails).toHaveCount(0);
+    }
+    await checkFocus(filter, outlineStyle);
+  }
+
+  await checkFocus(search, outlineStyle);
+  await page.keyboard.type('ns02');
+  await checkMatch();
   await page.keyboard.press('Tab');
   await checkFocus(filter, outlineStyle);
+  await expect(filter).toHaveValue('');
+  await changeFamily('ArrowDown', 'Intent and scope');
+  await changeFamily('ArrowDown', ns02.family);
+  await changeFamily('ArrowUp', 'Intent and scope');
   await page.keyboard.press('Tab');
   await checkFocus(page.getByRole('button',{name:'Reset filters'}), outlineStyle);
   await page.keyboard.press('Enter');

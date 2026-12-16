@@ -2,9 +2,10 @@
 export default class RequiredChecks {
   onBegin(config, suite) { this.tests = suite.allTests(); }
   onEnd() {
-    const required = new Set(['offline navigation 320','offline navigation 1280',
-      'offline host isolation 320','offline host isolation 1280',
-      'site navigation 320','site navigation 1280','deep link, exact brief and portable files']);
+    const required = new Set([320, 1280].flatMap(width => [
+      `offline navigation ${width}`, `offline keyboard family ${width}`, `offline host isolation ${width}`,
+      `site navigation ${width}`, `site keyboard family ${width}`, `deep link, exact brief and portable files ${width}`,
+    ]));
     for (const test of this.tests) {
       if (test.outcome() === 'expected' && test.expectedStatus === 'passed') required.delete(test.title);
     }
