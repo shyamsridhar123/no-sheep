@@ -4,6 +4,7 @@
 
 Target: **v0.1.0**. Development build only; no tag or published bundle.
 
+- PR checks read only applicable instruction paths so unrelated non-UTF-8 names do not invalidate evidence (NS-507).
 - PR checks independently verify packet and catalog hashes (NS-507). The PR number stays local because the consent ID does not cover it (NS-509). The static download includes the standalone explorer's linked Markdown fallback (#11, #16).
 - Local `--base` now rejects shallow history like PR review; `--staged` still works. PR questions must point to added lines (NS-507). Verification and monitoring reject linked evidence destinations (#17).
 - The PR check compares both packets with Git's unique merge base, files, patch and scoped instruction identities (NS-507). CLI questions now require a bundled rule before using the question budget (NS-508). No change to candidate membership.
@@ -28,7 +29,7 @@ The [backlog](BACKLOG.md#roadmap) owns detailed acceptance. These checks track r
 
 - [x] ADR-002 accepted for implementation on December 16, 2026, with a topic-branch push authorized separately from release.
 - [ ] Repeat [NS-501–506](BACKLOG.md#developer-tool) against the final release candidate. Development rehearsal is not release or pilot sign-off.
-- [ ] Confirm the P0 contract and workflows (#1–5, #14) with maintainer review.
+- [x] Maintainer confirmed the P0 contract and workflows (#1–5, #14) on December 16, 2026.
 - [ ] Verify #15 → #11 → #16 → #17 in a clean checkout and reconcile the independent build reviews. Hosted checks run after the authorized branch push, before merge.
 - [x] ADR-003 accepted for one experimental v0.1.0 decision on December 16, 2026.
 - [ ] #7: obtain blinded human maintainer reviews and measured effort, **or** record explicit maintainer acceptance of a new [ADR-003 comparison](docs/adr/003-experimental-agent-review.md) for experimental v0.1.0 only. Never mark the human criterion met by agents.

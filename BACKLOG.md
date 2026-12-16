@@ -114,7 +114,8 @@ Apply the four questions in [the vision issue](https://github.com/shyamsridhar12
 ### NS-511 · P0 release · Reconcile evidence without waiving gates
 
 - [x] Account for all twelve candidates and flag missing exposure and unresolved decisions. [Check worksheet coverage](tests/drift.test.mjs) without promoting rules.
-- [ ] Confirm #1–5 and #14, then obtain maintainer acceptance of the new blinded comparison with measured effort under [ADR-003](docs/adr/003-experimental-agent-review.md). The original #7 human review obligation remains open.
+- [x] Maintainer confirmed the technical prerequisites for #1–5 and #14 on December 16, 2026.
+- [ ] Obtain maintainer acceptance of the new blinded comparison with measured effort under [ADR-003](docs/adr/003-experimental-agent-review.md). The original #7 human review obligation remains open.
 - [ ] Reconcile all rule decisions (#8), verify exceptions (#9) and check the user bundle (#12, also needs #11). Require the remaining [release gates](CHANGELOG.md#release-gates) and independent approval.
 
 **Evidence:** [Twelve-rule worksheet and named responsibilities](docs/release/0.1.0-readiness.md). The maintainer accepted ADR-003 on December 16, 2026, for experimental v0.1.0 evidence only. Do not count prior simulations.
