@@ -26,7 +26,14 @@ fn main() {
     }
     let dir = exe.parent().unwrap();
     assert!(!env::current_dir().unwrap().starts_with(dir.join("repo")));
-    assert!(!env::vars_os().any(|(k,_)| k.to_string_lossy().starts_with("GIT_")));
+    assert_eq!(env::var_os("HOME").as_deref(), Some(dir.as_os_str()));
+    for (key, _) in env::vars_os() {
+        let key = key.to_string_lossy();
+        assert!(!key.starts_with("GIT_"));
+        for excluded in ["PWD", "OLDPWD", "INIT_CWD"] {
+            assert!(!key.eq_ignore_ascii_case(excluded));
+        }
+    }
     let args:Vec<_>=env::args().collect();
     let pair=|a:&str,b:&str| args.windows(2).any(|p| p==[a,b]);
     if name=="codex" {assert!(pair("--sandbox", "read-only") && pair("--disable", "shell_tool"));}
@@ -137,6 +144,9 @@ impl Repo {
 
     fn review(&self, args: &[&str], ci: Option<&str>, code: i32) -> Value {
         let mut cmd = self.command(CLI);
+        for key in ["pWd", "OldPwd", "Init_Cwd", "PWD", "OLDPWD", "INIT_CWD"] {
+            cmd.env(key, self.0.join("repo"));
+        }
         if let Some(key) = ci {
             cmd.env(key, "true");
         }

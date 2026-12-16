@@ -86,11 +86,8 @@ pub fn request(client: &str, packet: &Value) -> Result<Vec<u8>, String> {
     let mut cmd = Command::new(exe);
     cmd.args(args).current_dir(&cwd);
     for (key, _) in env::vars_os() {
-        if key
-            .to_string_lossy()
-            .to_ascii_uppercase()
-            .starts_with("GIT_")
-        {
+        let name = key.to_string_lossy().to_ascii_uppercase();
+        if name.starts_with("GIT_") || matches!(name.as_str(), "PWD" | "OLDPWD" | "INIT_CWD") {
             cmd.env_remove(key);
         }
     }
