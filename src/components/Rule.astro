@@ -1,0 +1,22 @@
+---
+import catalog from '../../anti-slop-catalog.json';
+const {rule} = Astro.props;
+const slug = rule.id.toLowerCase();
+const refs = new Set(rule.patternIds.flatMap(id => catalog.patterns.find(p => p.id === id)!.sourceIds));
+const sources = [...refs].map(id => catalog.sources.find(s => s.id === id)!);
+---
+<article class="rule" id={slug} data-rule={rule.id}>
+  <div class="kicker"><a href={'/rules/#'+slug}>{rule.id}</a>　/　{rule.family}</div>
+  <h2>{rule.title}</h2>
+  <p>{rule.context}</p>
+  <div class="samples">
+    {['before','after'].map(key => <div><strong>{key === 'before' ? 'Before' : 'After'}</strong><pre><code>{rule[key]}</code></pre></div>)}
+  </div>
+  <p>{rule.reasoning}</p>
+  <p class="exception"><strong>Keep it when · </strong>{rule.exception}</p>
+  <p><strong>Prevent · </strong>{rule.prevention}</p>
+  <p><strong>Simplify · </strong>{rule.remediation}</p>
+  <p><strong>Tool support · </strong>{rule.automation}</p>
+  <p><strong>Patterns · </strong>{rule.patternIds.map(id => <a style="margin-right:.6em" href={'/guide/#'+id.toLowerCase()}>{id}</a>)}</p>
+  <div class="sources">{sources.map(source => <a href={source.url}>{source.label}</a>)}</div>
+</article>

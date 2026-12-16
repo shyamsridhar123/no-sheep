@@ -27,3 +27,15 @@ npm run test:offline
 ```
 
 After an intentional catalog or `src/filter.js` change, run `npm run refresh:offline`, review the diff and repeat the checks. Check mode never writes. Refresh replaces the catalog projection and shared filter, preserving the separately curated Antithesis inventory. A second refresh must be byte-identical. The check does not certify the freshness of the research inventory.
+
+## Documentation · NS-406
+
+```sh
+npm ci
+npx playwright install chromium
+npm run build
+npm run test:site
+npm run preview
+```
+
+Use the production preview at `http://127.0.0.1:4387/` (stop with Ctrl+C). Stop an existing preview before testing. Starlight supplies navigation, MDX and a local search index. The Markdown processor renders selected guide sections at build time; the brief remains selectable without JavaScript. One Preact island handles explorer controls only. `src/components/Rule.astro` renders the same catalog details at `/rules/#ns02` and `/explorer/`. Source links are checked as targets, not fetched. The static output in `dist/` is not a release bundle. No hosting URL or sitemap is configured.
