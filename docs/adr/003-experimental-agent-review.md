@@ -1,18 +1,18 @@
 # ADR-003 · Independent agent review for an experimental v0.1.0
 
-**Proposed · December 16, 2026 · Not in force.** The [current release gates](../../CHANGELOG.md#release-gates) still require blinded human maintainer reviews. Keep `0.1.0-dev` and the [NS-511 hold](../release/0.1.0-readiness.md). This draft does not authorize a pilot, model disclosure, rule promotion, merge, tag or publication.
+**Accepted · December 16, 2026.** The maintainer approved the one-time experimental v0.1.0 pilot protocol below. This changes only the external reviewer evidence allowed for [#7](../../BACKLOG.md#ns-301), not the [remaining gates](../../CHANGELOG.md#release-gates). Keep `0.1.0-dev` and the [NS-511 hold](../release/0.1.0-readiness.md). Acceptance does not authorize arbitrary disclosure, rule promotion, merge, tag or publication.
 
 ## Context
 
 Human reviewers are unavailable for the current pilot. The [previous protocol](../../PILOT.md#second-round--protocol-before-launch) produced useful counterexamples, but simulated assessments cannot establish human effort. An interrupted arm can pass every check on a partial patch; an absent arm can look like a correct no-op. Neither is a completed submission. A green toolchain cannot settle these questions.
 
-## Proposed decision
+## Decision
 
 For **one experimental v0.1.0 decision on Linux and Windows only**, allow a separately identified experimental evidence record in place of [#7](../../BACKLOG.md#ns-301)’s external maintainer verdicts and human review minutes. Two independent agent assessments per submission and measured agent review time would be required instead. Human verdicts and minutes remain **unmeasured**, not zero. Do not close the original human-review requirement as fulfilled. Do not waive measured PDD effort.
 
 The No-Sheep maintainer, not an agent, decides whether this evidence permits proceeding to #8. Keep [ADR-001](../../BACKLOG.md#adr-001--tooling-and-documentation), [ADR-002](002-developer-tool.md), [PDD](../../BACKLOG.md#ns-104), independent maintainer approval before merge, and release-owner clearance unchanged. The experiment adds no runtime integration. CI stays model-free.
 
-## Protocol if accepted
+## Experimental protocol
 
 1. **Freeze before launch.** Confirm #1–5 and #14. Obtain permission for each repository, data recipient and model use. Register a new round with at least six previously unused tasks across two repositories and two languages, including a bug, a feature and a justified no-op. Pin the base commits, task texts, non-goals, protected behavior, counterexamples, checks, tools, locks, model versions, reasoning settings, [rubric](../../PILOT.md#release-rubric--set-before-attempts), brief digest, review assignments and stopping rules. Keep the plan and evaluator key out of both arms. Do not reclassify or pool earlier rounds.
 2. **Pair the work.** Use fresh isolated copies and sessions, alternating which condition starts first. Each pair gets identical inputs, access, independent checks and a 20-minute limit per arm. Only the guided arm receives the portable brief. Preserve both diffs, explicit empty patches, test outputs, failures, interruptions and timeouts. Never silently rerun or replace an attempt.
@@ -37,6 +37,6 @@ Waiting for human reviewers remains the default and is necessary for claims abou
 
 ## Migration and rollback
 
-Record explicit maintainer acceptance, date and scope in a separate reviewed change **before** starting. In that change, cross-reference the narrow exception in the checklist, NS-511 worksheet, backlog and contributor instructions; preserve the frozen pilot, historical evidence and original #7 obligation. Keep the decision record separate from blinded packets. Follow [change control](../../CONTRIBUTING.md#change-control--v010) for any subsequent candidate.
+The acceptance record above and the linked release checklist, NS-511 worksheet, backlog and contributor instructions define the narrow exception. Preserve the frozen pilot, historical evidence and original #7 obligation. Keep the decision record separate from blinded packets. Follow [change control](../../CONTRIBUTING.md#change-control--v010) for any subsequent candidate.
 
 The exception expires when the release owner records the final v0.1.0 go/no-go or withdraws it, whichever comes first. The evidence is valid only for that decision and the tested guidance. Rebuilds and merged-SHA retests must recheck artifact provenance and behavior. If the guidance, evaluated behavior or protocol changes materially, hold and require a new frozen comparison before proceeding. If evidence is invalidated, stop promotion, restore the human protocol and hold affected rules. Preserve dissent and prior records. Revert scoped policy changes newest first and reverify. If already published, withdraw the affected bundle and issue a separately approved correction without moving a tag. Later releases inherit no exception.

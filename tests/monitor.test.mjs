@@ -102,6 +102,8 @@ for (const fail of ['', 'verification']) {
         '--disable', 'apps', '--disable', 'plugins', '--disable', 'memories', '--disable', 'multi_agent',
         '--disable', 'shell_tool', '--color', 'never', '-']);
       assert.ok(call.input.includes(snapshot));
+      assert.match(call.input, /ADR-003 is accepted only for experimental v0.1.0 pilot evidence/);
+      assert.doesNotMatch(call.input, /ADR-003 only as a proposal/);
       assert.ok(call.input.includes('README.md:1 Committed text\nREADME.md:2 [embedded data omitted]'));
       assert.equal(call.input.includes('src/lib.rs:1 Source'), role !== 'release');
       assert.equal(call.input.includes('docs/adr/003-experimental-agent-review.md:1 Source'), role !== 'verification');

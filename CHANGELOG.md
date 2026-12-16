@@ -6,7 +6,7 @@ Target: **v0.1.0**. Development build only; no tag or published bundle.
 
 - The standalone explorer no longer imports or exports host widget state. Tab enters the selected panel directly; arrows switch tabs. Browser checks now exercise keyboard-only search entry on the site (#11, #16).
 - Verification, packaging and monitoring reject Git index flags that hide tracked changes. Browser checks run separately from the developer preview (#17).
-- Proposed [ADR-003](docs/adr/003-experimental-agent-review.md) for independent agent assessment of one experimental v0.1.0 pilot. No change to release gates or approval status.
+- Accepted [ADR-003](docs/adr/003-experimental-agent-review.md) for one new experimental v0.1.0 pilot. It changes the external review evidence allowed for #7, not release authority.
 - Hardened checkout and Cargo host selection, isolated advisory sessions and stripped directory hints from reviewer launches (#17, NS-509). Added keyboard and empty-filter recovery checks for both explorers (#11, #16). Verification now checks [worksheet coverage](docs/release/0.1.0-readiness.md) separately from approval (NS-511).
 - Added [read-only PR parity](.github/workflows/pr-evidence.yml), JS/TS rethrow and repeated-comment questions, and one explicitly authorized Codex or Claude Code review with no automatic fallback (NS-507–509). Base-tip binding changes packet identities; regenerate pending packets before submitting decisions.
 - Added cross-version client removal, revision-bound development archives, extraction controls and a Linux and Windows CI matrix (NS-510). [All twelve release decisions](docs/release/0.1.0-readiness.md) remain on hold (NS-511).
@@ -26,7 +26,8 @@ The [backlog](BACKLOG.md#roadmap) owns detailed acceptance. These checks track r
 - [ ] Repeat [NS-501–506](BACKLOG.md#developer-tool) against the final release candidate. Development rehearsal is not release or pilot sign-off.
 - [ ] Confirm the P0 contract and workflows (#1–5, #14) with maintainer review.
 - [ ] Verify #15 → #11 → #16 → #17 in a clean checkout and reconcile the independent build reviews. Hosted checks run after the authorized branch push, before merge.
-- [ ] #7: obtain blinded maintainer reviews and resolve missing effort evidence. Agent simulations and interrupted trials are not human approval.
+- [x] ADR-003 accepted for one experimental v0.1.0 decision on December 16, 2026.
+- [ ] #7: obtain blinded human maintainer reviews and measured effort, **or** record explicit maintainer acceptance of a new [ADR-003 comparison](docs/adr/003-experimental-agent-review.md) for experimental v0.1.0 only. Never mark the human criterion met by agents.
 - [ ] #8: reconcile all twelve candidate rules against the [pilot rubric](PILOT.md), resolve harmful findings and synchronize every shipped view. No blanket keep decision.
 - [ ] #9: verify module-specific exceptions, nearby counterexamples and precedence after #8.
 - [ ] #12: verify clean enable → change → review → removal on both Codex and Claude Code, versioned archive contents, provenance, links and standalone offline use after #8, #9 and #11. Do not reuse an old local ZIP.
