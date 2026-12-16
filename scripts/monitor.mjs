@@ -5,6 +5,8 @@ import { join } from 'node:path';
 
 // Advisory only. Keep model calls out of CI and never run them on untrusted PRs.
 if (process.env.CI || process.env.GITHUB_ACTIONS) throw Error('Local reviews only');
+// Read the actual commit, never a local replacement object.
+process.env.GIT_NO_REPLACE_OBJECTS = '1';
 const git = (...args) => execFileSync('git', args, {encoding:'utf8'}).trim();
 const snapshot = readFileSync('.monitor/build.json','utf8');
 const build = JSON.parse(snapshot);

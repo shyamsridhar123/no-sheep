@@ -12,7 +12,7 @@ use std::{
 
 const USAGE: &str = "usage: no-sheep init | verify | explain <rule-id> | check <catalog-path>\n       no-sheep review (--staged | --base <ref>) [--intent <request>] [--json]";
 const BRIEF: &[u8] = include_bytes!("../no-sheep-agent.md");
-const MAX_GIT_BYTES: u64 = 1024 * 1024;
+const MAX_GIT_BYTES: u64 = 2 * 1024 * 1024;
 
 fn read_git_output(reader: impl Read) -> Result<String, String> {
     let mut bytes = Vec::new();
@@ -21,7 +21,7 @@ fn read_git_output(reader: impl Read) -> Result<String, String> {
         .read_to_end(&mut bytes)
         .map_err(|e| e.to_string())?;
     if bytes.len() as u64 > MAX_GIT_BYTES {
-        return Err("Git output exceeds 1 MiB; narrow the change".into());
+        return Err("Git output exceeds 2 MiB; narrow the change".into());
     }
     String::from_utf8(bytes).map_err(|_| "Git output is not UTF-8".into())
 }
@@ -36,6 +36,7 @@ fn git(args: &[&str]) -> Result<String, String> {
         ])
         .args(args)
         .env_remove("GIT_DIFF_OPTS")
+        .env("GIT_NO_REPLACE_OBJECTS", "1")
         .env("GIT_NO_LAZY_FETCH", "1")
         .env("GIT_ALLOW_PROTOCOL", "")
         .stdin(Stdio::null())
@@ -158,7 +159,7 @@ fn git_output_never_silently_truncates() {
         if len <= MAX_GIT_BYTES {
             assert_eq!(result.unwrap(), "x".repeat(len as usize));
         } else {
-            assert!(result.unwrap_err().contains("1 MiB"));
+            assert!(result.unwrap_err().contains("2 MiB"));
         }
     }
     assert!(read_git_output(&[0xff][..]).is_err());

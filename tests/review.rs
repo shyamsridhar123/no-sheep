@@ -418,3 +418,38 @@ fn ambiguous_base_never_turns_a_branch_diff_into_no_changes() {
         "no_changes"
     );
 }
+
+#[test]
+fn replacement_objects_cannot_mask_committed_changes() {
+    let repo = Repo::new();
+    repo.write("app/view", "first\n");
+    let base = repo.commit();
+    repo.write("app/view", "updated\n");
+    repo.write("app/AGENTS.md", "format totals\n");
+    let head = repo.commit();
+    let actual = repo.packet("", &["--base", &base]);
+    repo.git(&["replace", &head, &base]);
+    assert!(repo.git(&["diff", &base, "HEAD"]).is_empty());
+    assert_eq!(repo.packet("", &["--base", &base]), actual);
+    assert_eq!(repo.packet("", &["--staged"])["status"], "no_changes");
+}
+
+#[test]
+fn staged_packet_identifies_the_reviewed_index_without_creating_one() {
+    let repo = Repo::new();
+    assert_eq!(repo.packet("", &["--staged"])["status"], "no_changes");
+    assert!(!repo.0.join(".git/index").exists());
+    repo.write("app/view", "first\n");
+    repo.git(&["add", "app/view"]);
+    let before = repo.packet("app", &["--staged"]);
+    assert_eq!(
+        before["indexFingerprint"],
+        repo.git(&["hash-object", "--no-filters", ".git/index"])
+    );
+    repo.write("app/AGENTS.md", "updated\n");
+    repo.git(&["add", "app/AGENTS.md"]);
+    assert_ne!(
+        repo.packet("app", &["--staged"])["indexFingerprint"],
+        before["indexFingerprint"]
+    );
+}
