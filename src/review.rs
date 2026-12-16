@@ -83,7 +83,7 @@ pub struct Review<'a> {
     json: bool,
     result: Option<&'a Path>,
     event: Option<&'a Path>,
-    reviewer: Option<&'a str>,
+    reviewer: Option<(&'a str, &'a str)>,
 }
 
 impl<'a> Review<'a> {
@@ -96,7 +96,7 @@ impl<'a> Review<'a> {
         let mut json = false;
         let mut result = None;
         let mut reviewer = None;
-        let mut consent = false;
+        let mut consent = None;
         let value = |s: &'a OsString| {
             s.to_str()
                 .filter(|s| !s.starts_with("--") && !s.trim().is_empty())
@@ -108,7 +108,7 @@ impl<'a> Review<'a> {
                 "--base" if base.is_none() => base = Some(value(args.next()?)?),
                 "--intent" if intent.is_none() => intent = Some(value(args.next()?)?),
                 "--result" if result.is_none() => result = Some(Path::new(value(args.next()?)?)),
-                "--allow-disclosure" if !consent => consent = true,
+                "--allow-disclosure" if consent.is_none() => consent = Some(value(args.next()?)?),
                 "--reviewer" if reviewer.is_none() => {
                     reviewer =
                         Some(value(args.next()?).filter(|s| matches!(*s, "codex" | "claude"))?)
@@ -117,12 +117,14 @@ impl<'a> Review<'a> {
                 _ => return None,
             }
         }
-        if consent != reviewer.is_some() || (consent && (result.is_some() || intent.is_none())) {
+        if consent.is_some() != reviewer.is_some()
+            || (consent.is_some() && (result.is_some() || intent.is_none()))
+        {
             return None;
         }
         (u8::from(staged) + u8::from(base.is_some()) + u8::from(event.is_some()) == 1).then_some(
             Self {
-                reviewer,
+                reviewer: reviewer.zip(consent),
                 event,
                 base,
                 intent,
@@ -187,9 +189,15 @@ impl<'a> Review<'a> {
         let empty = change.files.is_empty();
         let response = if let Some(path) = self.result {
             Some(input(path, "review result")?)
-        } else if let Some(client) = self.reviewer
+        } else if let Some((client, consent)) = self.reviewer
             && !empty
         {
+            if consent != "current" && packet["evidenceId"] != consent {
+                return Err(
+                    "disclosure ID does not match the current packet; inspect again before sending"
+                        .into(),
+                );
+            }
             let bytes = crate::reviewer::request(client, &packet)?;
             // The selected refs, instructions, or index can move while a client runs.
             let (current, _) = self.collect()?;
@@ -202,7 +210,7 @@ impl<'a> Review<'a> {
         };
         let text = if let Some(bytes) = response {
             let mut report = crate::decision::validate(&bytes, &packet, &change)?;
-            if let Some(client) = self.reviewer {
+            if let Some((client, _)) = self.reviewer {
                 // Tool-free reviewers can propose checks, not supply observations.
                 if report["findings"]
                     .as_array()

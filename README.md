@@ -44,10 +44,15 @@ Expect `"status":"ask"`. Validation checks the response against the packet, not 
 
 First inspect the packet locally. **Only if you are allowed to share it**, select one trusted, signed-in client on PATH. The following sends the intent, selected patch, instruction paths and IDs, local questions and portable guidance to that client. Its configured provider may receive the data and charge for usage.
 
-```sh
-no-sheep review --staged --intent "Format totals without changing history" --json
-no-sheep review --staged --intent "Format totals without changing history" --reviewer codex --allow-disclosure --json
+```powershell
+$intent = 'Format totals without changing history'
+$preview = no-sheep review --staged --intent $intent --json | ConvertFrom-Json -AsHashtable
+$preview.patch
+# After inspection, bind consent to this exact packet:
+no-sheep review --staged --intent $intent --reviewer codex --allow-disclosure $preview.evidenceId --json
 ```
+
+For one-step use, `--allow-disclosure current` explicitly authorizes the selection **at invocation time**, without checking a prior preview. Prefer the ID when inspecting first.
 
 Substitute `claude` for `codex` to use Claude Code. Each invocation needs its own consent. Missing context can yield `ask`. A failed client or a changed packet cannot become a clean review. For sensitive work, stay with local evidence and a file-based response. See [reviewer boundaries](CONTRIBUTING.md#explicit-reviewer--ns-509).
 

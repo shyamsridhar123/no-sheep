@@ -155,8 +155,8 @@ impl Repo {
     }
 }
 
-fn approved(client: &str) -> [&str; 5] {
-    ["--intent", INTENT, "--reviewer", client, ALLOW]
+fn approved(client: &str) -> [&str; 6] {
+    ["--intent", INTENT, "--reviewer", client, ALLOW, "current"]
 }
 
 #[test]
@@ -189,14 +189,16 @@ fn ns509_usage_errors_never_launch_a_reviewer() {
     let repo = Repo::staged();
     for args in [
         &["--reviewer", "codex", "--intent", INTENT][..],
-        &["--reviewer", "claude", ALLOW],
-        &["--intent", INTENT, ALLOW],
+        &["--reviewer", "claude", ALLOW, "current"],
+        &["--reviewer", "codex", "--intent", INTENT, ALLOW],
+        &["--intent", INTENT, ALLOW, "current"],
         &[
             "--intent",
             INTENT,
             "--reviewer",
             "codex",
             ALLOW,
+            "current",
             "--result",
             "result.json",
         ],
@@ -251,4 +253,18 @@ fn ns509_rejects_bad_responses_and_index_drift_without_retry() {
             );
         }
     }
+}
+
+#[test]
+fn ns509_pinned_consent_is_checked_before_launch() {
+    let repo = Repo::staged();
+    let packet = repo.review(&["--intent", INTENT], None, 0);
+    let mut args = approved("codex");
+    args[5] = packet["evidenceId"].as_str().unwrap();
+    repo.stage("new private change\n", "repo/.git/index");
+    repo.review(&args, None, 1);
+    assert!(!repo.0.join("calls").exists());
+    let current = repo.review(&["--intent", INTENT], None, 0);
+    args[5] = current["evidenceId"].as_str().unwrap();
+    assert_eq!(repo.review(&args, None, 0)["status"], "ask");
 }
