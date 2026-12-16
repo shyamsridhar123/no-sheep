@@ -51,8 +51,7 @@ for (const width of [320, 1280]) {
       await page.goto('/review/');
       await expect(page.locator('main')).toContainText('saveRecentOrder');
       const guide = readFileSync('anti-slop-field-guide.md','utf8').replaceAll('\r\n','\n');
-      const recipes = ['ns04','ns03','ns05','ns06','ns09'];
-      const diffs = recipes.map(id => {
+      const recipes = ['ns04','ns03','ns05','ns06','ns09'].map(id => {
         const section = guide.split(`<a id="${id}">`)[1].split('<a id=')[0];
         const diff = section.split('```diff\n')[1].split('```')[0];
         const rule = catalog.framework.rules.find(rule => rule.id.toLowerCase() === id);
@@ -60,13 +59,17 @@ for (const width of [320, 1280]) {
           const lines = diff.trimEnd().split('\n').filter(line => line.startsWith(marker) || line.startsWith(' '));
           expect(lines.map(line => line.slice(1)).join('\n'),id).toBe(rule[key]);
         }
-        return diff.trimEnd();
+        const caller = section.split('**Caller check** ')[1].split('\n')[0].replaceAll('`','');
+        return {caller, exception:rule.exception, diff:diff.trimEnd()};
       });
       const main = page.locator('main');
-      await expect(main.getByText('Caller check', {exact:true})).toHaveCount(recipes.length);
-      await expect(main.getByText('Keep it when justified', {exact:true})).toHaveCount(recipes.length);
-      const rendered = await main.locator('pre code').allTextContents();
-      expect(rendered.slice(-recipes.length).map(text => text.trimEnd())).toEqual(diffs);
+      for (const [label, key] of [['Caller check','caller'],['Keep it when justified','exception']]) {
+        const labels = page.getByText(label, {exact:true}).filter({visible:true});
+        await expect(main.locator('p:visible').filter({has:labels})).toHaveText(
+          recipes.map(recipe => `${label} ${recipe[key]}`), {useInnerText:true});
+      }
+      const rendered = await main.locator('pre code:visible').allInnerTexts();
+      expect(rendered.slice(-recipes.length).map(text => text.trimEnd())).toEqual(recipes.map(recipe => recipe.diff));
     });
   });
 }
