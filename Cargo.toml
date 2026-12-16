@@ -11,3 +11,7 @@ serde_json = "1"
 [[test]]
 name = "catalog"
 path = "tests/catalog.rs"
+
+[[test]]
+name = "setup"
+path = "tests/setup.rs"
