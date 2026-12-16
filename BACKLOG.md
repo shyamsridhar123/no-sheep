@@ -83,9 +83,15 @@ Apply the four questions in [the vision issue](https://github.com/shyamsridhar12
 
 ## Delivery and marketing north star
 
-Use [Bright Factory Framework (BFF)](https://aiappsgbb.github.io/bff/) as the model: teach the idea through one interaction, offer a [guided start](https://aiappsgbb.github.io/bff/get-started/) and [playbooks](https://aiappsgbb.github.io/bff/playbooks/), and let a teammate [present the same story](https://aiappsgbb.github.io/bff/present/).
+[Bright Factory Framework (BFF)](https://aiappsgbb.github.io/bff/) gives a visitor something to try before asking them to read the framework. A rule index alone cannot show why the same line is waste in one change and necessary in another. Borrow the path from example to action, not the autonomy levels.
 
-Make [the existing static site](#ns-406) the primary way to discover and share No-Sheep. Developers take [the brief](no-sheep-agent.md) into their editor. Keep the Markdown guide and [offline explorer](anti-slop-explorer.html) usable without the site.
+| BFF pattern | How No-Sheep uses it |
+| --- | --- |
+| Interactive autonomy dimmer | [Change the caller context](#ns-601), not the rule. Keep the order diff in view so the effect of a new requirement is visible. |
+| [Guided start](https://aiappsgbb.github.io/bff/get-started/) and [playbooks](https://aiappsgbb.github.io/bff/playbooks/) | [Start from the work in hand](#ns-602): a request, a diff or a team trial. Take instructions into the repo instead of sending code to a site. |
+| [Presenter view](https://aiappsgbb.github.io/bff/present/) | [Ask a team to make the call](#ns-603), then reveal the check. A shared step must explain itself without the speaker. |
+
+Make [the NS-406 static site](#ns-406) the primary way to discover and share No-Sheep. Developers take [the brief](no-sheep-agent.md) into their editor. Keep the Markdown guide and [offline explorer](anti-slop-explorer.html) usable without the site.
 
 **Success means a first useful decision.** From a shared link, a developer can apply the brief to a real diff and show which caller check supports removing or keeping code, or which fact is missing. Visits, copies and lines deleted alone do not count.
 
@@ -95,7 +101,7 @@ Proof-Driven Development (PDD) is mandatory for every backlog item, including ne
 
 ## Roadmap
 
-**Execution order:** [Developer tool P0](#developer-tool) first. The following supporting tracks retain their original priorities and dependencies. See [local v0.1.0 progress and release gates](CHANGELOG.md) and [contributor verification](CONTRIBUTING.md). Milestones 1–5 mirror 16 GitHub delivery issues and their sign-off checklists. Milestone 6 contains **local proposals only**, not new GitHub issues or v0.1.0 release gates. An open box is not a passing result.
+**Execution order:** [Developer tool P0](#developer-tool) first. The following supporting tracks retain their original priorities and dependencies. See [local v0.1.0 progress and release gates](CHANGELOG.md) and [contributor verification](CONTRIBUTING.md). Milestones 1–5 mirror 16 GitHub delivery issues and their sign-off checklists. Milestone 6 tracks development work, not new GitHub issues or v0.1.0 release gates. An open box is not a passing result.
 
 | Milestone | Outcome | Work |
 | --- | --- | --- |
@@ -406,7 +412,9 @@ Catch drift between a valid catalog and stale published views before release. Ru
 
 **Prerequisites:** [NS-405](#ns-405), [NS-406](#ns-406), [NS-403](#ns-403).
 
-## 6 · Delivery and marketing · local proposals
+## 6 · Delivery and marketing
+
+Checks here record local implementation, not sign-off. See [how to rehearse the walkthrough](CONTRIBUTING.md#documentation--ns-406) and the [browser checks](tests/site.spec.js). The independent teammate walkthrough for NS-603 is still open.
 
 <a id="ns-601"></a>
 
@@ -414,8 +422,8 @@ Catch drift between a valid catalog and stale published views before release. Ru
 
 “You asked your agent to format the total. Why did it update order history?”
 
-- [ ] Show how No-Sheep helps developers simplify AI-generated code without losing behavior. Lead with **Try it on a change** and keep direct links to the brief, PDD, rules and explorer.
-- [ ] Instead of BFF’s autonomy dimmer, let readers change the caller context in the [NS01 order diff](anti-slop-field-guide.md#review). Show the proposed edit, the decision (**Remove**, **Keep** or **Ask**) and why. Use this annotated diff as the visual for the site, demo and link preview.
+- [x] Show how No-Sheep helps developers simplify AI-generated code without losing behavior. Lead with **Try it on a change** and keep direct links to the brief, PDD, rules and explorer.
+- [x] Instead of BFF’s autonomy dimmer, let readers change the caller context in the [NS01 order diff](anti-slop-field-guide.md#review). Show the proposed edit, the decision (**Remove**, **Keep** or **Ask**) and why. Use this annotated diff as the visual for the site, demo and link preview.
 
 **Required PDD acceptance** ([NS-104](#ns-104)) — Keep the formatter. Remove the history write on render, keep it once on open when required, and ask when the history contract is missing.
 
@@ -427,8 +435,8 @@ Catch drift between a valid catalog and stale published views before release. Ru
 
 ### NS-602 · P1 · Turn “Get started” into three task playbooks
 
-- [ ] From **Try it on a change**, ask “What are you working on?” Route a request to [Implement](anti-slop-field-guide.md#prevent), a diff to [Review only](anti-slop-field-guide.md#review), and a team trial to [the pilot plan](PILOT.md). Give each a direct link that skips the question.
-- [ ] Show inputs, a worked example, the check and when to stop. Let people copy the canonical brief or open its Markdown for an agent. Keep [Codex and Claude Code setup](#ns-404) optional; no diff upload or contributor setup.
+- [x] From **Try it on a change**, ask “What are you working on?” Route a request to [Implement](anti-slop-field-guide.md#prevent), a diff to [Review only](anti-slop-field-guide.md#review), and a team trial to [the pilot plan](PILOT.md). Give each a direct link that skips the question.
+- [x] Show inputs, a worked example, the check and when to stop. Let people copy the canonical brief or open its Markdown for an agent. Keep [Codex and Claude Code setup](#ns-404) optional; no diff upload or contributor setup.
 
 **Required PDD acceptance** ([NS-104](#ns-104)) — The author preserves interior spaces and stored names in the customer card example. The reviewer makes no edits and can return zero findings. A team gets a protocol, not a verdict.
 
@@ -440,8 +448,8 @@ Catch drift between a valid catalog and stale published views before release. Ru
 
 ### NS-603 · P1 · Let a teammate present No-Sheep from the site
 
-- [ ] Add **Present** to the homepage. Ask the audience whether to delete `saveRecentOrder`, reveal the changed requirement, then show the caller check. End with a link to review their own diff or plan a pilot.
-- [ ] Give each step a shareable link, keyboard navigation and a way back to the full example. Reuse the same guide and catalog content rather than maintaining a separate slide deck.
+- [x] Add **Present** to the homepage. Ask the audience whether to delete `saveRecentOrder`, reveal the changed requirement, then show the caller check. End with a link to review their own diff or plan a pilot.
+- [x] Give each step a shareable link, keyboard navigation and a way back to the full example. Reuse the same guide and catalog content rather than maintaining a separate slide deck.
 
 **Required PDD acceptance** ([NS-104](#ns-104)) — Someone opening the **Keep** step directly must see why removing the write would break history, even if they missed the talk.
 

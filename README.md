@@ -104,7 +104,7 @@ Download or clone the repository and open [anti-slop-explorer.html](anti-slop-ex
 
 **Available in the development checkout:** the [Rust CLI](#try-the-local-cli), the Markdown guide, copyable agent instructions, JSON catalog and standalone HTML explorer. No Rust or Node installation is needed for manual use. The 12 rules are candidates, not pilot-validated release decisions.
 
-The [backlog](BACKLOG.md#roadmap) separates the 16 GitHub delivery issues from [local delivery and marketing proposals](BACKLOG.md#delivery-and-marketing-north-star). The [pilot plan](PILOT.md) identifies six tasks across two repositories and records their starting behavior. The [evidence guidance](anti-slop-field-guide.md#evidence-budget) covers option interactions, scaling and concise reviews. Pilot runs are local; simulated reviews do not substitute for blinded human verdicts. [Release decisions](BACKLOG.md#ns-302) consider regressions first, then useful simplifications, false positives and effort. The pilot does not depend on the contributor tools.
+The [backlog](BACKLOG.md#roadmap) separates the 16 GitHub delivery issues from [delivery and marketing work](BACKLOG.md#delivery-and-marketing-north-star). The [pilot plan](PILOT.md) identifies six tasks across two repositories and records their starting behavior. The [evidence guidance](anti-slop-field-guide.md#evidence-budget) covers option interactions, scaling and concise reviews. Pilot runs are local; simulated reviews do not substitute for blinded human verdicts. [Release decisions](BACKLOG.md#ns-302) consider regressions first, then useful simplifications, false positives and effort. The pilot does not depend on the contributor tools.
 
 ### Local development · v0.1.0 · ADR-001
 
@@ -125,4 +125,4 @@ npm run verify
 npm run preview
 ```
 
-Open `http://127.0.0.1:4387/`. For independent architecture, verification and release assessments, see the [optional local monitor](CONTRIBUTING.md#independent-monitoring-pipeline). It uses model quota and cannot approve a release.
+Open `http://127.0.0.1:4387/`. Choose **Try it on a change** for the three playbooks or **Present** for the [team walkthrough](CONTRIBUTING.md#documentation--ns-406). For independent architecture, verification and release assessments, see the [optional local monitor](CONTRIBUTING.md#independent-monitoring-pipeline). It uses model quota and cannot approve a release.
