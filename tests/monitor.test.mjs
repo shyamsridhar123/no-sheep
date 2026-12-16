@@ -104,6 +104,7 @@ for (const fail of ['', 'verification']) {
       assert.ok(call.input.includes(snapshot));
       assert.ok(call.input.includes('README.md:1 Committed text\nREADME.md:2 [embedded data omitted]'));
       assert.equal(call.input.includes('src/lib.rs:1 Source'), role !== 'release');
+      assert.equal(call.input.includes('docs/adr/003-experimental-agent-review.md:1 Source'), role !== 'verification');
       assert.equal(call.input.includes('PILOT.md:3 Frozen criteria'), role === 'release');
       assert.doesNotMatch(call.input, /EVALUATOR_ONLY|PRIVATE_PAYLOAD|UNCOMMITTED_TEXT|private\.rs/);
     }
