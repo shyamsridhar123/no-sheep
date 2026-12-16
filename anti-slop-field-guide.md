@@ -63,7 +63,7 @@ The same distinction applies here. For a rule correction, start at `framework.ru
 
 ### How much proof is enough?
 
-[PDD is mandatory](BACKLOG.md#ns-104); eight steps do not require eight deliverables. These examples specify expected outcomes, not pilot observations.
+[PDD is mandatory](https://github.com/shyamsridhar123/no-sheep/issues/14); eight steps do not require eight deliverables. These examples specify expected outcomes, not pilot observations.
 
 | Stage | Typo | Compatibility feature | Critical retry |
 | --- | --- | --- | --- |
@@ -161,7 +161,7 @@ The [catalog](anti-slop-catalog.json) owns `framework.rules`. Each entry require
 
 **Lifecycle.** Before adding a rule, show why an existing exception or example cannot express it. Allocate the next unused number, include the pair and its references, remove any newly mapped pattern from exclusions, and check the guide and explorer together. Edit wording in place for the same decision; never renumber or recycle an ID. For retirement, preserve the old anchor and a historical record with the ID, reason, last example and successor if any. Reassign or explain any orphaned patterns. Keep historical entries out of current recommendations.
 
-For example, a hypothetical NS13 about unused export selectors would need a private CSV-only example and a public caller that requires format rejection. If review finds NS05 covers both, do not add NS13. If it had already shipped, retain NS13 as a historical pointer to NS05 and allocate NS14 next. The current rules remain candidates pending the [paired pilot](PILOT.md).
+For example, a hypothetical NS13 about unused export selectors would need a private CSV-only example and a public caller that requires format rejection. If review finds NS05 covers both, do not add NS13. If it had already shipped, retain NS13 as a historical pointer to NS05 and allocate NS14 next. The current rules remain candidates pending the [paired pilot](https://github.com/shyamsridhar123/no-sheep/issues/7).
 
 <a id="recipes"></a>
 

@@ -4,6 +4,7 @@
 
 Target: **v0.1.0**. Development build only; no tag or published bundle.
 
+- The downloadable guide links to the PDD and pilot issues instead of missing repository files (#16). The PR checker ignores inherited Git pathspec settings like the CLI (NS-507).
 - PR checks read only applicable instruction paths so unrelated non-UTF-8 names do not invalidate evidence (NS-507).
 - PR checks independently verify packet and catalog hashes (NS-507). The PR number stays local because the consent ID does not cover it (NS-509). The static download includes the standalone explorer's linked Markdown fallback (#11, #16).
 - Local `--base` now rejects shallow history like PR review; `--staged` still works. PR questions must point to added lines (NS-507). Verification and monitoring reject linked evidence destinations (#17).

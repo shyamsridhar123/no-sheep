@@ -223,3 +223,16 @@ test('NS-507 rejects a working catalog and CLI that agree but differ from the re
   const { run } = repo(t, 'sha1', true);
   assert.equal(run().status, 1);
 });
+
+test('NS-507 uses the same literal instruction paths under inherited Git pathspec settings', t => {
+  const { env, run } = repo(t);
+  const clean = run();
+  assert.equal(clean.status, 0);
+  for (const key of ['GIT_LITERAL_PATHSPECS','GIT_GLOB_PATHSPECS','GIT_NOGLOB_PATHSPECS','GIT_ICASE_PATHSPECS']) {
+    env[key] = '1';
+    const result = run();
+    delete env[key];
+    assert.equal(result.status, 0, key);
+    assert.equal(result.stdout, clean.stdout);
+  }
+});

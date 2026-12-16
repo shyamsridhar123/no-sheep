@@ -105,6 +105,17 @@ for (const width of [320, 1280]) {
       const response = await page.request.get('./anti-slop-field-guide.md');
       expect(response.ok()).toBe(true);
       expect((await response.body()).equals(readFileSync('anti-slop-field-guide.md'))).toBe(true);
+      const markdown = await response.text();
+      for (const [label, issue] of [['PDD is mandatory',14],['paired pilot',7]]) {
+        const target = markdown.split(`[${label}](`)[1]?.split(')')[0];
+        expect(target, label).toBe(`https://github.com/shyamsridhar123/no-sheep/issues/${issue}`);
+      }
+      // Check local companions without fetching external references or publishing evaluator notes.
+      for (const [, file] of markdown.matchAll(/\]\(([\w.-]+\.(?:md|html|json))(?:#[^)]*)?\)/g)) {
+        const companion = await page.request.get(new URL(file, response.url()).href);
+        expect(companion.ok(), file).toBe(true);
+        expect((await companion.body()).equals(readFileSync(file)),file).toBe(true);
+      }
       await page.goto('./explorer/');
       await expect(page.locator('#ns-rule')).toBeHidden();
       await expect(page.locator('article.rule:visible')).toHaveCount(catalog.framework.rules.length);
