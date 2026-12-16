@@ -56,7 +56,7 @@ Download or clone the repository and open [anti-slop-explorer.html](anti-slop-ex
 
 **Available now:** the Markdown guide, copyable agent instructions, JSON catalog and standalone HTML explorer. No Rust or Node installation is needed for manual use. The 12 rules are candidates, not pilot-validated release decisions.
 
-The [backlog](BACKLOG.md#roadmap) covers 16 delivery issues. The [pilot plan](PILOT.md) identifies six tasks across two repositories and records their starting behavior. The [evidence guidance](anti-slop-field-guide.md#evidence-budget) covers option interactions, scaling and concise reviews. Pilot runs are local; simulated reviews do not substitute for blinded human verdicts. [Release decisions](BACKLOG.md#ns-302) consider regressions first, then useful simplifications, false positives and effort. The pilot does not depend on the contributor tools.
+The [backlog](BACKLOG.md#roadmap) separates the 16 GitHub delivery issues from [local delivery and marketing proposals](BACKLOG.md#delivery-and-marketing-north-star). The [pilot plan](PILOT.md) identifies six tasks across two repositories and records their starting behavior. The [evidence guidance](anti-slop-field-guide.md#evidence-budget) covers option interactions, scaling and concise reviews. Pilot runs are local; simulated reviews do not substitute for blinded human verdicts. [Release decisions](BACKLOG.md#ns-302) consider regressions first, then useful simplifications, false positives and effort. The pilot does not depend on the contributor tools.
 
 ### Local development · v0.1.0 · ADR-001
 
