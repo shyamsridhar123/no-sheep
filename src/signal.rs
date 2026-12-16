@@ -1,0 +1,568 @@
+//! Patch-local questions, not evidence of a contract or safe removal.
+use serde_json::{Value, json};
+
+const MAX_QUOTED_BYTES: usize = 160;
+
+pub fn questions(files: &[String], patch: &str) -> Vec<Value> {
+    let Some(diff) = patch.strip_prefix("diff --git ") else {
+        return Vec::new();
+    };
+    // Git supplies paths separately in patch order; don't tokenize quoted filenames.
+    let sections = diff.split("\ndiff --git ");
+    if sections.clone().count() != files.len() {
+        return Vec::new();
+    }
+    // A small patch can repeat many tiny calls. Don't displace existing NS04 questions.
+    let mut remaining = 32;
+    files
+        .iter()
+        .zip(sections)
+        .filter(|(path, _)| path.ends_with(".js") || path.ends_with(".ts"))
+        .flat_map(|(path, section)| in_file(path, section, &mut remaining).unwrap_or_default())
+        .collect()
+}
+
+fn range(raw: &str) -> Option<(usize, usize)> {
+    let (start, count) = raw.split_once(',').unwrap_or((raw, "1"));
+    let start: usize = start.parse().ok()?;
+    let count = count.parse().ok()?;
+    start.checked_add(count)?;
+    (start != 0 || count == 0).then_some((start, count))
+}
+
+fn new_side(hunk: &str) -> Option<(usize, Vec<&str>)> {
+    let (header, body) = hunk.split_once('\n')?;
+    let (old, new) = header
+        .strip_prefix('-')?
+        .split_once(" @@")?
+        .0
+        .split_once(" +")?;
+    let (_, old_count) = range(old)?;
+    let (start, count) = range(new)?;
+    let mut old_len = 0;
+    let mut lines = Vec::new();
+    for line in body.lines() {
+        match line.as_bytes().first()? {
+            // A replaced or moved function isn't necessarily new.
+            b'-' if line.contains("function") => return None,
+            b'-' => old_len += 1,
+            b' ' | b'+' => {
+                // An export in another hunk can expose this helper. Don't try to
+                // interpret module syntax, block comments or multiline strings.
+                if line.contains("export")
+                    || line.contains("/*")
+                    || line.contains("*/")
+                    || line.contains('`')
+                    || line.ends_with('\\')
+                {
+                    return None;
+                }
+                old_len += usize::from(line.starts_with(' '));
+                lines.push(line);
+            }
+            b'\\' if line == "\\ No newline at end of file" => (),
+            _ => return None,
+        }
+    }
+    (lines.len() == count && old_len == old_count).then_some((start, lines))
+}
+
+fn in_file(path: &str, section: &str, remaining: &mut usize) -> Option<Vec<Value>> {
+    let mut result = Vec::new();
+    let mut budget = *remaining;
+    for hunk in section.split("\n@@ ").skip(1) {
+        let (start, lines) = new_side(hunk)?;
+        for i in 0..lines.len() {
+            if !lines[i].starts_with('+') {
+                continue;
+            }
+            // Don't mistake a continued expression for a declaration or statement.
+            let previous = lines[..i].last().map_or("", |s| s[1..].trim());
+            if !previous.is_empty() && !previous.ends_with([';', ')', '}', '{']) {
+                continue;
+            }
+            if budget > 0
+                && !previous.starts_with("//")
+                && let Some(q) = around_call(path, start + i, &lines[i..])
+            {
+                result.push(q);
+                budget -= 1;
+                continue;
+            }
+            let Some((name, target, arg, last)) = wrapper(&lines[i..], path.ends_with(".ts"))
+            else {
+                continue;
+            };
+            // Only context lines can match; nearest first, earlier on a tie.
+            let nearby = i.saturating_sub(3)..(i + last + 4).min(lines.len());
+            let Some((j, call)) = nearby
+                .filter_map(|j| direct(lines[j], target).map(|call| (j, call)))
+                .min_by_key(|(j, _)| j.abs_diff(i + last / 2))
+            else {
+                continue;
+            };
+            result.push(json!({
+                "rule": "NS04", "path": path, "line": start + i,
+                "precedent": format!("{path}:{} {call}", start + j),
+                "question": format!("Does {name} provide a supported facade, transaction boundary or vendor adapter that callers need?"),
+                "cost": format!("Readers follow {name} to see the call to {target}."),
+                "alternative": format!("If private and only forwarding, consider calling {target}({arg}) directly."),
+                "preserve": "Keep supported imports, the receiver, argument, call count, result and error behavior.",
+                "check": format!("Check exports and callers of {name}. For success and failure, verify one call on the same receiver and the same result or error.")
+            }));
+        }
+    }
+    // Discarded files don't count against the patch limit.
+    *remaining = budget;
+    Some(result)
+}
+
+// Both shapes start with an addition immediately above a single unchanged call.
+fn around_call(path: &str, line: usize, lines: &[&str]) -> Option<Value> {
+    let [first, context, rest @ ..] = lines else {
+        return None;
+    };
+    let added = first.strip_prefix('+')?.trim();
+    let text = context.strip_prefix(' ')?.trim();
+    let is_try = added == "try {";
+    if text.len() > MAX_QUOTED_BYTES || (!is_try && added.strip_prefix("// ") != Some(text)) {
+        return None;
+    }
+    let stmt = text.strip_suffix(';').unwrap_or(text);
+    let rhs = stmt.strip_prefix("return ").unwrap_or(stmt);
+    let (target, _) = call(rhs.strip_prefix("await ").unwrap_or(rhs))?;
+    if matches!(
+        target,
+        "if" | "while" | "for" | "switch" | "with" | "return" | "throw" | "catch"
+    ) {
+        return None;
+    }
+    if is_try {
+        let binding = rethrow(rest)?;
+        return Some(json!({
+            "rule": "NS07", "path": path, "line": line + 2,
+            "precedent": format!("{path}:{} {text}", line + 1),
+            "question": "Does the caller rely on this layer for cleanup, recovery or translation to a specific error type?",
+            "cost": format!("Readers trace an extra handler that throws {binding} unchanged."),
+            "alternative": "If failures should propagate unchanged, keep the original statement without the try/catch.",
+            "preserve": "Keep the call count, result, await timing, error identity and any required cleanup or translation.",
+            "check": "Exercise success and failure. Verify one call, the same result and the exact error or rejection seen by the caller."
+        }));
+    }
+    // A following line could continue a semicolonless expression.
+    if !text.ends_with(';') && rest.first().is_some_and(|s| s[1..].trim() != "}") {
+        return None;
+    }
+    Some(json!({
+        "rule": "NS09", "path": path, "line": line,
+        "precedent": format!("{path}:{} {text}", line + 1),
+        "question": "Is this exact comment a required notice, public example or input to documentation tooling?",
+        "cost": "The comment repeats the next statement and can drift when the call changes.",
+        "alternative": "If it only repeats the call, omit the comment or explain the constraint instead.",
+        "preserve": "Keep the statement, required notices, public contracts and reasons for non-obvious behavior.",
+        "check": "Check notice requirements and generated documentation. Verify the executable statement is unchanged."
+    }))
+}
+
+fn rethrow<'a>(lines: &[&'a str]) -> Option<&'a str> {
+    let added = |i: usize| Some(lines.get(i)?.strip_prefix('+')?.trim());
+    let (binding, body) = added(0)?.strip_prefix("} catch (")?.split_once(") {")?;
+    if binding.len() > MAX_QUOTED_BYTES || !identifier(binding) {
+        return None;
+    }
+    let (body, end) = if body.is_empty() {
+        if added(2)? != "}" {
+            return None;
+        }
+        (added(1)?, 3)
+    } else {
+        (body.strip_suffix('}')?.trim(), 1)
+    };
+    if let Some(next) = lines.get(end) {
+        let next = next[1..].trim();
+        if next.is_empty() || next.starts_with("//") || next.starts_with("finally") {
+            return None;
+        }
+    }
+    let thrown = body.strip_prefix("throw ")?;
+    (thrown.strip_suffix(';').unwrap_or(thrown) == binding).then_some(binding)
+}
+
+fn identifier(s: &str) -> bool {
+    !s.is_empty()
+        && !s.as_bytes()[0].is_ascii_digit()
+        && s.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'$'))
+}
+
+fn call(text: &str) -> Option<(&str, &str)> {
+    let (target, arg) = text.strip_suffix(')')?.split_once('(')?;
+    let (receiver, method) = target.split_once('.').unwrap_or((target, target));
+    if matches!(receiver, "this" | "super" | "arguments" | "eval" | "import")
+        || matches!(
+            receiver,
+            "typeof" | "void" | "delete" | "new" | "await" | "yield"
+        )
+    {
+        return None;
+    }
+    (identifier(receiver) && identifier(method) && identifier(arg)).then_some((target, arg))
+}
+
+fn statement(s: &str) -> &str {
+    s.trim().trim_end_matches(';').trim_end()
+}
+
+fn wrapper<'a>(lines: &[&'a str], ts: bool) -> Option<(&'a str, &'a str, &'a str, usize)> {
+    let (name, rest) = lines[0].strip_prefix("+function ")?.split_once('(')?;
+    let (param, rest) = rest.split_once(')')?;
+    let param = match param.split_once(':') {
+        Some((p, ty)) if ts && matches!(ty.trim(), "string" | "number" | "boolean") => p.trim(),
+        Some(_) => return None,
+        None => param,
+    };
+    let body = rest.trim().strip_prefix('{')?;
+    let (body, last) = if body.is_empty() {
+        if lines.get(2)?.strip_prefix('+')?.trim() != "}" {
+            return None;
+        }
+        (lines[1].strip_prefix('+')?, 2)
+    } else {
+        (body.strip_suffix('}')?, 0)
+    };
+    let (target, arg) = call(statement(body).strip_prefix("return ")?)?;
+    let receiver = target.split('.').next()?;
+    (identifier(name) && param == arg && name != arg && receiver != name && receiver != arg)
+        .then_some((name, target, arg, last))
+}
+
+fn direct<'a>(line: &'a str, target: &str) -> Option<&'a str> {
+    let text = statement(line.strip_prefix(' ')?);
+    let rhs = if let Some(binding) = text.strip_prefix("const ") {
+        let (name, rhs) = binding.split_once('=')?;
+        if !identifier(name.trim()) {
+            return None;
+        }
+        rhs.trim_start()
+    } else {
+        text.strip_prefix("return ").unwrap_or(text)
+    };
+    let expr = rhs.strip_prefix("await ").unwrap_or(rhs);
+    (call(expr)?.0 == target).then_some(expr)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const WRAPPER: &str = "function fetchOrder(id) { return orders.get(id); }";
+    const DIRECT: &str = "const previous = await orders.get(otherId);";
+
+    fn patch(path: &str, hunks: &str) -> String {
+        format!("diff --git a/{path} b/{path}\n--- a/{path}\n+++ b/{path}\n{hunks}\n")
+    }
+
+    fn scan(hunks: &str) -> Vec<Value> {
+        questions(&["app.js".into()], &patch("app.js", hunks))
+    }
+
+    #[test]
+    fn asks_in_patch_order_with_the_actual_unchanged_statements() {
+        let path = "user page.ts";
+        let diff = patch(
+            path,
+            &format!(
+                "@@ -9,2 +9 @@\n-old\n kept\n@@ -20,5 +19,11 @@ scope
+ {DIRECT}
++{WRAPPER}
+ async function load(id) {{
++  // rows.sort(byTimestamp);
+   rows.sort(byTimestamp);
++  try {{
+     return await readUser(id)
++  }} catch (error) {{
++    throw error;
++  }}
+ }}"
+            ),
+        );
+        let qs = questions(&[path.into()], &diff);
+        assert_eq!(qs.len(), 3);
+        assert_eq!(qs[0]["rule"], "NS04");
+        for (q, rule, line, evidence, exception) in [
+            (&qs[1], "NS09", 22, "23 rows.sort(byTimestamp);", "notice"),
+            (
+                &qs[2],
+                "NS07",
+                26,
+                "25 return await readUser(id)",
+                "cleanup",
+            ),
+        ] {
+            assert_eq!(q["rule"], rule);
+            assert_eq!(q["path"], path);
+            assert_eq!(q["line"], line);
+            assert_eq!(q["precedent"], format!("{path}:{evidence}"));
+            let ask = q["question"].as_str().unwrap();
+            assert!(ask.contains(exception) && ask.ends_with('?'));
+            let fields = q.as_object().unwrap();
+            assert!(fields.keys().eq(qs[0].as_object().unwrap().keys()));
+            for key in ["cost", "alternative", "preserve", "check"] {
+                assert!(!q[key].as_str().unwrap().trim().is_empty());
+            }
+        }
+        let padded = diff + "@@ -50,0 +56,4096 @@\n" + &"+other(id);\n".repeat(4096);
+        assert_eq!(questions(&[path.into()], &padded), qs);
+    }
+
+    #[test]
+    fn requires_only_a_rethrow_of_the_same_simple_binding() {
+        let start = "@@ -1 +1,3 @@\n+try {\n   save(item);\n+} catch (e) {";
+        let qs = scan(&format!("{start} throw e; }}"));
+        assert_eq!(qs.len(), 1);
+        assert_eq!(qs[0]["rule"], "NS07");
+        assert_eq!(qs[0]["precedent"], "app.js:2 save(item);");
+        for body in [
+            "throw other;",
+            "throw e.cause;",
+            "throw new NotFound(e);",
+            "return fallback;",
+            "log(e); throw e;",
+            "// throw e;",
+            "throw e;;",
+        ] {
+            assert!(scan(&format!("{start} {body} }}")).is_empty(), "{body}");
+        }
+        for hunk in [
+            "@@ -1 +1,3 @@\n+try {\n save(item);\n+} catch ({e}) { throw e; }",
+            "@@ -1 +1,4 @@\n+try {\n save(item);\n+} catch (e) { throw e; }\n+finally { close(); }",
+            "@@ -1 +1,6 @@\n+try {\n save(item);\n+} catch (e) {\n+  close();\n+  throw e;\n+}",
+            "@@ -1,2 +1,3 @@\n+try {\n save(item);\n } catch (e) { throw e; }",
+            "@@ -0,0 +1,3 @@\n+try {\n+save(item);\n+} catch (e) { throw e; }",
+            "@@ -1 +1,4 @@\n+try {\n save(item);\n+} catch (e) {\n+  throw e;",
+        ] {
+            assert!(scan(hunk).is_empty(), "{hunk}");
+        }
+    }
+
+    #[test]
+    fn requires_a_literal_comment_and_adjacent_unchanged_call() {
+        let pair = "+// save(item);\n save(item);";
+        let hunk = format!("@@ -1 +1,2 @@\n{pair}");
+        let qs = scan(&hunk);
+        assert_eq!(qs.len(), 1);
+        assert_eq!(qs[0]["rule"], "NS09");
+        assert!(questions(&["app.jsx".into()], &patch("app.jsx", &hunk)).is_empty());
+        for comment in [
+            "// Save item.",
+            "// save(other);",
+            "// save(item)",
+            "// save(item); required by law",
+            "// @ts-ignore",
+            "/// save(item);",
+        ] {
+            assert!(
+                scan(&format!("@@ -1 +1,2 @@\n+{comment}\n save(item);")).is_empty(),
+                "{comment}"
+            );
+        }
+        for hunk in [
+            "@@ -0,0 +1,2 @@\n+// save(item);\n+save(item);",
+            "@@ -1 +1,3 @@\n+// save(item);\n+\n save(item);",
+            "@@ -1,2 +1,3 @@\n const value =\n+// save(item);\n save(item);",
+            "@@ -1,2 +1,3 @@\n // Public example: init();\n+// save(item);\n save(item);",
+            "@@ -1,2 +1,3 @@\n+// save(item)\n save(item)\n   .then(report);",
+            "@@ -1 +1,2 @@\n+// if(item)\n if(item)",
+            "@@ -1 +1,2 @@\n+// save(item); log(item);\n save(item); log(item);",
+            "@@ -1 +1,2 @@\n+// save(item);\n old();\n@@ -20 +21 @@\n save(item);",
+            "@@ -1 +1,2 @@\n+// save(item);\n save(item);\n@@ -20 +21,2 @@\n keep\n+`",
+        ] {
+            assert!(scan(hunk).is_empty(), "{hunk}");
+        }
+    }
+
+    #[test]
+    fn limits_quoted_calls_and_does_not_charge_discarded_hunks() {
+        for (width, count) in [(160, 1), (161, 0), (4096, 0)] {
+            let stmt = format!("f({});", "x".repeat(width - 4));
+            let hunk = format!("@@ -1 +1,2 @@\n+// {stmt}\n {stmt}");
+            assert_eq!(scan(&hunk).len(), count);
+        }
+        let mut remaining = 1;
+        let invalid = "header\n@@ -1 +1,2 @@\n+// save(item);\n save(item);\n@@ -20 +21,2 @@\n bad";
+        assert!(in_file("a.js", invalid, &mut remaining).is_none());
+        assert_eq!(remaining, 1);
+    }
+
+    #[test]
+    fn bounds_extra_questions_across_files_without_crowding_out_ns04() {
+        let pairs = |n| {
+            format!(
+                "@@ -1,{n} +1,{} @@\n{}",
+                n * 2,
+                "+// save(item);\n save(item);\n".repeat(n).trim_end()
+            )
+        };
+        let first = patch("a.js", &pairs(31));
+        let last = patch("c.js", &format!("@@ -1 +1,2 @@\n {DIRECT}\n+{WRAPPER}"));
+        let run = |n| {
+            questions(
+                &["a.js".into(), "b.ts".into(), "c.js".into()],
+                &format!("{first}{}{last}", patch("b.ts", &pairs(n))),
+            )
+        };
+        let qs = run(1);
+        assert_eq!(qs.len(), 33);
+        assert_eq!(qs[31]["path"], "b.ts");
+        assert_eq!(qs[32]["rule"], "NS04");
+        assert_eq!(run(2), qs);
+        assert_eq!(run(4096), qs);
+    }
+
+    #[test]
+    fn cites_new_coordinates_and_asks_about_the_boundary() {
+        let files = ["notes.md".into(), "order page.ts".into()];
+        let diff = patch("notes.md", &format!("@@ -1 +1,2 @@\n {DIRECT}\n+{WRAPPER}"))
+            + &patch(
+                "order page.ts",
+                &format!(
+                    "@@ -9,3 +9 @@
+-x
+-y
+ z
+@@ -20,2 +18,4 @@ scope
+-old()
++function fetchOrder(id: string) {{
++  return orders.get(id)
++}}
+ {DIRECT}"
+                ),
+            );
+        let result = questions(&files, &diff);
+        assert_eq!(result.len(), 1);
+        let q = &result[0];
+        assert_eq!(q["rule"], "NS04");
+        assert_eq!(q["path"], "order page.ts");
+        assert_eq!(q["line"], 18);
+        assert_eq!(q["precedent"], "order page.ts:21 orders.get(otherId)");
+        let ask = q["question"].as_str().unwrap();
+        assert!(ask.contains("fetchOrder") && ask.ends_with('?'));
+        for field in ["cost", "alternative", "preserve", "check"] {
+            assert!(!q[field].as_str().unwrap().trim().is_empty());
+        }
+        assert!(
+            q["alternative"]
+                .as_str()
+                .unwrap()
+                .contains("orders.get(id)")
+        );
+        assert!(questions(&files[..1], &diff).is_empty());
+    }
+
+    #[test]
+    fn cites_nearest_unchanged_call_once() {
+        let result = scan(&format!(
+            "@@ -4,2 +4,3 @@\n {DIRECT}\n orders.get(key);\n+{WRAPPER}"
+        ));
+        assert_eq!(result.len(), 1);
+        assert_eq!(result[0]["line"], 6);
+        assert_eq!(result[0]["precedent"], "app.js:5 orders.get(key)");
+    }
+
+    #[test]
+    fn requires_a_complete_new_identity_body() {
+        for added in [
+            "export function fetchOrder(id) { return orders.get(id); }",
+            "async function fetchOrder(id) { return orders.get(id); }",
+            "function fetchOrder(id) { return orders.get(trim(id)); }",
+            "function fetchOrder(id) { return orders.get(otherId); }",
+            "function fetchOrder(id) { return orders.get(id) ?? fallback; }",
+            "function fetchOrder(id) { try { return orders.get(id) } catch { return null } }",
+            "function fetchOrder(orders) { return orders.get(orders); }",
+            "function orders(id) { return orders.get(id) }",
+            "// function fetchOrder(id) { return orders.get(id); }",
+            "function fetchOrder(id) { return orders.get(id); } // adapter",
+        ] {
+            assert!(
+                scan(&format!("@@ -1 +1,2 @@\n {DIRECT}\n+{added}")).is_empty(),
+                "{added}"
+            );
+        }
+        let edited = format!(
+            "@@ -1,3 +1,4 @@\n {DIRECT}\n function fetchOrder(id) {{\n+  return orders.get(id)\n }}"
+        );
+        assert!(scan(&edited).is_empty());
+    }
+
+    #[test]
+    fn skips_lookalikes_and_visible_exports() {
+        for context in [
+            "// orders.get(id)",
+            "const text = 'orders.get(id)'",
+            "other.get(id)",
+            "orders.getAll(id)",
+            "if (orders.get(id)) {}",
+        ] {
+            assert!(
+                scan(&format!("@@ -1 +1,2 @@\n {context}\n+{WRAPPER}")).is_empty(),
+                "{context}"
+            );
+        }
+        for context in [
+            "export { fetchOrder }",
+            "module.exports = fetchOrder",
+            "/*",
+            "const text = `",
+        ] {
+            assert!(
+                scan(&format!(
+                    "@@ -1,2 +1,3 @@\n {context}\n {DIRECT}\n+{WRAPPER}"
+                ))
+                .is_empty(),
+                "{context}"
+            );
+        }
+    }
+
+    #[test]
+    fn skips_replacements_expressions_and_operators() {
+        for hunks in [
+            format!(
+                "@@ -1,2 +1,2 @@\n {DIRECT}\n-function fetchOrder(id) {{ return old(id); }}\n+{WRAPPER}"
+            ),
+            format!("@@ -1 +1,3 @@\n {DIRECT}\n+const facade =\n+{WRAPPER}"),
+            "@@ -1 +1,2 @@\n fetchOrder(key);\n+function fetchOrder(id) { return fetchOrder(id) }"
+                .into(),
+            "@@ -1 +1,2 @@\n const type = typeof(other);\n+function kind(x) { return typeof(x); }"
+                .into(),
+            format!(
+                "@@ -1 +1,2 @@\n {DIRECT}\n+{WRAPPER}\n@@ -20 +21,2 @@\n unrelated\n+export {{ fetchOrder }}"
+            ),
+        ] {
+            assert!(scan(&hunks).is_empty(), "{hunks}");
+        }
+    }
+
+    #[test]
+    fn accepts_a_bare_call_at_the_context_limit() {
+        let diff = "@@ -1 +1,4 @@\n read(key);\n+\n+\n+function lookup(x) { return read(x); }\n\\ No newline at end of file";
+        let result = scan(diff);
+        assert_eq!(result.len(), 1);
+        assert_eq!(result[0]["line"], 4);
+        assert_eq!(result[0]["precedent"], "app.js:1 read(key)");
+    }
+
+    #[test]
+    fn does_not_borrow_changed_distant_or_incomplete_evidence() {
+        for hunks in [
+            format!("@@ -1 +1,2 @@\n-{DIRECT}\n+{DIRECT}\n+{WRAPPER}"),
+            format!(
+                "@@ -1 +1,2 @@\n {DIRECT}\n+unrelated\n@@ -30 +31,2 @@\n unrelated\n+{WRAPPER}"
+            ),
+            format!("@@ -1 +1,5 @@\n {DIRECT}\n+\n+\n+\n+{WRAPPER}"),
+            format!("@@ -1 +1,3 @@\n {DIRECT}\n+{WRAPPER}"),
+        ] {
+            assert!(scan(&hunks).is_empty(), "{hunks}");
+        }
+    }
+}

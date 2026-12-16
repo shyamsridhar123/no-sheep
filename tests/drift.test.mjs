@@ -1,0 +1,49 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtempSync,readFileSync,writeFileSync,copyFileSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {resolve,join} from 'node:path';
+import {spawnSync} from 'node:child_process';
+
+test('drift fails without repair; refresh escapes literals and reaches a fixed point', t => {
+  const cwd = mkdtempSync(join(tmpdir(), 'no-sheep-'));
+  t.after(()=>rmSync(cwd,{recursive:true}));
+  const file = 'anti-slop-explorer.html';
+  copyFileSync(file,join(cwd,file));
+  const read = ()=>readFileSync(join(cwd,file),'utf8');
+  const run = mode=>spawnSync(process.execPath,[resolve('scripts/explorer.mjs'),mode],{cwd,encoding:'utf8'});
+  const before = read();
+  const catalog = JSON.parse(readFileSync('anti-slop-catalog.json','utf8'));
+  const example = 'Keep </script> & $& <Button> {value}';
+  catalog.framework.rules[0].exception=example;
+  writeFileSync(join(cwd,'anti-slop-catalog.json'),JSON.stringify(catalog));
+  const stale = run('--check');
+  assert.equal(stale.status,1);
+  assert.match(stale.stderr,/stale/);
+  assert.equal(read(),before);
+  assert.equal(run('--write').status,0);
+  const updated=read();
+  assert.equal(JSON.parse(updated.split('id="research-data">')[1].split('</script>')[0]).framework.rules[0].exception,example);
+  assert.equal(run('--write').status,0);
+  assert.equal(read(),updated);
+  assert.equal(run('--check').status,0);
+});
+
+test('NS-511 provisional worksheet covers each catalog candidate once, without promoting it', () => {
+  const read = path => readFileSync(path, 'utf8');
+  const ids = JSON.parse(read('anti-slop-catalog.json')).framework.rules.map(rule => rule.id);
+  const guide = read('anti-slop-field-guide.md');
+  const worksheet = read('docs/release/0.1.0-readiness.md');
+  const rows = worksheet.split(/\r?\n/).filter(line => line.startsWith('| [NS'));
+  const listed = rows.map(row => {
+    const [, label, evidence, counterexample, status] = row.split('|').map(cell => cell.trim());
+    const id = label.match(/^\[(NS\d+) /)?.[1];
+    assert.ok(id && label.endsWith(`](../../anti-slop-field-guide.md#${id.toLowerCase()})`), label);
+    assert.ok(guide.includes(`<a id="${id.toLowerCase()}"></a>`), id);
+    assert.ok(evidence && counterexample, id);
+    // Replace this guard alongside the evidence-backed #8 decision, never on build success.
+    assert.equal(status, 'Hold', id);
+    return id;
+  });
+  assert.deepEqual(listed.sort(), ids.sort());
+});

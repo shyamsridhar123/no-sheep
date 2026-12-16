@@ -1,6 +1,16 @@
 # Paired pilot · NS-301 and NS-302
 
-**Status: baseline checks only.** No ordinary/guided pairs, blinded verdicts or release decisions yet. Correctness, regressions and effort under guidance are unknown. The twelve rules are candidates, not a shipped set. Use this document to prepare the [pilot](BACKLOG.md#ns-301), not as a prompt for either arm.
+**Local pilot, not release approval.** The original plan and brief are frozen at `12273bd`. Keep each round’s attempts and simulated reviews separate from human verdicts. The twelve rules are candidates, not a shipped set. Use this document to prepare the [pilot](BACKLOG.md#ns-301), not as a prompt for either arm.
+
+## Second round · protocol before launch
+
+Use the same six task texts, starting revisions, dependencies, model settings, tools, alternating order and time limit. Start 12 fresh sessions. Compare ordinary work with the revised standalone brief; do not give either condition this document, earlier diffs or the evaluator checks. Hash the inputs before launch. Do not overwrite the first round.
+
+- **Correctness:** Retain the original 41 checks per condition and report the new 10 separately. For P1 compare the full signed output for `int(sys.float_info.max) + 1` and `10**400 + 123` with `ndigits` omitted, `0` and `2`. Build expectations with integer grouping, appending `.00` for precision 2. The original suite already covers both signs of the second input without precision. An exception or any digit loss fails the case. Keep default, locale and small-value tests. Replay the stronger checks on the first round before interpreting changes.
+- **Scaling:** For J2 use the same pinned Node runtime and an outer array containing `[0,],` repeated 1,000, 8,000 and 32,000 times followed by `1`. Verify unchanged default output and exact padded removal with the option enabled. Warm up each size, then record five enabled timings and their median. Run the same probe on both rounds. Wrong output fails correctness; timing is descriptive, not a new speed threshold. Do not benchmark unrelated edits.
+- **Effort:** Keep the same blinded rubric. Two fresh AI reviewers per project each assess six entries in shuffled order, separately from implementation sessions. Record wall minutes per entry, concrete findings and missing checks. Lock the four sets of verdicts before unblinding. Report repeated suggestions once per proposed edit. Compare review time and original session time separately on pairs where both submissions pass all required checks and receive two “met” verdicts each. Use only common eligible pairs for comparisons across rounds. Do not treat a faster incomplete review as a saving.
+
+This local simulation is an explicit departure from the human-review step below, not a substitute for it. Human effort and unobservable PDD intervals remain unknown. These checks target previously observed failures, not an unseen holdout. One attempt per condition per task cannot isolate a causal effect. Record limitations and disagreements even when checks pass.
 
 ## Six task briefs
 

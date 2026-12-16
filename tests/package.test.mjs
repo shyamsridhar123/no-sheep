@@ -1,0 +1,131 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, relative, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { verifyExtracted } from '../scripts/package.mjs';
+
+const script = resolve('scripts/package.mjs');
+const binary = process.platform === 'win32' ? 'no-sheep.exe' : 'no-sheep';
+const portable = ['no-sheep-agent.md', 'anti-slop-catalog.json', 'anti-slop-field-guide.md', 'anti-slop-explorer.html'];
+const digest = bytes => createHash('sha256').update(bytes).digest('hex');
+
+function fixture(t) {
+  const dir = mkdtempSync(join(tmpdir(), 'no-sheep pack-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 3 }));
+  const cwd = join(dir, 'checkout');
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^GIT_|^GITHUB_(SHA|ACTIONS)$/i.test(key)));
+  Object.assign(env, { GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: join(dir, 'no-config'), GIT_NO_REPLACE_OBJECTS: '1' });
+  const revision = execFileSync('git', ['rev-parse', 'HEAD'], { env, encoding: 'utf8' }).trim();
+  execFileSync('git', ['clone', '--quiet', '--local', '--no-checkout', '.', cwd], { env });
+  // A clean working file need not have the bytes of the committed blob.
+  mkdirSync(join(cwd, '.git/info'), { recursive: true });
+  writeFileSync(join(cwd, '.git/info/attributes'), '*.md text eol=crlf\n');
+  execFileSync('git', ['checkout', '--quiet', '--detach', revision], { cwd, env });
+  const archive = join(cwd, 'target', 'candidates', `no-sheep-${process.platform}-${process.arch}-${revision}.tar.gz`);
+  function pack(extra, failure) {
+    const result = spawnSync(process.execPath, [script], { cwd, encoding: 'utf8', env: { ...env, ...extra } });
+    assert.ifError(result.error);
+    assert.equal(result.status, failure ? 1 : 0, result.stderr);
+    if (failure) assert.match(result.stderr, failure);
+  }
+  return { dir, cwd, env, revision, archive, pack };
+}
+
+test('refuses a different or missing event SHA and a dirty checkout without producing a candidate', t => {
+  const { cwd, revision, archive, pack } = fixture(t);
+  pack({ GITHUB_ACTIONS: 'true', GITHUB_SHA: revision.slice(0, -1) }, /GITHUB_SHA/);
+  pack({ GITHUB_ACTIONS: 'true' }, /GITHUB_SHA/);
+  pack({ GIT_INDEX_FILE: join(cwd, '.git/index') }, /GIT_INDEX_FILE/);
+  writeFileSync(join(cwd, 'no-sheep-agent.md'), 'local edits');
+  pack({}, /clean|dirty/);
+  assert.ok(!existsSync(archive));
+});
+
+test('rejects flagged inputs before building or copying a candidate', t => {
+  const { dir, cwd, env, archive, pack } = fixture(t);
+  const file = 'no-sheep-agent.md';
+  execFileSync('git', ['update-index', '--assume-unchanged', '--', file], { cwd, env });
+  pack({ RUSTC: join(dir, 'missing-rustc') }, /assume-unchanged/);
+  execFileSync('git', ['update-index', '--no-assume-unchanged', '--', file], { cwd, env });
+
+  // Change the original index during the extracted candidate's offline check.
+  const hook = join(dir, 'flag.mjs');
+  writeFileSync(hook, `
+    import { execFileSync } from 'node:child_process';
+    import { basename } from 'node:path';
+    if (basename(process.cwd()) === 'extracted') {
+      execFileSync('git', ['update-index', '--skip-worktree', '--', '${file}'], { cwd: ${JSON.stringify(cwd)} });
+    }`);
+  pack({ NODE_OPTIONS: `--import=${pathToFileURL(hook).href}` }, /clean checkout/);
+  assert.equal(execFileSync('git', ['ls-files', '-v', '--', file], { cwd, env, encoding: 'utf8' }).trim(), `S ${file}`);
+  assert.ok(!existsSync(archive));
+});
+
+test('never overwrites an existing archive, even a broken one', t => {
+  const { cwd, archive, pack } = fixture(t);
+  mkdirSync(join(cwd, 'target', 'candidates'), { recursive: true });
+  writeFileSync(archive, 'keep');
+  pack({}, /exists|overwrite/);
+  assert.equal(readFileSync(archive, 'utf8'), 'keep');
+});
+
+test('packages just HEAD blobs and a new locked host build; the extracted files work outside Git', t => {
+  const { dir, cwd, env, revision, archive, pack } = fixture(t);
+  const stale = join(cwd, 'target', 'release', binary);
+  mkdirSync(join(cwd, 'target', 'release'), { recursive: true });
+  writeFileSync(stale, 'unrelated build');
+  writeFileSync(join(cwd, 'target', 'private.patch'), 'not part of the candidate');
+  pack({ RUSTC: join(dir, 'missing-rustc') }, /missing-rustc/);
+  assert.ok(!existsSync(archive));
+  pack({ GITHUB_ACTIONS: 'true', GITHUB_SHA: revision, CARGO_TARGET_DIR: join(cwd, 'target') });
+  assert.equal(readFileSync(stale, 'utf8'), 'unrelated build');
+  assert.equal(execFileSync('git', ['status', '--porcelain'], { cwd, env }).length, 0);
+  const files = [...portable, binary].sort();
+  const listing = execFileSync('tar', ['-tzf', relative(dir, archive)], { cwd: dir, encoding: 'utf8' });
+  assert.deepEqual(listing.trim().split(/\r?\n/).sort(), [...files, 'manifest.json'].sort());
+  const out = join(dir, 'outside');
+  mkdirSync(out);
+  execFileSync('tar', ['-xzf', relative(out, archive)], { cwd: out });
+  const read = name => readFileSync(join(out, name));
+  const manifest = JSON.parse(read('manifest.json'));
+  assert.equal(manifest.kind, 'developer-candidate');
+  assert.equal(manifest.revision, revision);
+  assert.equal(manifest.platform, process.platform);
+  assert.equal(manifest.arch, process.arch);
+  const host = execFileSync('rustc', ['-vV'], { cwd, encoding: 'utf8' }).match(/^host: (\S+)/m)[1];
+  assert.equal(manifest.host, host);
+  const metadata = execFileSync('cargo', ['metadata', '--locked', '--no-deps', '--format-version=1'], { cwd });
+  assert.equal(manifest.version, JSON.parse(metadata).packages[0].version);
+  assert.deepEqual(manifest.build, { locked: true, profile: 'release', rebuilt: true, binary });
+  assert.deepEqual(Object.keys(manifest.sha256).sort(), files);
+  for (const name of files) assert.equal(manifest.sha256[name], digest(read(name)));
+  assert.notDeepEqual(read('no-sheep-agent.md'), readFileSync(join(cwd, 'no-sheep-agent.md')));
+  for (const name of portable) assert.deepEqual(read(name), execFileSync('git', ['show', `HEAD:${name}`], { cwd, env }));
+  execFileSync(join(out, binary), ['check', 'anti-slop-catalog.json'], { cwd: out });
+  execFileSync(process.execPath, [join(cwd, 'scripts/explorer.mjs'), '--check'], { cwd: out });
+  assert.deepEqual(readdirSync(out).sort(), [...files, 'manifest.json'].sort());
+  const project = join(dir, 'project');
+  execFileSync('git', ['init', '-q', project], { env });
+  execFileSync(join(out, binary), ['init'], { cwd: project, env });
+  assert.deepEqual(readFileSync(join(project, 'NO-SHEEP.md')), read('no-sheep-agent.md'));
+
+  const verify = () => verifyExtracted(out, manifest, join(cwd, 'scripts/explorer.mjs'));
+  const explorer = 'anti-slop-explorer.html';
+  const original = read(explorer);
+  const staleHtml = original.toString().replace('id="research-data">{', 'id="research-data">{"stale":true,');
+  writeFileSync(join(out, explorer), staleHtml);
+  assert.throws(verify, /Hash mismatch: anti-slop-explorer/);
+  // Even internally consistent hashes cannot make a stale offline view current.
+  manifest.sha256[explorer] = digest(read(explorer));
+  writeFileSync(join(out, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
+  assert.throws(verify, /is stale/);
+  assert.equal(read(explorer).toString(), staleHtml);
+  writeFileSync(join(out, binary), 'corruption');
+  assert.throws(verify, /Hash mismatch: no-sheep/);
+  writeFileSync(join(out, 'manifest.json'), JSON.stringify({ ...manifest, revision: 'other' }, null, 2) + '\n');
+  assert.throws(verify, /manifest changed/);
+});

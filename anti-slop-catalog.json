@@ -1952,7 +1952,7 @@
     "workflow": [
       [
         "Before writing",
-        "Name the requested outcome and the behavior callers already rely on. Find the nearest working example and the code that owns the decision. Consider using it as is."
+        "Trace the request to a caller and policy owner. Name what must survive. If an option selects a different path, check a boundary input with and without it."
       ],
       [
         "While writing",
@@ -1964,11 +1964,11 @@
       ],
       [
         "Simplifying",
-        "Remove the unused choice, redirect the duplicate or inline the forwarding step. Keep the boundary if it protects an actual responsibility. Ask a focused question if the contract is unclear."
+        "Remove only work the contract does not need. For algorithm or data-processing changes, compare equivalent outputs and scaling on small and large inputs. A second pass can cost less than repeatedly copying a growing result."
       ],
       [
         "Handing off",
-        "Explain any non-obvious tradeoff in the change. A useful review comment points to a location, explains the cost and offers a specific edit. A clean diff needs no finding."
+        "Lead with lost behavior. Reuse existing evidence, merge findings by fix and stop when the decision is supported. A clean change needs no stylistic suggestions."
       ]
     ],
     "rules": [
@@ -2197,7 +2197,7 @@
         "symptom": "A long mock setup returns the answer that the assertion expects.",
         "severity": "Medium",
         "confidence": "High when the behavior is a pure calculation",
-        "prevention": "State the regression a reader should understand from the example.",
+        "prevention": "Choose one independent example per distinct failure. Cross boundary inputs with settings that change behavior; check exact output, not just success.",
         "remediation": "Exercise the real rule with a concrete input. Delete scaffolding that contributes no distinct coverage.",
         "exception": "Keep a fake for expensive external effects and a spy when the interaction is the contract. A total of 90 cannot tell you whether a payment provider was charged twice.",
         "context": "The cart delegates to a pure discount rule. A member gets 10% off and the cart contains 100 dollars of goods.",

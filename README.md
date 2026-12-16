@@ -1,6 +1,6 @@
 # No-Sheep
 
-A language-agnostic anti-slop framework for AI-assisted software development.
+A local Git review tool in development, with a language-agnostic brief for AI-assisted coding.
 
 **[Draft vision · #13](https://github.com/shyamsridhar123/no-sheep/issues/13)**
 
@@ -9,6 +9,74 @@ A language-agnostic anti-slop framework for AI-assisted software development.
 **What could we remove from this change and still meet the requirement?**
 
 Code can work and still add unnecessary maintenance. No-Sheep helps authors and reviewers spot changes that obscure intent, duplicate policy, or add behavior without a current requirement, a supported contract, or a concrete operational need.
+
+## Try the local CLI
+
+The v0.1.0 CLI targets Linux and Windows. Run `cargo build --locked --release` in this checkout. Put `target/release/no-sheep` (`.exe` on Windows) on your PATH. Use a trusted Git installation and worktree. Review works without `init`. Default review runs locally without a model. Only the explicit reviewer mode below sends the selected change to an external client. Neither mode stages changes or applies fixes.
+
+### Try one review
+
+Use `--staged` to review the index against HEAD. For committed changes since the common ancestor with local `main`, use `--base main` instead (requires Git with `--attr-source`). In the [order history example](anti-slop-field-guide.md#review), keep the formatter. Remove a history write on render, keep it once on open if required, or ask when the contract is unclear.
+
+With a staged change, try this **PowerShell 7** handoff. Keep the packet local: it includes your patch. Inspect it before sharing with your chosen reviewer.
+
+```powershell
+$intent = 'Show the formatted order total'
+$packet = no-sheep review --staged --intent $intent --json
+$packet
+$p = $packet | ConvertFrom-Json -AsHashtable
+if ($p.status -ne 'pending_review') { throw 'Expected a staged change' }
+```
+
+In the same session, simulate the reviewer asking about history. For a real review, use their response instead. `--result` reads a regular UTF-8 JSON file (at most 1 MiB).
+
+```powershell
+$result = [IO.Path]::GetTempFileName()
+@{ version = 1; evidenceId = $p.evidenceId; outcome = 'ask'
+   question = 'Should opening an order record it in history?' } |
+  ConvertTo-Json | Set-Content -LiteralPath $result -Encoding utf8NoBOM
+no-sheep review --staged --intent $intent --json --result $result
+```
+
+Expect `"status":"ask"`. Validation checks the response against the packet, not whether the reviewer is right. Exit 0 is not approval. `pending_review` still needs review even with no questions; `no_changes` means only that the selected diff is empty. If the index or intent changes, regenerate the packet and review again. See [return fields and limits](CONTRIBUTING.md#developer-cli).
+
+### Ask a reviewer in one command
+
+First inspect the packet locally. **Only if you are allowed to share it**, select one trusted, signed-in client on PATH. The following sends the intent, selected patch, instruction paths and IDs, local questions and portable guidance to that client. Its configured provider may receive the data and charge for usage.
+
+```powershell
+$intent = 'Format totals without changing history'
+$preview = no-sheep review --staged --intent $intent --json | ConvertFrom-Json -AsHashtable
+$preview.patch
+# After inspection, bind consent to this exact packet:
+no-sheep review --staged --intent $intent --reviewer codex --allow-disclosure $preview.evidenceId --json
+```
+
+For one-step use, `--allow-disclosure current` explicitly authorizes the selection **at invocation time**, without checking a prior preview. Prefer the ID when inspecting first.
+
+Substitute `claude` for `codex` to use Claude Code. Each invocation needs its own consent. Missing context can yield `ask`. A failed client or a changed packet cannot become a clean review. For sensitive work, stay with local evidence and a file-based response. See [reviewer boundaries](CONTRIBUTING.md#explicit-reviewer--ns-509).
+
+### Review a GitHub pull request
+
+Check out the event's exact head with full history. Run `no-sheep review --pr-event event.json --json` against a GitHub pull request payload. The [advisory workflow](.github/workflows/pr-evidence.yml) compares this packet with local `--base` evidence for same-repository PRs. It reports counts, not the patch, and never invokes a reviewer or posts comments.
+
+### Optional client setup
+
+```sh
+no-sheep init
+no-sheep verify
+no-sheep install codex            # preview
+no-sheep install codex --apply    # enable
+no-sheep uninstall codex          # preview removal
+no-sheep uninstall codex --apply  # undo
+```
+
+`init` creates `NO-SHEEP.md` once at the worktree root. `verify` checks that copy, not your tests. `install` previews a managed block; `--apply` appends it to the root instruction file, creating the file if needed.
+
+- **Codex:** `AGENTS.md` gets a link to `NO-SHEEP.md` and a generated excerpt of its portable instructions for agents that cannot open a second file.
+- **Claude Code:** Substitute `claude` for `codex` above. `CLAUDE.md` gets `@NO-SHEEP.md`.
+
+`uninstall` removes only intact managed content and leaves the brief. Neither command adds hooks, changes global settings or starts a client.
 
 ## Try it on your next change
 
@@ -54,16 +122,27 @@ Download or clone the repository and open [anti-slop-explorer.html](anti-slop-ex
 
 ## Project status
 
-**Available now:** the Markdown guide, copyable agent instructions, JSON catalog and standalone HTML explorer. No Rust or Node installation is needed for manual use. The 12 rules are candidates, not pilot-validated release decisions.
+**Available in the development checkout:** the [Rust CLI](#try-the-local-cli), the Markdown guide, copyable agent instructions, JSON catalog and standalone HTML explorer. No Rust or Node installation is needed for manual use. The 12 rules are candidates, not pilot-validated release decisions.
 
-The [backlog](BACKLOG.md#roadmap) covers 16 delivery issues. The [pilot plan](PILOT.md) identifies six tasks across two repositories and records their starting behavior. Ordinary and guided attempts have not yet run. Maintainers will review shuffled diffs without knowing which guidance was used. [Release decisions](BACKLOG.md#ns-302) consider regressions first, then useful simplifications, false positives and effort. The pilot does not depend on the planned tools.
+The [backlog](BACKLOG.md#roadmap) separates the 16 GitHub delivery issues from [local delivery and marketing proposals](BACKLOG.md#delivery-and-marketing-north-star). The [pilot plan](PILOT.md) identifies six tasks across two repositories and records their starting behavior. The [evidence guidance](anti-slop-field-guide.md#evidence-budget) covers option interactions, scaling and concise reviews. Pilot runs are local; simulated reviews do not substitute for blinded human verdicts. [Release decisions](BACKLOG.md#ns-302) consider regressions first, then useful simplifications, false positives and effort. The pilot does not depend on the contributor tools.
 
-### Planned tooling · ADR-001
+### Local development · v0.1.0 · ADR-001
 
-The [architecture decision in #13](https://github.com/shyamsridhar123/no-sheep/issues/13) keeps the framework language-agnostic. The following work is planned, not required setup:
+The [architecture decision in #13](https://github.com/shyamsridhar123/no-sheep/issues/13) keeps the framework language-agnostic. The contributor tools below are optional for readers. See [build and change control](CONTRIBUTING.md) and [release gates](CHANGELOG.md#release-gates). Check the specific workflow run before using an artifact. [Release readiness](docs/release/0.1.0-readiness.md) remains on hold. [ADR-003](docs/adr/003-experimental-agent-review.md) proposes an experimental agent-review protocol; it has not been adopted.
 
 | Work | Purpose |
 | --- | --- |
 | [Rust CLI · #15](https://github.com/shyamsridhar123/no-sheep/issues/15) | Validate the canonical JSON catalog and its references without modifying it or judging developer intent. |
 | [Astro, Starlight and MDX · #16](https://github.com/shyamsridhar123/no-sheep/issues/16) | Build static pages from the catalog and existing Markdown. Use Astro Islands for interactive controls and keep the [offline explorer](BACKLOG.md#ns-403) independent. |
 | [GitHub Actions · #17](https://github.com/shyamsridhar123/no-sheep/issues/17) | Run Cargo tests, catalog checks, the site build and Playwright checks on the same revision. Produce review artifacts, not an automatic release. |
+
+From a checkout with rustup, Node 24 and npm 11:
+
+```sh
+npm ci
+npx playwright install chromium
+npm run verify
+npm run preview
+```
+
+Open `http://127.0.0.1:4387/`. For independent architecture, verification and release assessments, see the [optional local monitor](CONTRIBUTING.md#independent-monitoring-pipeline). It uses model quota and cannot approve a release.

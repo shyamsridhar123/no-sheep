@@ -1,0 +1,66 @@
+# Changelog
+
+## Unreleased
+
+Target: **v0.1.0**. Development build only; no tag or published bundle.
+
+- The standalone explorer no longer imports or exports host widget state. Tab enters the selected panel directly; arrows switch tabs. Browser checks now exercise keyboard-only search entry on the site (#11, #16).
+- Verification, packaging and monitoring reject Git index flags that hide tracked changes. Browser checks run separately from the developer preview (#17).
+- Proposed [ADR-003](docs/adr/003-experimental-agent-review.md) for independent agent assessment of one experimental v0.1.0 pilot. No change to release gates or approval status.
+- Hardened checkout and Cargo host selection, isolated advisory sessions and stripped directory hints from reviewer launches (#17, NS-509). Added keyboard and empty-filter recovery checks for both explorers (#11, #16). Verification now checks [worksheet coverage](docs/release/0.1.0-readiness.md) separately from approval (NS-511).
+- Added [read-only PR parity](.github/workflows/pr-evidence.yml), JS/TS rethrow and repeated-comment questions, and one explicitly authorized Codex or Claude Code review with no automatic fallback (NS-507–509). Base-tip binding changes packet identities; regenerate pending packets before submitting decisions.
+- Added cross-version client removal, revision-bound development archives, extraction controls and a Linux and Windows CI matrix (NS-510). [All twelve release decisions](docs/release/0.1.0-readiness.md) remain on hold (NS-511).
+- Implemented the [developer workflow](BACKLOG.md#developer-tool) through NS-506 under [ADR-002](docs/adr/002-developer-tool.md): portable setup, scoped Git evidence, explicit reviewer-result validation, reversible Codex and Claude Code integration and offline rehearsal. No implicit review, application edits or release approval.
+- The portable review prompt now asks for preserved behavior and separates proposed checks from observed results (#4). Older installations need the [manual brief upgrade](CONTRIBUTING.md#client-setup-and-proof--ns-505) rather than overwriting local changes.
+- Revised the portable proof guidance for option boundaries, scaling and review effort (#7, #14).
+- Added a read-only Rust catalog checker (#15), deterministic offline refresh and rule filtering (#11).
+- Added static Astro/Starlight documentation with MDX, a progressively enhanced explorer and a selectable Markdown brief (#16).
+- Added local verification, a GitHub Actions candidate workflow (#17) and an independent advisory review pipeline. No deployment.
+- Added [local plans for discovery, guided use and team demos](BACKLOG.md#delivery-and-marketing-north-star) without changing the v0.1.0 release gates.
+
+## Release gates
+
+The [backlog](BACKLOG.md#roadmap) owns detailed acceptance. These checks track release readiness, not issue closure. Record evidence against the candidate SHA before marking a gate complete.
+
+- [x] ADR-002 accepted for implementation on December 16, 2026, with a topic-branch push authorized separately from release.
+- [ ] Repeat [NS-501–506](BACKLOG.md#developer-tool) against the final release candidate. Development rehearsal is not release or pilot sign-off.
+- [ ] Confirm the P0 contract and workflows (#1–5, #14) with maintainer review.
+- [ ] Verify #15 → #11 → #16 → #17 in a clean checkout and reconcile the independent build reviews. Hosted checks run after the authorized branch push, before merge.
+- [ ] #7: obtain blinded maintainer reviews and resolve missing effort evidence. Agent simulations and interrupted trials are not human approval.
+- [ ] #8: reconcile all twelve candidate rules against the [pilot rubric](PILOT.md), resolve harmful findings and synchronize every shipped view. No blanket keep decision.
+- [ ] #9: verify module-specific exceptions, nearby counterexamples and precedence after #8.
+- [ ] #12: verify clean enable → change → review → removal on both Codex and Claude Code, versioned archive contents, provenance, links and standalone offline use after #8, #9 and #11. Do not reuse an old local ZIP.
+- [ ] Release owner: record final version, exact SHA, clean build and evidence review, rollback plan and clearance for remote handoff. Recheck if the SHA changes.
+
+## Local proof log · 2026-12-16
+
+These are development observations, not remote CI or maintainer sign-off. Repeat verification on the release commit.
+
+| Scope | Counterexample and outcome |
+| --- | --- |
+| #15 | A validator that accepted everything failed the broken-reference and CLI tests. The replacement accepts shared S01, justified exclusions and an additional NS100. Missing, malformed and S99-linked inputs exit 1 without a rewrite. |
+| #11, #16 | On a disposable local clone of `9f168d0`, changing NS02’s exception to `Preserve <Widget> {name} & caller` made the non-writing drift check fail. After a deliberate refresh the rebuilt static and interactive views matched the altered value, including literal markup. The restored clone passed in 21 seconds. A locked `npm ci` took 46 seconds on that Windows host; a prior cache-preferred install failed to resolve Vite. |
+| #17 | In that clone, an unclosed MDX component failed the build; redirecting End to the first tab failed the narrow offline focus check. Running just the deep-link test under the required-check reporter failed despite that test passing. A mismatched event SHA was rejected locally at `da2fa85`. Linux artifact transport and hosted timing remain untested. |
+| Independent review | At `d73ca0a` two agents identified diverging reset state. The new test reproduced NS01 instead of NS02 on the site. `bc172e9` preserves the last visible rule, checks keyboard detail and overflow and verifies the visible brief. `da2fa85` rejects incomplete passing evidence. Neither fix changes ADR-001. |
+
+**Release hold:** The interrupted holdout and simulated reviews cannot substitute for #7. Do not promote the twelve candidates, introduce project exceptions as release policy or ship a bundle ahead of the documented dependencies. An alternative approval policy would need explicit maintainer agreement before changing these gates.
+
+At `17fb76e`, an unknown `firstCheck` passed the validator. It now fails with the pattern and field named. In a disposable checkout of `fc360f1`, a failing step that edited a tracked file invalidated its evidence, removing the family selector from tab order failed at both widths, and hiding exceptions failed the static reference check. A synthetic alternative to the starting pattern R02 also exposed an offline startup error. The explorer now falls back to the first pattern if R02 is absent; no real IDs were changed. Panel selection and visibility, visible source links and the unhydrated explorer are covered in the browser checks.
+
+### Developer CLI proof · 2026-12-16
+
+The catalog-only binary returned usage for all new commands. Disposable Git tests then exposed missing instruction scopes and a missing NS04 question. An independent check found a same-named tag could hide branch changes and `GIT_DIFF_OPTS=--unified=0` suppressed local precedent. The regression tests reject ambiguous shorthand with warnings on or off, match the qualified branch to its full commit ID, and retain the question even under that setting. The public export control remains pending with no question. This is local CLI evidence, not a client trial.
+
+## Developer workflow checkpoint
+
+On December 16, 2026, the Windows build at `8737301` completed four live review trials: Codex and Claude Code each reviewed the same staged patch under two different requirements in disposable Git repositories. Both identified the history write at `orders.js:5` as NS01 when forbidden and returned `no_findings` when required once per open. Both reproduced a per-repository code and the opening brief question. Independent Node probes showed one write on open and none on two re-renders; the alternative produced the same three formatted totals and zero writes. Removal restored user instruction bytes and retained the application change and index. Raw packets, timings and client logs stay private.
+
+- NS-502/503: unselected attributes could hide a text diff. Both scopes now isolate project attributes and retain instruction blob IDs. The selected binary control still fails without changing the index or object database.
+- NS-504: `--result` previously returned usage. Tests now reject wrong requests, stale data, contradictory outcomes and unchanged lines, validate old-side deletions, and preserve observations when merging repeated edits. A check at exactly 1 MiB passed; one byte over failed. IDs bind evidence, not reviewer identity or correctness.
+- NS-505/506: a reference alone did not let the restricted Codex client read the brief. Its managed block now includes the portable excerpt from the same source. Claude Code used its Markdown import and a compatible model. The [offline rehearsal](tests/workflow.test.mjs) covers interruption, clean and justified cases, and a smaller patch that loses required behavior. Neither rehearsal replaces #7, #8, #9 or #12.
+
+## PR and assisted review proof
+
+Two different base tips previously produced identical evidence when the common ancestor stayed fixed. The PR and local paths now agree for the same commits but reject that replay. A stale head, shallow checkout and a positional array in place of a GitHub object all failed the new controls.
+
+Both authorized live clients identified the same forbidden history write on a synthetic staged change, without changing the staged evidence. Fake clients cover no consent, CI, nonzero exit, bad JSON, oversized output and mid-review index drift without contacting a provider. JS/TS controls retain translation and explanatory comments. Upgrade fixtures distinguish user-edited blocks from intact older projections. These checks test delivery and validation, not the comparative pilot or human approval.

@@ -1,3 +1,10 @@
 /no-sheep-framework.zip
 __pycache__/
 *.pyc
+/target/
+/node_modules/
+/.astro/
+/dist/
+/test-results/
+/playwright-report/
+/.monitor/
