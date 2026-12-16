@@ -1,7 +1,17 @@
 import { expect } from '@playwright/test';
 import catalog from '../anti-slop-catalog.json' with { type: 'json' };
 
-export async function checkFilters(page) {
+export async function checkFilters(page, outlineStyle = 'auto') {
+  async function checkFocus(control) {
+    await expect(control).toBeFocused();
+    await expect(control).toHaveCSS('outline-style', outlineStyle);
+    expect(await control.evaluate(el => {
+      const style = getComputedStyle(el);
+      return el.matches(':focus-visible') && parseFloat(style.outlineWidth) > 0 &&
+        style.outlineColor !== 'rgba(0, 0, 0, 0)';
+    }), `Visible focus on ${control}`).toBe(true);
+  }
+
   const search = page.getByRole('searchbox', {name: 'Find a rule'});
   const filter = page.getByRole('combobox', {name: 'Rule family', exact: true});
   const count = page.locator('#ns-count');
@@ -31,11 +41,11 @@ export async function checkFilters(page) {
 
   await search.focus();
   await page.keyboard.press('Tab');
-  await expect(filter).toBeFocused();
+  await checkFocus(filter);
   await page.keyboard.press('Tab');
-  await expect(page.getByRole('button',{name:'Reset filters'})).toBeFocused();
+  await checkFocus(page.getByRole('button',{name:'Reset filters'}));
   await page.keyboard.press('Enter');
-  await expect(search).toBeFocused();
+  await checkFocus(search);
   await expect(search).toHaveValue('');
   await expect(filter).toHaveValue('');
   await expect(count).toHaveText(`${rules.length} rules`);
@@ -47,7 +57,7 @@ export async function checkFilters(page) {
   await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
-  await expect(picker).toBeFocused();
+  await checkFocus(picker);
   await page.keyboard.press('End');
   const last = rules.at(-1);
   await expect(picker).toHaveValue(last.id);
