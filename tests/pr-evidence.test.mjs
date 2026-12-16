@@ -89,7 +89,7 @@ function repo(t, format = 'sha1') {
     const id = execFileSync('git', ['hash-object', '--stdin'], { cwd, env, input, encoding: 'utf8' }).trim();
     return { ...body, evidenceId: id };
   }
-  return { git, write, base, fork, head, event, run, reject, local, rehash };
+  return { git, write, base, fork, head, event, run, reject, local, rehash, cwd, env };
 }
 
 function outputs(local, pr = { ...local, pullRequest: 17 }) {
@@ -195,4 +195,23 @@ test('NS-507 checks matching packets independently and keeps failures private', 
   assert.equal(run(good).status, 0);
   write('.git/shallow', fork + '\n');
   reject('shallow even with a known merge base', good);
+});
+
+test('NS-507 ignores an unrelated non-UTF-8 path in a committed tree', t => {
+  const { git, cwd, env, run, local } = repo(t);
+  // Git accepts paths outside UTF-8 even on hosts that cannot check them out.
+  // Put one in a shared tree, never in the index or on disk.
+  const unrelated = Buffer.concat([
+    Buffer.from(`100644 blob ${git('rev-parse','HEAD:AGENTS.md')}\tother-`), Buffer.from([0xff,0]),
+  ]);
+  const tree = (...extra) => {
+    const input = Buffer.concat([execFileSync('git', ['ls-tree','-z','HEAD'], {cwd,env}), unrelated, ...extra]);
+    return execFileSync('git', ['mktree','-z'], {cwd,env,input,encoding:'utf8'}).trim();
+  };
+  const base = git('commit-tree', tree(), '-m', 'fixture');
+  const addition = Buffer.from(`100644 blob ${git('rev-parse','HEAD:AGENTS.md')}\tnew.txt\0`);
+  const head = git('commit-tree', tree(addition), '-p', base, '-m', 'add text');
+  git('update-ref', 'HEAD', head);
+  assert.deepEqual(local(base).files, ['new.txt']);
+  assert.equal(run(undefined, {number:17,pull_request:{base:{sha:base},head:{sha:head}}}).status, 0);
 });

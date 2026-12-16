@@ -33,29 +33,40 @@ function evidenceJson(value) {
 }
 
 function context(files, head) {
-  // Read committed metadata once, not worktree contents or one Git process per file.
-  const tracked = new Map();
-  if (files.length) {
-    for (const entry of git('ls-tree', '--full-tree', '-rz', head).split('\0')) {
-      const match = /^100(?:644|755) blob ([a-f0-9]+)\t((?:.*\/)?(?:AGENTS|CLAUDE)\.md)$/s.exec(entry);
-      if (match) tracked.set(match[2], match[1]);
-    }
-  }
-  const instructionBlobs = {};
+  // Match Rust's literal, per-directory scope. Unrelated names need not be UTF-8.
+  const candidates = new Set();
   const instructions = Object.fromEntries(files.map(file => {
     const paths = [];
     let dir = '';
     for (const part of file.split('/')) {
-      for (const path of [dir + 'AGENTS.md', dir + 'CLAUDE.md']) {
-        if (tracked.has(path)) {
-          paths.push(path);
-          instructionBlobs[path] = tracked.get(path);
-        }
-      }
+      paths.push(dir + 'AGENTS.md', dir + 'CLAUDE.md');
       dir += part + '/';
     }
+    for (const path of paths) candidates.add(path);
     return [file, paths];
   }));
+  const instructionBlobs = {};
+  // Bound command lines on Windows, and never issue an unscoped ls-tree.
+  function collect(specs) {
+    for (const entry of git('ls-tree', '--full-tree', '-z', head, '--', ...specs).split('\0')) {
+      const match = /^100(?:644|755) blob ([a-f0-9]+)\t(.+)$/s.exec(entry);
+      if (match && candidates.has(match[2])) instructionBlobs[match[2]] = match[1];
+    }
+  }
+  let batch = [], bytes = 0;
+  for (const path of candidates) {
+    const spec = ':(top,literal)' + path;
+    const size = Buffer.byteLength(spec) + 1;
+    if (batch.length && bytes + size > 12 * 1024) {
+      collect(batch);
+      batch = [];
+      bytes = 0;
+    }
+    batch.push(spec);
+    bytes += size;
+  }
+  if (batch.length) collect(batch);
+  for (const file of files) instructions[file] = instructions[file].filter(path => Object.hasOwn(instructionBlobs, path));
   return { instructions, instructionBlobs };
 }
 
