@@ -1,13 +1,11 @@
 //! Validate an explicit reviewer handoff, never execute the submitted checks.
 use crate::{change::Change, locations::changed_lines};
-use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
-use std::{
-    collections::{HashMap, HashSet},
-    fs::File,
-    io::Read,
-    path::Path,
+use serde::{
+    Deserialize, Deserializer, Serialize,
+    de::{MapAccess, Visitor, value::MapAccessDeserializer},
 };
+use serde_json::{Value, json};
+use std::{collections::HashMap, fs::File, io::Read, path::Path};
 
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -24,6 +22,41 @@ struct Finding {
     check: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     observed: Option<String>,
+}
+
+impl Finding {
+    fn evidence(&self) -> [&str; 6] {
+        [
+            &self.rule,
+            &self.requirement,
+            &self.precedent,
+            &self.cost,
+            &self.preserve,
+            &self.check,
+        ]
+    }
+}
+
+// Serde also accepts structs as positional sequences. Require a map, then
+// delegate field types, duplicate keys and unknown fields to the derive.
+struct FindingObject(Finding);
+
+impl<'de> Deserialize<'de> for FindingObject {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct Object;
+        impl<'de> Visitor<'de> for Object {
+            type Value = FindingObject;
+
+            fn expecting(&self, fmt: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                fmt.write_str("a finding object")
+            }
+
+            fn visit_map<M: MapAccess<'de>>(self, map: M) -> Result<Self::Value, M::Error> {
+                Finding::deserialize(MapAccessDeserializer::new(map)).map(FindingObject)
+            }
+        }
+        deserializer.deserialize_map(Object)
+    }
 }
 
 // Each outcome admits exactly its own payload. Do not parse to Value first:
@@ -54,7 +87,7 @@ enum Decision {
     Findings {
         version: u8,
         evidence_id: String,
-        findings: Vec<Finding>,
+        findings: Vec<FindingObject>,
     },
 }
 
@@ -62,7 +95,10 @@ fn present(s: &str) -> bool {
     !s.trim().is_empty()
 }
 
-fn validate_findings(change: &Change, findings: Vec<Finding>) -> Result<Vec<Finding>, String> {
+fn validate_findings(
+    change: &Change,
+    findings: Vec<FindingObject>,
+) -> Result<Vec<Finding>, String> {
     if findings.is_empty() {
         return Err("findings must not be empty".into());
     }
@@ -75,9 +111,9 @@ fn validate_findings(change: &Change, findings: Vec<Finding>) -> Result<Vec<Find
         .map(|(i, path)| (path, i))
         .collect();
     let edits = changed_lines(&change.files, &change.patch)?;
-    let mut seen = HashSet::new();
-    let mut unique = Vec::new();
-    for f in findings {
+    let mut seen = HashMap::new();
+    let mut unique: Vec<Finding> = Vec::new();
+    for FindingObject(f) in findings {
         let new = match f.side.as_str() {
             "new" => true,
             "old" => false,
@@ -92,22 +128,25 @@ fn validate_findings(change: &Change, findings: Vec<Finding>) -> Result<Vec<Find
         if !rules.iter().any(|r| r["id"] == f.rule) {
             return Err("unknown finding rule".into());
         }
-        if [
-            &f.requirement,
-            &f.precedent,
-            &f.cost,
-            &f.alternative,
-            &f.preserve,
-            &f.check,
-        ]
-        .iter()
-        .any(|s| !present(s))
+        let alternative = f.alternative.trim();
+        if alternative.is_empty()
+            || f.evidence().iter().any(|s| !present(s))
             || f.observed.as_deref().is_some_and(|s| !present(s))
         {
             return Err("finding evidence must not be blank".into());
         }
-        // Validate every item, including duplicates, before returning any result.
-        if seen.insert((f.path.clone(), new, f.line, f.alternative.trim().to_owned())) {
+        let key = (f.path.clone(), new, f.line, alternative.to_owned());
+        let index = *seen.entry(key).or_insert(unique.len());
+        if let Some(first) = unique.get_mut(index) {
+            if first.evidence() != f.evidence()
+                || matches!((&first.observed, &f.observed), (Some(a), Some(b)) if a != b)
+            {
+                return Err("conflicting evidence for duplicate edit".into());
+            }
+            if first.observed.is_none() {
+                first.observed = f.observed;
+            }
+        } else {
             unique.push(f);
         }
     }

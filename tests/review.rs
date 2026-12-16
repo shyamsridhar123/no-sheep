@@ -596,6 +596,58 @@ fn ns504_base_accepts_deleted_lines_and_distinguishes_zero_findings_from_no_chan
 }
 
 #[test]
+fn ns504_duplicates_keep_the_observation_in_either_order() {
+    let repo = staged_order();
+    let packet = repo.packet("", &STAGED);
+    let proposed = history_finding();
+    let mut checked = proposed.clone();
+    checked["observed"] = json!("Rendering twice wrote two entries");
+    for items in [
+        json!([proposed, checked]),
+        json!([checked, proposed, checked]),
+    ] {
+        let body = json!({"outcome": "findings", "findings": items});
+        let report = repo.accept_result(&STAGED, &decision(&packet, body));
+        assert_eq!(report["findings"], json!([checked]));
+    }
+}
+
+#[test]
+fn ns504_rejects_conflicting_duplicate_evidence() {
+    let repo = staged_order();
+    let packet = repo.packet("", &STAGED);
+    let mut checked = history_finding();
+    checked["observed"] = json!("Rendering twice wrote two entries");
+    for (key, value) in [("observed", "History unchanged"), ("check", "Open once")] {
+        let mut other = checked.clone();
+        other[key] = json!(value);
+        let body = json!({"outcome": "findings", "findings": [checked, other]});
+        repo.reject_result(&STAGED, decision(&packet, body));
+    }
+}
+
+#[test]
+fn ns504_rejects_positional_findings() {
+    let repo = staged_order();
+    let packet = repo.packet("", &STAGED);
+    let positional = json!([
+        "ui/order.ts",
+        "new",
+        3,
+        "NS01",
+        FORMAT,
+        "summary.ts:1",
+        "Writes history",
+        "Remove save",
+        "Keep total",
+        "Render twice",
+        "Two entries"
+    ]);
+    let body = json!({"outcome": "findings", "findings": [positional]});
+    repo.reject_result(&STAGED, decision(&packet, body));
+}
+
+#[test]
 fn ns504_rejects_stale_evidence_even_if_the_finding_still_matches() {
     let repo = staged_order();
     let body = json!({"outcome": "findings", "findings": [history_finding()]});
@@ -627,6 +679,11 @@ fn ns504_rejects_malformed_contradictory_or_unsupported_decisions() {
         repo.reject_result(&STAGED, decision(&packet, body));
     };
     reject(json!([]));
+    let body = json!({"outcome": "findings", "findings": [history_finding()]});
+    let duplicate = decision(&packet, body)
+        .to_string()
+        .replace(r#""rule":"NS01""#, r#""rule":"NS02","rule":"NS01""#);
+    repo.reject_result(&STAGED, duplicate);
     let mut incomplete = history_finding();
     incomplete.as_object_mut().unwrap().remove("preserve");
     reject(json!([incomplete]));
@@ -638,6 +695,7 @@ fn ns504_rejects_malformed_contradictory_or_unsupported_decisions() {
         ("rule", json!("NS99")),
         ("cost", json!("   ")),
         ("observed", json!(42)),
+        ("extra", json!("unknown")),
     ] {
         let mut finding = history_finding();
         finding[field] = value;
