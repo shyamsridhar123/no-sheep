@@ -25,10 +25,12 @@ try {
     record();
     if (result.status!==0) throw result.error ?? Error(`${name} failed`);
   }
-  if (head()!==revision || (build.clean && !clean())) throw Error('Checkout changed during verification');
   build.status='passed';
 } finally {
   if (build.status==='running') build.status='failed';
+  const changed = head() !== revision || (build.clean && !clean());
+  if (changed) build.status = 'invalidated';
   build.finished=new Date();
   record();
+  if (changed) throw Error('Checkout changed during verification');
 }
