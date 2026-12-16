@@ -16,7 +16,7 @@ Proof-Driven Development (PDD) is mandatory for every backlog item, including ne
 
 ## Roadmap
 
-The guide, catalog and standalone explorer exist today. The 16 delivery issues below describe proposed work. Each title links to the GitHub issue with the full scope, verification steps and evidence required for sign-off. The checklists mirror GitHub; an open box is not a passing result.
+See [local v0.1.0 progress and release gates](CHANGELOG.md) and [contributor verification](CONTRIBUTING.md). The 16 delivery issues below describe the scope of work. Each title links to the GitHub issue with the full scope, verification steps and evidence required for sign-off. The checklists mirror GitHub; an open box is not a passing result.
 
 | Milestone | Outcome | Work |
 | --- | --- | --- |

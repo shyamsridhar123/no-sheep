@@ -56,14 +56,25 @@ Download or clone the repository and open [anti-slop-explorer.html](anti-slop-ex
 
 **Available now:** the Markdown guide, copyable agent instructions, JSON catalog and standalone HTML explorer. No Rust or Node installation is needed for manual use. The 12 rules are candidates, not pilot-validated release decisions.
 
-The [backlog](BACKLOG.md#roadmap) covers 16 delivery issues. The [pilot plan](PILOT.md) identifies six tasks across two repositories and records their starting behavior. The [evidence guidance](anti-slop-field-guide.md#evidence-budget) covers option interactions, scaling and concise reviews. Pilot runs are local; simulated reviews do not substitute for blinded human verdicts. [Release decisions](BACKLOG.md#ns-302) consider regressions first, then useful simplifications, false positives and effort. The pilot does not depend on the planned tools.
+The [backlog](BACKLOG.md#roadmap) covers 16 delivery issues. The [pilot plan](PILOT.md) identifies six tasks across two repositories and records their starting behavior. The [evidence guidance](anti-slop-field-guide.md#evidence-budget) covers option interactions, scaling and concise reviews. Pilot runs are local; simulated reviews do not substitute for blinded human verdicts. [Release decisions](BACKLOG.md#ns-302) consider regressions first, then useful simplifications, false positives and effort. The pilot does not depend on the contributor tools.
 
-### Planned tooling · ADR-001
+### Local development · v0.1.0 · ADR-001
 
-The [architecture decision in #13](https://github.com/shyamsridhar123/no-sheep/issues/13) keeps the framework language-agnostic. The following work is planned, not required setup:
+The [architecture decision in #13](https://github.com/shyamsridhar123/no-sheep/issues/13) keeps the framework language-agnostic. The contributor tools below are optional for readers. See [build and change control](CONTRIBUTING.md) and [release gates](CHANGELOG.md#release-gates). The workflow is prepared locally, not verified on GitHub.
 
 | Work | Purpose |
 | --- | --- |
 | [Rust CLI · #15](https://github.com/shyamsridhar123/no-sheep/issues/15) | Validate the canonical JSON catalog and its references without modifying it or judging developer intent. |
 | [Astro, Starlight and MDX · #16](https://github.com/shyamsridhar123/no-sheep/issues/16) | Build static pages from the catalog and existing Markdown. Use Astro Islands for interactive controls and keep the [offline explorer](BACKLOG.md#ns-403) independent. |
 | [GitHub Actions · #17](https://github.com/shyamsridhar123/no-sheep/issues/17) | Run Cargo tests, catalog checks, the site build and Playwright checks on the same revision. Produce review artifacts, not an automatic release. |
+
+From a checkout with rustup, Node 24 and npm 11:
+
+```sh
+npm ci
+npx playwright install chromium
+npm run verify
+npm run preview
+```
+
+Open `http://127.0.0.1:4387/`. For independent architecture, verification and release assessments, see the [optional local monitor](CONTRIBUTING.md#independent-monitoring-pipeline). It uses model quota and cannot approve a release.
