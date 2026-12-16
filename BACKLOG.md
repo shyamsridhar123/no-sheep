@@ -12,7 +12,7 @@ Apply the four questions in [the vision issue](https://github.com/shyamsridhar12
 
 ## Developer tool
 
-[ADR-002](docs/adr/002-developer-tool.md) is a **draft**. NS-501–507 are local issue IDs, not GitHub numbers. Build the reversible P0 slices in this order; review and accept the contract before adoption. Open boxes mean sign-off is still needed. [NS-104](#ns-104) applies throughout.
+[ADR-002](docs/adr/002-developer-tool.md) was **accepted on December 16, 2026**. NS-501–507 are local issue IDs, not GitHub numbers. Build and verify the P0 slices in this order. Open boxes mean sign-off is still needed. [NS-104](#ns-104) applies throughout.
 
 | Priority | Developer outcome | Depends on | Local work |
 | --- | --- | --- | --- |

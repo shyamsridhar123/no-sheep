@@ -4,7 +4,7 @@
 
 Target: **v0.1.0**. Development build only; no tag or published bundle.
 
-- Started the [developer tool](BACKLOG.md#developer-tool) under [draft ADR-002](docs/adr/002-developer-tool.md). NS-501–503 have local implementations: `init`, `verify`, `explain` and read-only Git review with scoped instruction paths. NS-504 produces pending packets and one NS04 question type, not completed reviews. Reviewer-result validation and NS-505–506 are outstanding.
+- Started the [developer tool](BACKLOG.md#developer-tool) under [ADR-002](docs/adr/002-developer-tool.md). NS-501–503 have local implementations: `init`, `verify`, `explain` and read-only Git review with scoped instruction paths. NS-504 produces pending packets and one NS04 question type, not completed reviews. Reviewer-result validation and NS-505–506 are outstanding.
 - Revised the portable proof guidance for option boundaries, scaling and review effort (#7, #14).
 - Added a read-only Rust catalog checker (#15), deterministic offline refresh and rule filtering (#11).
 - Added static Astro/Starlight documentation with MDX, a progressively enhanced explorer and a selectable Markdown brief (#16).
@@ -15,7 +15,8 @@ Target: **v0.1.0**. Development build only; no tag or published bundle.
 
 The [backlog](BACKLOG.md#roadmap) owns detailed acceptance. These checks track release readiness, not issue closure. Record evidence against the candidate SHA before marking a gate complete.
 
-- [ ] Accept or amend ADR-002 and verify [NS-501–506](BACKLOG.md#developer-tool) end to end before calling this a developer-tool release. No waiver of existing gates.
+- [x] ADR-002 accepted for implementation on December 16, 2026, with a topic-branch push authorized separately from release.
+- [ ] Verify [NS-501–506](BACKLOG.md#developer-tool) end to end before calling this a developer-tool release. No waiver of existing gates.
 - [ ] Confirm the P0 contract and workflows (#1–5, #14) with maintainer review.
 - [ ] Verify #15 → #11 → #16 → #17 in a clean checkout and reconcile the independent build reviews. Hosted checks run after the authorized branch push, before merge.
 - [ ] #7: obtain blinded maintainer reviews and resolve missing effort evidence. Agent simulations and interrupted trials are not human approval.
