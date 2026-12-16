@@ -49,7 +49,7 @@ function snapshot(root, revision) {
 function build(root) {
   const host = run(root, 'rustc', '-vV').match(/^host: (\S+)/m)?.[1];
   const cpu = { x64: 'x86_64', arm64: 'aarch64' }[process.arch];
-  const os = { win32: 'windows', linux: 'linux', darwin: 'darwin' }[process.platform];
+  const os = { win32: 'windows', linux: 'linux' }[process.platform];
   if (!cpu || !os || !host?.startsWith(`${cpu}-`) || !host.split('-').includes(os)) {
     throw Error(`Rust host ${host} does not match ${process.platform}-${process.arch}`);
   }

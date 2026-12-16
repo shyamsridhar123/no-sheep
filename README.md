@@ -12,7 +12,7 @@ Code can work and still add unnecessary maintenance. No-Sheep helps authors and 
 
 ## Try the local CLI
 
-Run `cargo build --locked --release` in this checkout. Put `target/release/no-sheep` (`.exe` on Windows) on your PATH. Use a trusted Git installation and worktree. Review works without `init`. Default review runs locally without a model. Only the explicit reviewer mode below sends the selected change to an external client. Neither mode stages changes or applies fixes.
+The v0.1.0 CLI targets Linux and Windows. Run `cargo build --locked --release` in this checkout. Put `target/release/no-sheep` (`.exe` on Windows) on your PATH. Use a trusted Git installation and worktree. Review works without `init`. Default review runs locally without a model. Only the explicit reviewer mode below sends the selected change to an external client. Neither mode stages changes or applies fixes.
 
 ### Try one review
 

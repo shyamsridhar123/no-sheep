@@ -105,7 +105,7 @@ Apply the four questions in [the vision issue](https://github.com/shyamsridhar12
 
 ### NS-510 · P1 · Verify development archives and safe upgrades
 
-- [x] Produce host-specific development candidates with hashes and provenance. Verify extraction and smoke tests, demonstrate reversible client upgrades and refuse ambiguous content. No release publishing.
+- [x] Produce v0.1.0 development candidates for Linux and Windows only, with hashes and provenance. Verify extraction and smoke tests, demonstrate reversible client upgrades and refuse ambiguous content. No release publishing.
 
 **PDD proof:** Reject drift, corrupted artifacts and user edits; distinguish a pre-existing empty file from one installed by the CLI. Keep packaging checks separate from the user bundle in #12.
 

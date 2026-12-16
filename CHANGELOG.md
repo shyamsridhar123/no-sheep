@@ -5,7 +5,7 @@
 Target: **v0.1.0**. Development build only; no tag or published bundle.
 
 - Added [read-only PR parity](.github/workflows/pr-evidence.yml), JS/TS rethrow and repeated-comment questions, and one explicitly authorized Codex or Claude Code review with no automatic fallback (NS-507–509). Base-tip binding changes packet identities; regenerate pending packets before submitting decisions.
-- Added cross-version client removal, revision-bound development archives, extraction controls and a three-host CI matrix (NS-510). [All twelve release decisions](docs/release/0.1.0-readiness.md) remain on hold (NS-511).
+- Added cross-version client removal, revision-bound development archives, extraction controls and a Linux and Windows CI matrix (NS-510). [All twelve release decisions](docs/release/0.1.0-readiness.md) remain on hold (NS-511).
 - Implemented the [developer workflow](BACKLOG.md#developer-tool) through NS-506 under [ADR-002](docs/adr/002-developer-tool.md): portable setup, scoped Git evidence, explicit reviewer-result validation, reversible Codex and Claude Code integration and offline rehearsal. No implicit review, application edits or release approval.
 - Revised the portable proof guidance for option boundaries, scaling and review effort (#7, #14).
 - Added a read-only Rust catalog checker (#15), deterministic offline refresh and rule filtering (#11).
