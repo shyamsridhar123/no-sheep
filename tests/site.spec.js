@@ -82,7 +82,7 @@ for (const width of [320, 1280]) {
 
   test.describe('no-JS reference',()=>{
     test.use({javaScriptEnabled:false,viewport:{width,height:800}});
-    test(`deep link, exact brief and portable files ${width}`, async ({page})=>{
+    test(`deep link, exact brief and portable files ${width}`, async ({page}, testInfo)=>{
       await page.goto('./rules/#ns02');
       await expect(page.locator('#ns02')).toBeInViewport();
       for (const rule of catalog.framework.rules) await checkRule(page.locator('#'+rule.id.toLowerCase()),rule);
@@ -119,6 +119,20 @@ for (const width of [320, 1280]) {
       await page.goto('./explorer/');
       await expect(page.locator('#ns-rule')).toBeHidden();
       await expect(page.locator('article.rule:visible')).toHaveCount(catalog.framework.rules.length);
+      for (const note of catalog.deepDives) {
+        for (const file of [note.report, note.inventory].filter(Boolean)) {
+          await expect(page.locator(`a[download][href="../${file}"]`)).toBeVisible();
+        }
+      }
+      for (const name of ['anti-slop-explorer.html','anti-slop-field-guide.md']) {
+        const [download] = await Promise.all([
+          page.waitForEvent('download'),
+          page.locator(`a[download][href="../${name}"]`).click(),
+        ]);
+        expect(download.suggestedFilename()).toBe(name);
+        await download.saveAs(testInfo.outputPath(name));
+        expect(readFileSync(testInfo.outputPath(name)).equals(readFileSync(name))).toBe(true);
+      }
       for (const rule of catalog.framework.rules) await checkRule(page.locator('#'+rule.id.toLowerCase()),rule);
       await page.goto('./pdd/');
       await expect(page.locator('main')).toContainText('Counterexamples');
@@ -144,6 +158,11 @@ for (const width of [320, 1280]) {
       }
       const rendered = await main.locator('pre code:visible').allInnerTexts();
       expect(rendered.slice(-recipes.length).map(text => text.trimEnd())).toEqual(recipes.map(recipe => recipe.diff));
+      await page.context().setOffline(true);
+      await page.goto(pathToFileURL(testInfo.outputPath('anti-slop-explorer.html')).href);
+      await page.keyboard.press('Tab');
+      await expect(fallback).toBeFocused();
+      expect(await fallback.evaluate(el => el.href)).toBe(pathToFileURL(testInfo.outputPath('anti-slop-field-guide.md')).href);
     });
   });
 }
@@ -310,4 +329,11 @@ test('project assets, search and offline download', async ({page,baseURL}, testI
   await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
   await checkFilters(page, 'solid');
+  await page.locator('#nav-research').click();
+  for (const note of catalog.deepDives) {
+    await page.locator('#research-pick').selectOption(note.id);
+    const detail = page.locator('#research-detail');
+    await expect(detail).toContainText('Optional files');
+    await expect(detail.getByRole('link',{name:'Full review'})).toHaveAttribute('href', note.report);
+  }
 });

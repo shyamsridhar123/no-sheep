@@ -381,7 +381,7 @@ html[data-standalone] body{width:min(calc(100% - 24px),880px);margin:clamp(12px,
     if (location.protocol === "file:" && n.report) {
       const reading = el("span", null, "links"); reading.append(link("Full review",n.report));
       if (n.inventory) reading.append(link("Machine-readable inventory",n.inventory));
-      field(dl,"Files",reading);
+      field(dl,"Optional files (save beside this HTML)",reading);
     }
   }
   function updateInventoryItem() {
