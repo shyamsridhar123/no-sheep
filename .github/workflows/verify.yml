@@ -28,7 +28,9 @@ jobs:
       - name: Pack Linux review build
         run: |
           test -s dist/index.html
-          test -x target/release/no-sheep
+          cli="target/$(rustc --print host-tuple)/release/no-sheep"
+          test -x "$cli"
+          install -D "$cli" target/release/no-sheep
           tar czf candidate.tar.gz dist target/release/no-sheep .monitor/build.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

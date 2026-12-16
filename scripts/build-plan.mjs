@@ -1,7 +1,7 @@
 const node = process.execPath;
 export const steps = [
   ['Rust tests', 'cargo','test','--locked'],
-  ['Catalog', 'cargo','run','--locked','--release','--target-dir=target','--','check','anti-slop-catalog.json'],
+  ['Catalog', 'cargo','run','--locked','--release','--target=host-tuple','--target-dir=target','--','check','anti-slop-catalog.json'],
   ['Developer workflow (simulated)',node,'--test','tests/workflow.test.mjs'],
   ['Offline drift',node,'scripts/explorer.mjs','--check'],
   ['Refresh and evidence invariants',node,'--test','tests/drift.test.mjs','tests/build.test.mjs','tests/revision.test.mjs'],
