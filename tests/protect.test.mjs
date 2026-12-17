@@ -4,13 +4,14 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import {
   appendFileSync, copyFileSync, cpSync, existsSync, linkSync, mkdirSync, mkdtempSync,
-  readFileSync, realpathSync, renameSync, rmSync, writeFileSync,
+  readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { prove } from '../examples/pdd.mjs';
 
 const script = join(import.meta.dirname, '../scripts/protect.mjs');
+const supervisor = join(import.meta.dirname, '../scripts/supervise.mjs');
 const target = process.env.NO_SHEEP_VERIFY === '1'
   ? execFileSync('rustc', ['--print', 'host-tuple'], { encoding: 'utf8' }).trim() : '';
 const binary = process.platform === 'win32' ? 'no-sheep.exe' : 'no-sheep';
@@ -60,7 +61,8 @@ function baseline(t, { field = 'label', requireReview } = {}) {
   }));
 
   function run(command, args, route, flags = []) {
-    const res = spawnSync(process.execPath, [...flags, script, command, repo, ...args], { cwd: dir, env, encoding: 'utf8' });
+    const program = command === 'supervise' ? [supervisor] : [script, command];
+    const res = spawnSync(process.execPath, [...flags, ...program, repo, ...args], { cwd: dir, env, encoding: 'utf8' });
     assert.ifError(res.error);
     const reason = res.stdout.match(/"code"\s*:\s*"([a-z_]{1,40})"/)?.[1];
     assert.equal(res.status, route ? 3 : 0, `${command} exit status${reason ? ` (${reason})` : ''}`);
@@ -108,10 +110,14 @@ function fixture(t, options) {
   }
   commit(compatible);
 
+  const scope = () => [owner, pin, base, git('rev-parse', 'HEAD')];
+  const supervise = (route, flags) => f.run('supervise', scope(), route, flags);
+  const completions = () => readdirSync(owner).filter(name => name.endsWith('.job.completed'));
+
   // Capture the requested identity once, even if a ref moves before confirmation.
   function job() {
     const id = randomBytes(16).toString('hex');
-    const args = [owner, pin, base, git('rev-parse', 'HEAD'), id];
+    const args = [...scope(), id];
     return {
       file: join(owner, `${id}.job`),
       completed: join(owner, `${id}.job.completed`),
@@ -119,7 +125,7 @@ function fixture(t, options) {
       confirm: (route, flags) => f.run('confirm', args, route, flags),
     };
   }
-  return { ...f, pin, local, commit, job };
+  return { ...f, pin, local, commit, job, supervise, completions };
 }
 
 test('NS-513: match the local gate on committed v1 compatibility, surplus settings and regressions', async t => {
@@ -512,4 +518,71 @@ test('NS-513: a required comment needs a contextual keep and a measured alternat
   const accepted = attempt();
   run('check', accepted);
   run('confirm', accepted);
+});
+
+// Observe real controller exits in the parent, before the supervisor sees the result.
+function phases(expected, afterCheck = '') {
+  return preload(`
+    import cp from 'node:child_process';
+    import assert from 'node:assert/strict';
+    import { appendFileSync, writeFileSync } from 'node:fs';
+    import { syncBuiltinESMExports } from 'node:module';
+    const spawn = cp.spawnSync, seen = [], jobs = new Set();
+    cp.spawnSync = (exe, args, opts) => {
+      const result = spawn(exe, args, opts);
+      if (exe === process.execPath && args[0] === ${JSON.stringify(script)}) {
+        jobs.add(args.at(-1));
+        seen.push([args[1], result.status]);
+        if (args[1] === 'check' && result.status === 0) { ${afterCheck} }
+      }
+      return result;
+    };
+    syncBuiltinESMExports();
+    process.on('exit', () => {
+      assert.equal(jobs.size, 1);
+      assert.deepEqual(seen, ${JSON.stringify(expected)});
+    });`);
+}
+
+test('NS-514: each compatible run confirms its own completed job; surplus config goes to the author', t => {
+  const { owner, supervise, completions, commit } = fixture(t);
+  supervise(undefined, phases([['check', 0], ['confirm', 0]]));
+  const saved = completions();
+  assert.equal(saved.length, 1);
+  const first = join(owner, saved[0]);
+  const receipt = readFileSync(first);
+  supervise();
+  assert.equal(completions().length, 2);
+  assert.ok(readFileSync(first).equals(receipt));
+  commit({ ...compatible, PRIVATE_cache: false });
+  assert.deepEqual(supervise('author'), { code: 'unjustified', probe: 0, path: 'labels.json' });
+  assert.equal(completions().length, 2);
+});
+
+test('NS-514: mandatory review stops at check until an independent decision matches the packet', t => {
+  const { owner, supervise, completions } = fixture(t, { requireReview: true });
+  assert.deepEqual(supervise('owner', phases([['check', 3]])), { code: 'missing_review' });
+  assert.equal(completions().length, 0);
+  const packet = readdirSync(owner).find(name => name.endsWith('.job.packet.json'));
+  const { evidenceId } = JSON.parse(readFileSync(join(owner, packet)));
+  const review = join(owner, 'review.json');
+  const decide = outcome => writeFileSync(review, JSON.stringify({ version: 1, evidenceId, ...outcome }));
+  decide({ outcome: 'ask', question: 'PRIVATE: is v1 still supported?' });
+  assert.deepEqual(supervise('owner'), { code: 'open_review' });
+  decide({ outcome: 'no_findings', reviewedScope: 'PRIVATE v1 and v2' });
+  // Still a valid decision for the same packet, but not the bytes checked.
+  const changed = phases([['check', 0]], `appendFileSync(${JSON.stringify(review)}, '\\n');`);
+  assert.deepEqual(supervise('owner', changed), { code: 'changed_input' });
+  assert.equal(completions().length, 0);
+  supervise();
+  assert.equal(completions().length, 1);
+});
+
+test('NS-514: a new head with the same tree after check stops the owner before completion', t => {
+  const { repo, git, supervise, completions } = fixture(t);
+  const next = git('commit-tree', 'HEAD^{tree}', '-p', 'HEAD', '-m', 'Same tree, new tip');
+  const ref = join(repo, '.git/refs/heads/proposed');
+  supervise('owner', phases([['check', 0]], `writeFileSync(${JSON.stringify(ref)}, '${next}\\n');`));
+  assert.equal(git('rev-parse', 'HEAD'), next);
+  assert.equal(completions().length, 0);
 });

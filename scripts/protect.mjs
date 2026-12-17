@@ -12,7 +12,7 @@ const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const digest = value => hash(JSON.stringify(value));
 const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 const create = { flag: 'wx', mode: 0o600 };
-const receiptSize = 64 + 1 + 64 + 1; // input digest : evidence digest LF
+export const receiptSize = 64 + 1 + 64 + 1; // input digest : evidence digest LF
 const deadline = performance.now() + 90_000;
 class Refusal extends Error {}
 function requireThat(ok, code) {
@@ -29,7 +29,7 @@ function outside(root, path) {
   requireThat(isAbsolute(rel) || rel === '..' || rel.startsWith(`..${sep}`), 'untrusted_location');
 }
 
-function read(file, limit = 1024 * 1024, optional = false) {
+export function read(file, limit = 1024 * 1024, optional = false) {
   const stat = lstatSync(file, { throwIfNoEntry: false });
   if (!stat && optional) return null;
   requireThat(stat?.isFile() && stat.nlink === 1 && stat.size <= limit, 'invalid_input');
@@ -41,7 +41,7 @@ function read(file, limit = 1024 * 1024, optional = false) {
 // Retain the original policy pin separately. Hash the whole installed controller,
 // not just the harness or the catalog embedded in the CLI. Never load a branch copy.
 function inputs(repo, owner) {
-  const tools = ['./protect.mjs', './protected-git.mjs', './measure.mjs', '../examples/pdd.mjs'].map(name => {
+  const tools = ['./protect.mjs', './protected-git.mjs', './measure.mjs', '../examples/pdd.mjs', './supervise.mjs'].map(name => {
     const path = fileURLToPath(new URL(name, import.meta.url));
     outside(repo, path);
     return hash(read(path));
@@ -54,7 +54,7 @@ function inputs(repo, owner) {
   return { cli, plan, source: utf8.decode(harness), identity };
 }
 
-function blocked(code, location = {}, route = 'owner') {
+export function blocked(code, location = {}, route = 'owner') {
   return { status: 'blocked', route, blockers: [{ code, ...location }] };
 }
 
@@ -143,29 +143,46 @@ async function evaluate(repo, policy, head, bundle, review) {
   } finally { view.close(); }
 }
 
-async function main([op, dir, store, refOrPin, base, head, job, ...extra]) {
-  const freeze = op === 'freeze';
-  requireThat(!('CI' in process.env || 'GITHUB_ACTIONS' in process.env), 'local_only');
-  requireThat(dir && store && refOrPin && (freeze ? base === undefined :
-    (op === 'check' || op === 'confirm') && !extra.length && /^[a-f0-9]{64}$/.test(refOrPin) &&
-    base && head && /^[a-f0-9]{32}$/.test(job)), 'usage');
+export function locations(dir, store) {
   const repo = realpathSync.native(dir), owner = realpathSync.native(store);
   requireThat(lstatSync(store).isDirectory(), 'untrusted_location');
   outside(repo, owner);
   outside(owner, repo);
   outside(repo, process.execPath);
   outside(repo, tmpdir());
+  return { repo, owner };
+}
 
+const policyFor = (repo, bundle, baseRef) => ({ version: 1, repository: hash(repo), ...bundle.identity, baseRef });
+const readReview = owner => read(join(owner, 'review.json'), 1024 * 1024, true);
+
+export function frozenInputs(repo, owner, pin, base, bundle = inputs(repo, owner)) {
+  const bytes = read(join(owner, 'policy.json'));
+  requireThat(hash(bytes) === pin, 'changed_policy');
+  const { baseRef, planId } = JSON.parse(bytes);
+  const frozen = { ...policyFor(repo, bundle, baseRef), base, planId };
+  requireThat(bytes.equals(Buffer.from(JSON.stringify(frozen) + '\n')), 'changed_policy');
+  const review = readReview(owner);
+  return { frozen, review, reviewId: review && hash(review) };
+}
+
+async function main([op, dir, store, refOrPin, base, head, job, ...extra]) {
+  const freeze = op === 'freeze';
+  requireThat(!('CI' in process.env || 'GITHUB_ACTIONS' in process.env), 'local_only');
+  requireThat(dir && store && refOrPin && (freeze ? base === undefined :
+    (op === 'check' || op === 'confirm') && !extra.length && /^[a-f0-9]{64}$/.test(refOrPin) &&
+    base && head && /^[a-f0-9]{32}$/.test(job)), 'usage');
+  const { repo, owner } = locations(dir, store);
   const bundle = inputs(repo, owner);
   const manifest = join(owner, 'policy.json');
-  const policy = { version: 1, repository: hash(repo), ...bundle.identity };
   const unchanged = () => {
     requireThat(realpathSync.native(dir) === repo && realpathSync.native(store) === owner &&
       digest(inputs(repo, owner).identity) === digest(bundle.identity), 'changed_input');
     remaining();
   };
   if (freeze) {
-    const { bytes, verify } = await evaluate(repo, { ...policy, baseRef: refOrPin }, undefined, bundle);
+    const policy = policyFor(repo, bundle, refOrPin);
+    const { bytes, verify } = await evaluate(repo, policy, undefined, bundle);
     unchanged();
     verify();
     writeFileSync(manifest, bytes, create);
@@ -173,14 +190,7 @@ async function main([op, dir, store, refOrPin, base, head, job, ...extra]) {
     return hash(bytes);
   }
 
-  const bytes = read(manifest);
-  requireThat(hash(bytes) === refOrPin, 'changed_policy');
-  const { baseRef, planId } = JSON.parse(bytes);
-  const frozen = { ...policy, baseRef, base, planId };
-  requireThat(bytes.equals(Buffer.from(JSON.stringify(frozen) + '\n')), 'changed_policy');
-  const readReview = () => read(join(owner, 'review.json'), 1024 * 1024, true);
-  const review = readReview();
-  const reviewId = review && hash(review);
+  const { frozen, review, reviewId } = frozenInputs(repo, owner, refOrPin, base, bundle);
   const binding = digest([job, refOrPin, base, head, reviewId]);
   // Only the supervising process can observe check's final exit and response.
   // An interrupted check may leave a complete digest, never a completed job.
@@ -199,7 +209,7 @@ async function main([op, dir, store, refOrPin, base, head, job, ...extra]) {
 
   const result = await evaluate(repo, frozen, head, bundle, review);
   function verify() {
-    const current = readReview();
+    const current = readReview(owner);
     requireThat((current && hash(current)) === reviewId && hash(read(manifest)) === refOrPin, 'changed_input');
     unchanged();
     result.verify(); // sample both live refs last, not just the private Git view
@@ -228,12 +238,15 @@ async function main([op, dir, store, refOrPin, base, head, job, ...extra]) {
 }
 
 // Fail closed, including on child diagnostics and JSON errors which can contain source.
-try {
-  const result = await main(process.argv.slice(2));
-  console.log(typeof result === 'string' ? result : JSON.stringify(result));
+export async function execute(command) {
+  let result;
+  try { result = await command(process.argv.slice(2)); }
+  catch (error) {
+    result = blocked(error instanceof Refusal ? error.message :
+      error?.code === 'ETIMEDOUT' ? 'timeout' : error?.code === 'measurement_failed' ? 'measurement_failed' : 'inconclusive');
+  }
   if (result.status === 'blocked') process.exitCode = 3;
-} catch (error) {
-  console.log(JSON.stringify(blocked(error instanceof Refusal ? error.message :
-    error?.code === 'ETIMEDOUT' ? 'timeout' : error?.code === 'measurement_failed' ? 'measurement_failed' : 'inconclusive')));
-  process.exitCode = 3;
+  console.log(typeof result === 'string' ? result : JSON.stringify(result));
 }
+
+if (import.meta.main) await execute(main);
