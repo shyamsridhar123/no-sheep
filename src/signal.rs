@@ -22,26 +22,40 @@ impl Active {
     }
 }
 
-pub fn questions(files: &[String], patch: &str, catalog: &Value) -> Vec<Value> {
-    let Some(diff) = patch.strip_prefix("diff --git ") else {
-        return Vec::new();
-    };
+pub fn questions(
+    files: &[String],
+    patch: &str,
+    catalog: &Value,
+    gated: bool,
+) -> Result<Vec<Value>, String> {
     // Git supplies paths separately in patch order; don't tokenize quoted filenames.
-    let sections = diff.split("\ndiff --git ");
-    if sections.clone().count() != files.len() {
-        return Vec::new();
+    let sections = patch.split("\ndiff --git ");
+    if !patch.starts_with("diff --git ") || sections.clone().count() != files.len() {
+        if gated && !(patch.is_empty() && files.is_empty()) {
+            return Err("PDD cannot match patch sections to selected files".into());
+        }
+        return Ok(Vec::new());
     }
     let active = Active::from_catalog(catalog);
     // A small patch can repeat many tiny calls. Don't displace existing NS04 questions.
     let mut remaining = ADDITIONAL_LIMIT;
-    files
+    let mut questions = Vec::new();
+    for (path, section) in files
         .iter()
         .zip(sections)
         .filter(|(path, _)| path.ends_with(".js") || path.ends_with(".ts"))
-        .flat_map(|(path, section)| {
-            in_file(path, section, &mut remaining, &active).unwrap_or_default()
-        })
-        .collect()
+    {
+        match in_file(path, section, &mut remaining, &active, gated) {
+            Some(found) => questions.extend(found),
+            None if gated => {
+                return Err(format!(
+                    "PDD cannot verify all review questions in {path:?}; narrow the change"
+                ));
+            }
+            None => (),
+        }
+    }
+    Ok(questions)
 }
 
 fn range(raw: &str) -> Option<(usize, usize)> {
@@ -52,7 +66,21 @@ fn range(raw: &str) -> Option<(usize, usize)> {
     (start != 0 || count == 0).then_some((start, count))
 }
 
-fn new_side(hunk: &str) -> Option<(usize, Vec<&str>)> {
+// Never carry block-comment state across lines: a delimiter inside a template
+// can otherwise erase real code. Accept only self-contained comment lines.
+fn block_gap(line: &str) -> Option<&str> {
+    let mut text = line[1..].trim_start();
+    if !text.starts_with("/*") {
+        return Some(line);
+    }
+    while let Some(body) = text.strip_prefix("/*") {
+        text = body.split_once("*/")?.1.trim_start();
+    }
+    // Retain the diff marker and position, but not ambiguous mixed code.
+    (text.is_empty() || text.starts_with("//")).then_some(&line[..1])
+}
+
+fn new_side<'a>(hunk: &'a str, ambiguous: &mut bool) -> Option<(usize, Vec<&'a str>)> {
     let (header, body) = hunk.split_once('\n')?;
     let (old, new) = header
         .strip_prefix('-')?
@@ -66,21 +94,23 @@ fn new_side(hunk: &str) -> Option<(usize, Vec<&str>)> {
     for line in body.lines() {
         match line.as_bytes().first()? {
             // A replaced or moved function isn't necessarily new.
-            b'-' if line.contains("function") => return None,
-            b'-' => old_len += 1,
+            b'-' => {
+                *ambiguous |= line.contains("function");
+                old_len += 1;
+            }
             b' ' | b'+' => {
-                // An export in another hunk can expose this helper. Don't try to
-                // interpret module syntax, block comments or multiline strings.
+                // An export in another hunk can expose this helper. Don't issue
+                // questions in ambiguous module, comment or string context.
                 if line.contains("export")
                     || line.contains("/*")
                     || line.contains("*/")
                     || line.contains('`')
                     || line.ends_with('\\')
                 {
-                    return None;
+                    *ambiguous = true;
                 }
                 old_len += usize::from(line.starts_with(' '));
-                lines.push(line);
+                lines.push(block_gap(line)?);
             }
             b'\\' if line == "\\ No newline at end of file" => (),
             _ => return None,
@@ -94,26 +124,33 @@ fn in_file(
     section: &str,
     remaining: &mut usize,
     active: &Active,
+    gated: bool,
 ) -> Option<Vec<Value>> {
     let mut result = Vec::new();
     let mut budget = *remaining;
+    let mut ambiguous = false;
     for hunk in section.split("\n@@ ").skip(1) {
-        let (start, lines) = new_side(hunk)?;
+        let (start, lines) = new_side(hunk, &mut ambiguous)?;
         for i in 0..lines.len() {
             if !lines[i].starts_with('+') {
                 continue;
             }
-            // Don't mistake a continued expression for a declaration or statement.
+            // Recognize the shape before applying the continuation guard. Review
+            // skips uncertain matches; a gate must not count them as absent.
             let previous = lines[..i].last().map_or("", |s| s[1..].trim());
-            if !previous.is_empty() && !previous.ends_with([';', ')', '}', '{']) {
-                continue;
-            }
+            let boundary = previous.is_empty() || previous.ends_with([';', ')', '}', '{']);
             if budget > 0
-                && !previous.starts_with("//")
-                && let Some(q) = around_call(path, start + i, &lines[i..], active)
+                && let Some(candidate) = around_call(path, start + i, &lines[i..], active)
             {
-                result.push(q);
-                budget -= 1;
+                if let CallMatch::Question(q) = candidate
+                    && boundary
+                    && !previous.starts_with("//")
+                {
+                    result.push(q);
+                    budget -= 1;
+                } else if gated {
+                    return None;
+                }
                 continue;
             }
             let Some(rule) = active.forwarder else {
@@ -131,6 +168,12 @@ fn in_file(
             else {
                 continue;
             };
+            if !boundary {
+                if gated {
+                    return None;
+                }
+                continue;
+            }
             result.push(json!({
                 "rule": rule, "path": path, "line": start + i,
                 "precedent": format!("{path}:{} {call}", start + j),
@@ -141,26 +184,50 @@ fn in_file(
                 "check": format!("Check exports and callers of {name}. For success and failure, verify one call on the same receiver and the same result or error.")
             }));
         }
+        // An export alone is fine. A discarded match, even in another hunk,
+        // cannot be treated as a complete scan by the gate.
+        if ambiguous && !result.is_empty() {
+            return None;
+        }
     }
     // Discarded files don't count against the patch limit.
     *remaining = budget;
     Some(result)
 }
 
-// Both shapes start with an addition immediately above a single unchanged call.
-fn around_call(path: &str, line: usize, lines: &[&str], active: &Active) -> Option<Value> {
-    let [first, context, rest @ ..] = lines else {
-        return None;
-    };
+// None means no supported shape matched. Don't conflate that with a match
+// whose context or size prevents us from asking a reliable question.
+enum CallMatch {
+    Question(Value),
+    Uncertain,
+}
+
+fn around_call(path: &str, line: usize, lines: &[&str], active: &Active) -> Option<CallMatch> {
+    let (first, rest) = lines.split_first()?;
     let added = first.strip_prefix('+')?.trim();
-    let text = context.strip_prefix(' ')?.trim();
     let is_try = added == "try {";
     let rule = if is_try {
         active.rethrow
     } else {
         active.comment
     }?;
-    if text.len() > MAX_QUOTED_BYTES || (!is_try && added.strip_prefix("// ") != Some(text)) {
+    // Look through gaps only to recognize a possible rethrow. Never cite a
+    // line number from a filtered sequence or change NS09 adjacency.
+    let mut gapped = false;
+    let mut lines = rest.iter().copied().filter(|line| {
+        if !is_try {
+            return true;
+        }
+        let text = line[1..].trim();
+        let skip = text.is_empty() || text.starts_with("//");
+        gapped |= skip;
+        !skip
+    });
+    let Some(context) = lines.next() else {
+        return is_try.then_some(CallMatch::Uncertain);
+    };
+    let text = context.strip_prefix(' ')?.trim();
+    if !is_try && added.strip_prefix("// ") != Some(text) {
         return None;
     }
     let stmt = text.strip_suffix(';').unwrap_or(text);
@@ -173,8 +240,33 @@ fn around_call(path: &str, line: usize, lines: &[&str], active: &Active) -> Opti
         return None;
     }
     if is_try {
-        let binding = rethrow(rest)?;
-        return Some(json!({
+        // Git may omit unchanged lines between two hunks. Running out of
+        // context mid-pattern isn't evidence of a different handler.
+        let mut clipped = false;
+        let Some(binding) = rethrow(|| {
+            let row = lines.next();
+            clipped = row.is_none();
+            row?.strip_prefix('+').map(str::trim)
+        }) else {
+            return clipped.then_some(CallMatch::Uncertain);
+        };
+        if let Some(next) = lines.next() {
+            let next = next[1..].trim();
+            // Visible cleanup is a real exception. A gap can hide cleanup.
+            if next
+                .strip_prefix("finally")
+                .is_some_and(|tail| tail.is_empty() || tail.trim_start().starts_with('{'))
+            {
+                return None;
+            }
+            if next.starts_with("finally") {
+                return Some(CallMatch::Uncertain);
+            }
+        }
+        if gapped || text.len() > MAX_QUOTED_BYTES || binding.len() > MAX_QUOTED_BYTES {
+            return Some(CallMatch::Uncertain);
+        }
+        return Some(CallMatch::Question(json!({
             "rule": rule, "path": path, "line": line + 2,
             "precedent": format!("{path}:{} {text}", line + 1),
             "question": "Does the caller rely on this layer for cleanup, recovery or translation to a specific error type?",
@@ -182,13 +274,15 @@ fn around_call(path: &str, line: usize, lines: &[&str], active: &Active) -> Opti
             "alternative": "If failures should propagate unchanged, keep the original statement without the try/catch.",
             "preserve": "Keep the call count, result, await timing, error identity and any required cleanup or translation.",
             "check": "Exercise success and failure. Verify one call, the same result and the exact error or rejection seen by the caller."
-        }));
+        })));
     }
     // A following line could continue a semicolonless expression.
-    if !text.ends_with(';') && rest.first().is_some_and(|s| s[1..].trim() != "}") {
-        return None;
+    if text.len() > MAX_QUOTED_BYTES
+        || (!text.ends_with(';') && lines.next().is_some_and(|s| s[1..].trim() != "}"))
+    {
+        return Some(CallMatch::Uncertain);
     }
-    Some(json!({
+    Some(CallMatch::Question(json!({
         "rule": rule, "path": path, "line": line,
         "precedent": format!("{path}:{} {text}", line + 1),
         "question": "Is this exact comment a required notice, public example or input to documentation tooling?",
@@ -196,29 +290,24 @@ fn around_call(path: &str, line: usize, lines: &[&str], active: &Active) -> Opti
         "alternative": "If it only repeats the call, omit the comment or explain the constraint instead.",
         "preserve": "Keep the statement, required notices, public contracts and reasons for non-obvious behavior.",
         "check": "Check notice requirements and generated documentation. Verify the executable statement is unchanged."
-    }))
+    })))
 }
 
-fn rethrow<'a>(lines: &[&'a str]) -> Option<&'a str> {
-    let added = |i: usize| Some(lines.get(i)?.strip_prefix('+')?.trim());
-    let (binding, body) = added(0)?.strip_prefix("} catch (")?.split_once(") {")?;
-    if binding.len() > MAX_QUOTED_BYTES || !identifier(binding) {
+// Recognize the complete body before judging the following line.
+fn rethrow<'a>(mut added: impl FnMut() -> Option<&'a str>) -> Option<&'a str> {
+    let (binding, body) = added()?.strip_prefix("} catch (")?.split_once(") {")?;
+    if !identifier(binding) {
         return None;
     }
-    let (body, end) = if body.is_empty() {
-        if added(2)? != "}" {
+    let body = if body.is_empty() {
+        let statement = added()?;
+        if added()? != "}" {
             return None;
         }
-        (added(1)?, 3)
+        statement
     } else {
-        (body.strip_suffix('}')?.trim(), 1)
+        body.strip_suffix('}')?.trim()
     };
-    if let Some(next) = lines.get(end) {
-        let next = next[1..].trim();
-        if next.is_empty() || next.starts_with("//") || next.starts_with("finally") {
-            return None;
-        }
-    }
     let thrown = body.strip_prefix("throw ")?;
     (thrown.strip_suffix(';').unwrap_or(thrown) == binding).then_some(binding)
 }
@@ -299,7 +388,7 @@ mod tests {
 
     fn scan_patch(files: &[String], patch: &str) -> Vec<Value> {
         let catalog = json!({"framework":{"rules":[{"id":"NS04"},{"id":"NS07"},{"id":"NS09"}]}});
-        questions(files, patch, &catalog)
+        questions(files, patch, &catalog, false).unwrap()
     }
 
     #[test]
@@ -320,7 +409,7 @@ mod tests {
                 "a.js",
                 &format!("@@ -1,{n} +1,{} @@\n{}", n * 3, tries.trim_end()),
             ) + &last;
-            let actual = questions(&files, &diff, &catalog);
+            let actual = questions(&files, &diff, &catalog, false).unwrap();
             assert_eq!(actual, expected, "{n} rethrows");
         }
     }
@@ -375,7 +464,10 @@ mod tests {
             }
         }
         let only_rethrow = json!({"framework":{"rules":[{"id":"NS07"}]}});
-        assert_eq!(questions(&[path.into()], &diff, &only_rethrow), qs[2..]);
+        assert_eq!(
+            questions(&[path.into()], &diff, &only_rethrow, false).unwrap(),
+            qs[2..]
+        );
         let padded = diff + "@@ -50,0 +56,4096 @@\n" + &"+other(id);\n".repeat(4096);
         assert_eq!(scan_patch(&[path.into()], &padded), qs);
     }
@@ -448,16 +540,148 @@ mod tests {
 
     #[test]
     fn limits_quoted_calls_and_does_not_charge_discarded_hunks() {
+        let catalog = json!({"framework":{"rules":[{"id":"NS09"}]}});
         for (width, count) in [(160, 1), (161, 0), (4096, 0)] {
             let stmt = format!("f({});", "x".repeat(width - 4));
             let hunk = format!("@@ -1 +1,2 @@\n+// {stmt}\n {stmt}");
             assert_eq!(scan(&hunk).len(), count);
+            let gated = questions(&["a.js".into()], &patch("a.js", &hunk), &catalog, true);
+            assert_eq!(gated.is_ok(), width <= 160);
         }
         let mut remaining = 1;
         let invalid = "header\n@@ -1 +1,2 @@\n+// save(item);\n save(item);\n@@ -20 +21,2 @@\n bad";
-        let active = Active::from_catalog(&json!({"framework":{"rules":[{"id":"NS09"}]}}));
-        assert!(in_file("a.js", invalid, &mut remaining, &active).is_none());
+        let active = Active::from_catalog(&catalog);
+        assert!(in_file("a.js", invalid, &mut remaining, &active, false).is_none());
         assert_eq!(remaining, 1);
+    }
+
+    #[test]
+    fn following_context_distinguishes_uncertainty_from_a_real_exception() {
+        let catalog = json!({"framework":{"rules":[{"id":"NS07"},{"id":"NS09"}]}});
+        let files = ["a.js".into()];
+        let start = "+try {\n save(item);\n+} catch (e) { throw e; }";
+        for (hunk, uncertain) in [
+            (
+                "@@ -1,2 +1,3 @@\n+// save(item)\n save(item)\n next(item)".into(),
+                true,
+            ),
+            (format!("@@ -1,2 +1,4 @@\n{start}\n "), true),
+            (format!("@@ -1,2 +1,4 @@\n{start}\n // next"), true),
+            (
+                format!("@@ -1 +1,4 @@\n{start}\n+finally {{ close(); }}"),
+                false,
+            ),
+            (
+                "@@ -1,2 +1,4 @@\n+try {\n save(item);\n+} catch (e) { throw translated; }\n "
+                    .into(),
+                false,
+            ),
+        ] {
+            let diff = patch("a.js", &hunk);
+            assert!(scan_patch(&files, &diff).is_empty());
+            assert_eq!(
+                questions(&files, &diff, &catalog, true).is_err(),
+                uncertain,
+                "{hunk}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_gap_anywhere_in_a_simple_rethrow_does_not_make_it_disappear() {
+        let files = ["a.js".into()];
+        let catalog = json!({"framework":{"rules":[{"id":"NS07"}]}});
+        let body = [
+            "+try {",
+            " save(item);",
+            "+} catch (e) {",
+            "+throw e;",
+            "+}",
+        ];
+        for (gap, count) in [
+            ("+/* note */", 1),
+            (" /* note */", 1),
+            ("+/* a */ /* b */ // c", 1),
+            ("+", 1),
+            (" // rationale", 1),
+            ("+// note", 4096),
+        ] {
+            for index in 1..body.len() {
+                let mut lines = body.to_vec();
+                lines.splice(index..index, std::iter::repeat_n(gap, count));
+                let old = if gap.starts_with(' ') { count + 1 } else { 1 };
+                let hunk = format!("@@ -1,{old} +1,{} @@\n{}", lines.len(), lines.join("\n"));
+                let diff = patch("a.js", &hunk);
+                assert!(scan_patch(&files, &diff).is_empty());
+                assert!(
+                    questions(&files, &diff, &catalog, true).is_err(),
+                    "{gap:?} at {index}"
+                );
+                let translated = diff.replace("throw e;", "throw other;");
+                assert!(
+                    questions(&files, &translated, &catalog, true)
+                        .unwrap()
+                        .is_empty()
+                );
+            }
+        }
+        let multiline = patch(
+            "a.js",
+            "@@ -1 +1,6 @@\n+try {\n save(item);\n+/*\n+ note\n+ */\n+} catch (e) { throw e; }",
+        );
+        assert!(questions(&files, &multiline, &catalog, true).is_err());
+        assert!(scan_patch(&files, &multiline).is_empty());
+    }
+
+    #[test]
+    fn never_assume_a_clipped_try_or_catch_has_no_rethrow() {
+        let catalog = json!({"framework":{"rules":[{"id":"NS07"}]}});
+        let files = ["a.js".into()];
+        for prefix in [
+            "+try {",
+            "+try {\n save(item);",
+            "+try {\n save(item);\n+} catch (e) {",
+            "+try {\n save(item);\n+} catch (e) {\n+throw e;",
+        ] {
+            let old = 3 + usize::from(prefix.contains("save"));
+            let new = 3 + prefix.lines().count();
+            let diff = patch(
+                "a.js",
+                &format!("@@ -1,{old} +1,{new} @@\n{prefix}\n // a\n // b\n // c"),
+            );
+            assert!(scan_patch(&files, &diff).is_empty());
+            assert!(
+                questions(&files, &diff, &catalog, true).is_err(),
+                "{prefix}"
+            );
+        }
+    }
+
+    #[test]
+    fn gated_scans_distinguish_empty_from_missing_or_incomplete_sections() {
+        let catalog = json!({"framework":{"rules":[{"id":"NS09"}]}});
+        let files = ["a.js".into()];
+        let partial = patch("a.js", "@@ -1 +1,3 @@\n+// save(item);\n save(item);");
+        assert!(questions(&[], "", &catalog, true).unwrap().is_empty());
+        for text in ["", &partial, &partial.repeat(2)] {
+            assert!(questions(&files, text, &catalog, false).unwrap().is_empty());
+            assert!(questions(&files, text, &catalog, true).is_err());
+        }
+    }
+
+    #[test]
+    fn uncertain_boundaries_do_not_hide_active_wrapper_or_rethrow_matches() {
+        let catalog = json!({"framework":{"rules":[{"id":"NS04"},{"id":"NS07"}]}});
+        let files = ["a.js".into()];
+        for hunk in [
+            format!("@@ -1 +1,3 @@\n {DIRECT}\n+const digits = 2\n+{WRAPPER}"),
+            "@@ -1 +1,4 @@\n+const digits = 2\n+try {\n save(item);\n+} catch (e) { throw e; }"
+                .into(),
+        ] {
+            let diff = patch("a.js", &hunk);
+            assert!(scan_patch(&files, &diff).is_empty());
+            assert!(questions(&files, &diff, &catalog, true).is_err());
+        }
     }
 
     #[test]

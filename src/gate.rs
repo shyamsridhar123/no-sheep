@@ -166,7 +166,7 @@ pub fn plan(path: &Path) -> Result<(), String> {
 
 // A Value map alone accepts a second setting with the same decoded name.
 // Keep only top-level names; the test harness owns the meaning of the values.
-fn json_keys(id: &str) -> Result<Option<BTreeSet<String>>, String> {
+fn json_keys(id: &str) -> Result<BTreeSet<String>, String> {
     struct Keys;
     impl<'de> Visitor<'de> for Keys {
         type Value = BTreeSet<String>;
@@ -187,9 +187,9 @@ fn json_keys(id: &str) -> Result<Option<BTreeSet<String>>, String> {
     let text = crate::git(&["cat-file", "blob", id])?;
     let mut de = serde_json::Deserializer::from_str(&text);
     let parsed = if text.trim_start().starts_with('{') {
-        de.deserialize_map(Keys).map(Some)
+        de.deserialize_map(Keys)
     } else {
-        Value::deserialize(&mut de).map(|_| None)
+        Value::deserialize(&mut de).map(|_| BTreeSet::new())
     };
     parsed
         .and_then(|keys| de.end().map(|_| keys))
@@ -199,19 +199,21 @@ fn json_keys(id: &str) -> Result<Option<BTreeSet<String>>, String> {
 // A trailing comma can fuse a speculative setting to a necessary text edit.
 fn added_keys(change: &change::Change, probes: &mut Vec<Value>) -> Result<(), String> {
     for (file, pair) in change.blobs.iter().enumerate() {
-        let (Some(before), Some(after)) = (&pair.before, &pair.after) else {
+        let Some(after) = &pair.after else {
             continue;
         };
         if !change.files[file].ends_with(".json") {
             continue;
         }
-        if let (Some(old), Some(new)) = (json_keys(before)?, json_keys(after)?) {
-            for key in new.difference(&old) {
-                if key.len() > 1024 || probes.len() >= MAX_PROBES {
-                    return Err("PDD JSON probe budget exceeded; narrow the change".into());
-                }
-                probes.push(json!({"kind":"drop_key","file":file,"key":key}));
+        let old = match &pair.before {
+            Some(before) => json_keys(before)?,
+            None => BTreeSet::new(),
+        };
+        for key in json_keys(after)?.difference(&old) {
+            if key.len() > 1024 || probes.len() >= MAX_PROBES {
+                return Err("PDD JSON probe budget exceeded; narrow the change".into());
             }
+            probes.push(json!({"kind":"drop_key","file":file,"key":key}));
         }
     }
     Ok(())
@@ -402,7 +404,7 @@ impl Gate<'_> {
                 packet["evidenceId"].as_str().unwrap()
             );
             for blocker in blockers {
-                println!("- {}", reason(&blocker));
+                println!("- {}", review::terminal(reason(&blocker)));
             }
             if !satisfied {
                 for (i, probe) in probes.iter().enumerate() {
@@ -425,7 +427,7 @@ impl Gate<'_> {
                             probe["path"], probe["line"], probe["rule"], probe["question"]
                         )
                     };
-                    println!("Probe {i}: {location}");
+                    println!("Probe {i}: {}", review::terminal(location));
                 }
             }
         }

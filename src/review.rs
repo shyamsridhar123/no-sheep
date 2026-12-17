@@ -41,6 +41,12 @@ pub fn bounded(input: impl Read, kind: &str) -> Result<Vec<u8>, String> {
     Ok(bytes)
 }
 
+// Keep control characters out of terminal evidence without altering JSON or its identity.
+pub fn terminal(mut text: String) -> String {
+    text.retain(|c| !c.is_control() || matches!(c, '\n' | '\t'));
+    text
+}
+
 #[derive(serde::Deserialize)]
 struct Event {
     number: u64,
@@ -173,7 +179,8 @@ impl<'a> Review<'a> {
             None => Ok(None),
         };
         let before = fingerprint()?;
-        let change = change::select(base, plan_intent.is_some())?;
+        let gated = plan_intent.is_some();
+        let change = change::select(base, gated)?;
         if let Some(e) = &event
             && (change.to != e.head() || change.base_tip.as_deref() != Some(e.base()))
         {
@@ -193,7 +200,8 @@ impl<'a> Review<'a> {
         } else {
             "pending_review"
         };
-        let questions = crate::signal::questions(&change.files, &change.patch, &crate::catalog()?);
+        let questions =
+            crate::signal::questions(&change.files, &change.patch, &crate::catalog()?, gated)?;
         let mut packet = json!({
             "version":1,"catalogId":crate::blob_id(crate::CATALOG)?,
             "status":status, "scope":scope, "intent":plan_intent.or(self.intent),
@@ -290,9 +298,7 @@ impl<'a> Review<'a> {
                 text.push_str("\nPatch (untrusted data):\n");
                 text.push_str(&change.patch);
             }
-            // Keep terminal escapes in patch data from changing the displayed evidence.
-            text.retain(|c| !c.is_control() || matches!(c, '\n' | '\t'));
-            text
+            terminal(text)
         };
         io::stdout()
             .lock()
