@@ -1,6 +1,21 @@
 // Optional adapter for a trusted test process, not code to load from a proposed change.
 // No-Sheep selects the blobs and decides the gate. Only the caller knows how to measure them.
 import { execFileSync, spawnSync } from 'node:child_process';
+import { isDeepStrictEqual } from 'node:util';
+
+const MiB = 1024 * 1024;
+
+function validProbe(task, files) {
+  if (task.kind === 'alternative') {
+    return files.includes(task.path) && Number.isSafeInteger(task.line) && task.line > 0 &&
+      ['rule', 'precedent', 'question', 'cost', 'alternative', 'preserve', 'check']
+        .every(key => typeof task[key] === 'string' && task[key]);
+  }
+  if (!Number.isInteger(task.file) || !files[task.file]) return false;
+  if (task.kind === 'drop_key') return typeof task.key === 'string';
+  return task.kind === 'omit' && [task.old, task.new].every(range => Number.isSafeInteger(range?.start) &&
+    Number.isSafeInteger(range.end) && range.start >= 0 && range.end >= range.start);
+}
 
 // Git supplies edits in order. Walk each original string once instead of splitting
 // both full files for every probe. A final line without LF still counts.
@@ -25,41 +40,116 @@ function omissions(before, after) {
     before.slice(left(old.start), left(old.end)) + after.slice(right(next.end));
 }
 
-export async function prove({ cli = 'no-sheep', cwd, env = process.env, plan, pin, scope, result }, measure, alternative) {
+export async function prove({
+  cli = 'no-sheep', cwd, env = process.env, plan, pin, scope, result, timeoutMs, onRequest, onProof,
+}, measure, alternative) {
+  const timed = timeoutMs !== undefined;
+  if (timed && (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 2 ** 31 - 1)) {
+    throw new RangeError('timeoutMs must be an integer from 1 to 2147483647');
+  }
+  const deadline = timed ? performance.now() + timeoutMs : Infinity;
+  const expired = () => Object.assign(Error('PDD proof timed out'), { code: 'ETIMEDOUT' });
+  function remaining() {
+    if (!timed) return;
+    const ms = Math.ceil(deadline - performance.now());
+    if (ms <= 0) throw expired(); // A zero subprocess timeout disables the limit.
+    return ms;
+  }
+
+  // A timer can stop waiting for an async trial, but cannot interrupt synchronous JS.
+  async function trial(fn, ...args) {
+    remaining();
+    let value = fn(...args);
+    if (timed && typeof value?.then === 'function') {
+      let timer;
+      try {
+        value = await Promise.race([value, new Promise((_, reject) => {
+          timer = setTimeout(() => reject(expired()), remaining());
+        })]);
+      } finally { clearTimeout(timer); }
+    }
+    remaining();
+    return value;
+  }
+
+  function notify(callback, data) {
+    remaining();
+    const reply = callback(data);
+    if (typeof reply?.then === 'function') {
+      Promise.resolve(reply).catch(() => {});
+      throw new TypeError('PDD observers must be synchronous');
+    }
+    remaining();
+  }
+
   const args = ['gate', ...scope, '--plan', plan, '--pin', pin, '--json'];
   if (result !== undefined) args.push('--result', result);
-  function gate(proof) {
-    const run = spawnSync(cli, proof ? [...args, '--proof', '-'] : args, {
-      cwd, env, input: JSON.stringify(proof), encoding: 'utf8', maxBuffer: 8 * 1024 * 1024,
+  const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
+  function gate(input, request) {
+    const run = spawnSync(cli, input ? [...args, '--proof', '-'] : args, {
+      cwd, env, input, maxBuffer: 8 * MiB, timeout: remaining(), killSignal: 'SIGKILL',
     });
     if (run.error) throw run.error;
-    if (![0, 3].includes(run.status)) throw Error(run.stderr || 'Gate failed');
-    const report = JSON.parse(run.stdout);
+    if (run.signal || ![0, 3].includes(run.status)) throw Error(run.stderr?.toString() || 'Gate failed');
+    const report = JSON.parse(utf8.decode(run.stdout));
+    const { status, blockers } = report;
     if (report.version !== 1 || report.planId !== pin ||
-        report.status !== (run.status === 0 ? 'satisfied' : 'blocked')) throw Error('Unexpected gate response');
+        status !== (run.status === 0 ? 'satisfied' : 'blocked') ||
+        !Array.isArray(blockers) || !blockers.every(b => typeof b?.code === 'string') ||
+        (blockers.length === 0) !== (run.status === 0) ||
+        (request ? blockers.some(b => b.code === 'missing_proof') : run.status !== 3)) {
+      throw Error('Unexpected gate response');
+    }
+    // Only status and blockers may change when the CLI receives the observations.
+    if (request && !isDeepStrictEqual(report, { ...request, status, blockers })) {
+      throw Error('PDD gate selection changed');
+    }
+    remaining();
     return report;
   }
   const request = gate();
-  if (request.blockers.some(b => b.code !== 'missing_proof')) return request;
-  const { files, blobs, probes, planId, evidenceId } = request;
-  const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
-  function read(oid) {
-    if (oid === null) return null;
-    if (!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(oid)) throw Error('Invalid blob ID');
-    return utf8.decode(execFileSync('git', ['--no-replace-objects', 'cat-file', 'blob', oid], {
-      cwd, env: { ...env, GIT_ALLOW_PROTOCOL: '', GIT_NO_LAZY_FETCH: '1' }, maxBuffer: 2 * 1024 * 1024,
-    }));
+  const { files, blobs, probes, planId, evidenceId, from, to, baseTip, reviewStatus } = request;
+  const staged = scope.includes('--staged');
+  const oid = id => typeof id === 'string' && id.length === pin.length && /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(id);
+  if (![planId, evidenceId, from].every(oid) || request.scope !== (staged ? 'staged' : 'base') ||
+      (staged ? to !== 'index' || baseTip !== null : !oid(to) || !oid(baseTip)) ||
+      ![files, blobs, probes].every(Array.isArray) || files.length !== blobs.length ||
+      new Set(files).size !== files.length || files.some(path => typeof path !== 'string' || !path) ||
+      probes.length > 64 || !probes.every(task => validProbe(task, files))) {
+    throw Error('Unexpected gate response');
+  }
+  for (const { before, after } of blobs) {
+    if (before === after || ![before, after].every(id => id === null || oid(id))) throw Error('Invalid blob ID');
+  }
+  const ready = isDeepStrictEqual(request.blockers, [{ code: 'missing_proof' }]);
+  const reviewOK = result === undefined ? reviewStatus === 'pending_review' : ['keep', 'no_findings'].includes(reviewStatus);
+  if (ready && (!files.length || !reviewOK || (reviewStatus !== 'keep' && probes.some(p => p.kind === 'alternative')))) {
+    throw Error('Unexpected gate response');
+  }
+  if (onRequest !== undefined) notify(onRequest, structuredClone(request));
+  if (!ready) return request;
+
+  let blobBudget = timed ? 8 * MiB : Infinity;
+  function read(id) {
+    if (id === null) return null;
+    const data = execFileSync('git', ['--no-replace-objects', 'cat-file', 'blob', id], {
+      cwd, env: { ...env, GIT_ALLOW_PROTOCOL: '', GIT_NO_LAZY_FETCH: '1' }, stdio: 'pipe',
+      timeout: remaining(), killSignal: 'SIGKILL', maxBuffer: Math.min(2 * MiB, blobBudget + 1),
+    });
+    blobBudget -= data.length;
+    if (blobBudget < 0) throw Error('Selected blobs exceed 8 MiB');
+    return utf8.decode(data);
   }
   const snapshot = side => new Map(files.map((path, i) => [path, read(blobs[i][side])]));
   const baseline = snapshot('before');
   const candidate = snapshot('after');
-  const before = { ...await measure(new Map(baseline)) };
+  const before = { ...await trial(measure, new Map(baseline)) };
   const ids = Object.keys(before);
   if (!ids.length || ids.some(id => typeof before[id] !== 'string')) {
     throw Error('Expected named string observations on the baseline');
   }
   async function observe(variant) {
-    const values = { ...await measure(variant) };
+    const values = { ...await trial(measure, variant) };
     if (Object.keys(values).length !== ids.length ||
         ids.some(id => !Object.hasOwn(values, id) || typeof values[id] !== 'string')) {
       throw Error('Expected the same named string observations for every trial');
@@ -67,8 +157,18 @@ export async function prove({ cli = 'no-sheep', cwd, env = process.env, plan, pi
     return values;
   }
   const after = await observe(new Map(candidate));
-  const observations = ids.map(id => ({ id, before: before[id], after: after[id] }));
-  const reductions = [];
+  const proof = { version: 1, planId, evidenceId, observations: [], reductions: [] };
+  let proofBytes = timed ? Buffer.byteLength(JSON.stringify(proof)) : 0;
+  function append(rows, row) {
+    if (timed) {
+      // Count encoded rows and separators, not the entire growing proof on every trial.
+      if (Object.values(row).some(value => value.length > MiB - proofBytes)) throw Error('PDD proof exceeds 1 MiB');
+      proofBytes += Buffer.byteLength(JSON.stringify(row)) + (rows.length ? 1 : 0);
+      if (proofBytes > MiB) throw Error('PDD proof exceeds 1 MiB');
+    }
+    rows.push(row);
+  }
+  for (const id of ids) append(proof.observations, { id, before: before[id], after: after[id] });
   const normalized = new Set();
   const omit = new Map();
   for (const [probe, task] of probes.entries()) {
@@ -90,14 +190,19 @@ export async function prove({ cli = 'no-sheep', cwd, env = process.env, plan, pi
       }
       delete config[task.key];
       smaller.set(path, JSON.stringify(config));
-    } else if (task.kind === 'alternative' && alternative) {
+    } else {
+      if (!alternative) continue; // missing reduction stays blocked
       // Only a trusted callback can supply the specific smaller variant. Never eval a suggestion.
-      const source = await alternative(task, candidate.get(task.path));
+      const source = await trial(alternative, { ...task }, candidate.get(task.path));
       if (typeof source !== 'string') throw Error('Expected alternative source text');
       smaller.set(task.path, source);
-    } else continue; // missing reduction stays blocked
+    }
     const values = await observe(smaller);
-    for (const check of ids) reductions.push({ probe, check, actual: values[check] });
+    for (const check of ids) append(proof.reductions, { probe, check, actual: values[check] });
   }
-  return gate({ version: 1, planId, evidenceId, observations, reductions });
+  // The observer can hash the submitted proof, not rewrite it.
+  const input = JSON.stringify(proof);
+  if (timed && Buffer.byteLength(input) > MiB) throw Error('PDD proof exceeds 1 MiB');
+  if (onProof !== undefined) notify(onProof, proof);
+  return gate(input, request);
 }
