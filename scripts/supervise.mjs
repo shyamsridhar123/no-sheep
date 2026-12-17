@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { linkSync, realpathSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
-import { blocked, execute, frozenInputs, locations, read, receiptSize, remaining, requireCurrent } from './protect.mjs';
+import { blocked, execute, frozenInputs, jobBinding, locations, read, receiptSize, remaining, requireCurrent } from './protect.mjs';
 import { selection } from './protected-git.mjs';
 
 const controller = join(import.meta.dirname, 'protect.mjs');
@@ -51,7 +51,7 @@ function supervise([dir, store, pin, base, head, ...extra]) {
   if (!dir || !store || !head || extra.length || !/^[a-f0-9]{64}$/.test(pin)) return blocked('usage');
   const deadline = performance.now() + 190_000;
   const { repo, owner } = locations(dir, store);
-  const { frozen, reviewId } = frozenInputs(repo, owner, pin, base);
+  const frozen = frozenInputs(repo, owner, pin, base);
   const job = randomBytes(16).toString('hex');
   const file = join(owner, `${job}.job`);
   const env = { NODE_V8_COVERAGE: '' };
@@ -66,11 +66,15 @@ function supervise([dir, store, pin, base, head, ...extra]) {
       cwd: import.meta.dirname, env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true,
       maxBuffer: 8192, timeout: Math.min(95_000, remaining(deadline)), killSignal: 'SIGKILL',
     }));
-    if (saved && !record(`${file}.completed`).equals(saved)) return blocked('changed_job');
-    if (realpathSync.native(dir) !== repo || realpathSync.native(store) !== owner ||
-        frozenInputs(repo, owner, pin, base).reviewId !== reviewId) return blocked('changed_input');
+    if (result.status !== 'satisfied') return result;
+    const receipt = record(saved ? `${file}.completed` : file);
+    if (saved && !receipt.equals(saved)) return blocked('changed_job');
+    if (realpathSync.native(dir) !== repo || realpathSync.native(store) !== owner) return blocked('changed_input');
+    frozenInputs(repo, owner, pin, base);
+    // Compare against the actual decision read by the child after registration.
+    if (!receipt.toString().startsWith(jobBinding(owner, job, pin, base, head) + ':')) return blocked('changed_input');
     view.verify();
-    if (result.status === 'satisfied') requireCurrent(owner, pin, job);
+    requireCurrent(owner, pin, job);
     remaining(deadline);
     return result;
   }

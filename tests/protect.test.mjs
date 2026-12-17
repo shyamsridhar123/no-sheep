@@ -334,7 +334,7 @@ test('NS-513: required review is absent, accepted, replaced by another valid dec
 });
 
 test('NS-514: a failed newer attempt supersedes an older job even if review bytes return', async t => {
-  const { owner, local, job } = fixture(t, { requireReview: true });
+  const { owner, local, job, supervise } = fixture(t, { requireReview: true });
   const review = join(owner, 'review.json');
   const decision = JSON.stringify({ version: 1, evidenceId: (await local()).evidenceId,
     outcome: 'no_findings', reviewedScope: 'PRIVATE: compatibility' });
@@ -350,6 +350,10 @@ test('NS-514: a failed newer attempt supersedes an older job even if review byte
   fresh.check();
   assert.equal(previous.confirm('owner').code, 'superseded_job');
   fresh.confirm();
+  writeFileSync(review, 'x'.repeat(1024 * 1024 + 1));
+  assert.equal(supervise('owner').code, 'invalid_input');
+  writeFileSync(review, decision);
+  assert.equal(fresh.confirm('owner').code, 'superseded_job');
 });
 
 // Inject faults from the trusted test process only, never via a runner option.

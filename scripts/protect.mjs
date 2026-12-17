@@ -175,8 +175,11 @@ export function frozenInputs(repo, owner, pin, base, bundle = inputs(repo, owner
   const { baseRef, planId } = JSON.parse(bytes);
   const frozen = { ...policyFor(repo, bundle, baseRef), base, planId };
   requireThat(bytes.equals(Buffer.from(JSON.stringify(frozen) + '\n')), 'changed_policy');
-  const review = readReview(owner);
-  return { frozen, review, reviewId: review && hash(review) };
+  return frozen;
+}
+
+export function jobBinding(owner, job, pin, base, head, review = readReview(owner)) {
+  return digest([job, pin, base, head, review && hash(review)]);
 }
 
 async function main([op, dir, store, refOrPin, base, head, job, ...extra]) {
@@ -205,20 +208,12 @@ async function main([op, dir, store, refOrPin, base, head, job, ...extra]) {
     return pin;
   }
 
-  const { frozen, review, reviewId } = frozenInputs(repo, owner, refOrPin, base, bundle);
-  const binding = digest([job, refOrPin, base, head, reviewId]);
+  const frozen = frozenInputs(repo, owner, refOrPin, base, bundle);
   // Only the supervising process can observe check's final exit and response.
   // An interrupted check may leave a complete digest, never a completed job.
   const provisional = join(owner, `${job}.job`);
   const completed = `${provisional}.completed`;
-  let previous;
-  if (op === 'confirm') {
-    const record = read(completed, receiptSize, true);
-    requireThat(record?.length === receiptSize, 'missing_job');
-    previous = utf8.decode(record);
-    requireThat(previous.startsWith(`${binding}:`), 'stale_job');
-    requireCurrent(owner, refOrPin, job);
-  } else {
+  if (op === 'check') {
     requireThat(!lstatSync(completed, { throwIfNoEntry: false }), 'reused_job');
     activeAttempt(owner, refOrPin); // Never replace an unrecognized or linked file.
     writeFileSync(provisional, '', create);
@@ -227,10 +222,21 @@ async function main([op, dir, store, refOrPin, base, head, job, ...extra]) {
     renameSync(next, join(owner, 'active-attempt'));
   }
 
+  // Even an unreadable decision must supersede a previous successful attempt.
+  const review = readReview(owner);
+  const binding = jobBinding(owner, job, refOrPin, base, head, review);
+  let previous;
+  if (op === 'confirm') {
+    const record = read(completed, receiptSize, true);
+    requireThat(record?.length === receiptSize, 'missing_job');
+    previous = utf8.decode(record);
+    requireThat(previous.startsWith(`${binding}:`), 'stale_job');
+    requireCurrent(owner, refOrPin, job);
+  }
+
   const result = await evaluate(repo, frozen, head, bundle, review);
   function verify() {
-    const current = readReview(owner);
-    requireThat((current && hash(current)) === reviewId && hash(read(manifest)) === refOrPin, 'changed_input');
+    requireThat(jobBinding(owner, job, refOrPin, base, head) === binding && hash(read(manifest)) === refOrPin, 'changed_input');
     unchanged();
     result.verify(); // sample both live refs, not just the private Git view
     requireCurrent(owner, refOrPin, job); // another check may register during that sample
