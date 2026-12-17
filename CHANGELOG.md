@@ -4,6 +4,7 @@
 
 Target: **v0.1.0**. Development build only; no tag or published bundle.
 
+- Added [local `plan` and `gate`](CONTRIBUTING.md#pdd-gate) (NS-512) with a caller-owned measurement example. Gate exit 3 blocks incomplete or insufficient proof. `review` remains advisory. The portable brief now covers projects using the gate; follow the [manual upgrade](CONTRIBUTING.md#client-setup-and-proof--ns-505) for older installations. No pilot result carries over to changed guidance. [Protected enforcement](docs/adr/004-protected-pdd-enforcement.md) is proposed only.
 - The downloadable guide links to the PDD and pilot issues instead of missing repository files (#16). The PR checker ignores inherited Git pathspec settings like the CLI (NS-507).
 - PR checks read only applicable instruction paths so unrelated non-UTF-8 names do not invalidate evidence (NS-507).
 - PR checks independently verify packet and catalog hashes (NS-507). The PR number stays local because the consent ID does not cover it (NS-509). The static download includes the standalone explorer's linked Markdown fallback (#11, #16).

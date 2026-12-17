@@ -7,6 +7,34 @@ pub struct Change {
     pub to: String,
     pub files: Vec<String>,
     pub patch: String,
+    pub blobs: Vec<Blobs>,
+}
+
+#[derive(serde::Serialize)]
+pub struct Blobs {
+    pub before: Option<String>,
+    pub after: Option<String>,
+}
+
+// Gate consumers replay the exact blobs, not a second read of a mutable index.
+// Absence is different from an empty file; modes are outside the text proof.
+fn file_blobs(header: &str) -> Result<Blobs, String> {
+    let mut fields = header[1..].split(' ');
+    let (old, new) = (fields.next(), fields.next());
+    let side = |mode, id: Option<&str>| -> Result<Option<String>, String> {
+        let id = oid(id.unwrap_or_default())?;
+        match (mode, id.bytes().all(|b| b == b'0')) {
+            (Some("000000"), true) => Ok(None),
+            (Some("100644" | "100755"), false) => Ok(Some(id.to_owned())),
+            _ => Err("PDD gate requires regular file changes".into()),
+        }
+    };
+    let before = side(old, fields.next())?;
+    let after = side(new, fields.next())?;
+    if before.is_some() && after.is_some() && old != new {
+        return Err("PDD gate cannot validate mode changes".into());
+    }
+    Ok(Blobs { before, after })
 }
 
 // Reject revision sets, exclusions and multiple merge bases, not just Git failures.
@@ -56,7 +84,7 @@ fn staged_diff(args: &[&str]) -> Result<String, String> {
     result
 }
 
-pub fn select(base: Option<&str>) -> Result<Change, String> {
+pub fn select(base: Option<&str>, with_blobs: bool) -> Result<Change, String> {
     // --revs-only omits an unborn HEAD without swallowing command failures.
     let info = git(&["rev-parse", "--is-inside-work-tree", "--revs-only", "HEAD"])?;
     let head = info
@@ -126,6 +154,10 @@ pub fn select(base: Option<&str>) -> Result<Change, String> {
         "--src-prefix=a/",
         "--dst-prefix=b/",
     ];
+    // --no-abbrev expands only the raw metadata, not the unified patch.
+    if with_blobs {
+        args.push("--no-abbrev");
+    }
     let output = if base.is_some() {
         let source = format!("--attr-source={to}");
         args.insert(0, &source);
@@ -144,17 +176,22 @@ pub fn select(base: Option<&str>) -> Result<Change, String> {
         args.push("--");
         staged_diff(&args)?
     };
-    let (files, patch) = parse(&output)?;
+    let mut blobs = Vec::new();
+    let (files, patch) = parse(&output, with_blobs.then_some(&mut blobs))?;
     Ok(Change {
         base_tip,
         from,
         to,
         files,
         patch,
+        blobs,
     })
 }
 
-fn parse(output: &str) -> Result<(Vec<String>, String), String> {
+fn parse(
+    output: &str,
+    mut blobs: Option<&mut Vec<Blobs>>,
+) -> Result<(Vec<String>, String), String> {
     if output.is_empty() {
         return Ok((vec![], String::new()));
     }
@@ -170,6 +207,9 @@ fn parse(output: &str) -> Result<(Vec<String>, String), String> {
         }
         if header[1..].split(' ').take(2).any(|mode| mode == "160000") {
             return Err(format!("unsupported submodule change: {path:?}"));
+        }
+        if let Some(pairs) = &mut blobs {
+            pairs.push(file_blobs(header)?);
         }
         files.push(path.to_owned());
     }
@@ -228,10 +268,10 @@ mod tests {
         let data = format!(
             ":100644 000000 a160000 0000000 D\0{name}\0:000000 100644 000 def A\0a\x001\t0\t{name}\x000\t0\ta\0\0{patch}"
         );
-        let (files, actual) = parse(&data).unwrap();
+        let (files, actual) = parse(&data, None).unwrap();
         assert_eq!(files, [name, "a"]);
         assert_eq!(actual, patch);
-        assert_eq!(parse("").unwrap(), (vec![], String::new()));
+        assert_eq!(parse("", None).unwrap(), (vec![], String::new()));
     }
 
     #[test]
@@ -247,7 +287,7 @@ mod tests {
             (":160000 000000 abc 000 D", "0\t1", "-Subproject commit abc"),
         ] {
             let data = format!("{header}\0f\0{stat}\tf\0\0diff --git a/f b/f\n{line}\n");
-            assert!(parse(&data).is_err(), "{data:?}");
+            assert!(parse(&data, None).is_err(), "{data:?}");
         }
     }
 
@@ -260,7 +300,7 @@ mod tests {
             "1\t1\tf\0\0diff --git a/f b/f\n+cut",
             "1\t1\tother\0\0diff --git a/f b/f\n",
         ] {
-            assert!(parse(&format!("{record}{tail}")).is_err());
+            assert!(parse(&format!("{record}{tail}"), None).is_err());
         }
     }
 }

@@ -46,6 +46,54 @@ The CLI rebuilds the packet, binding the response to scope, endpoints, index fin
 
 **Exit codes:** 0 means completion, not approval, even for `pending_review`, `no_changes` or `findings`; 1 means data, Git or I/O error; 2 means usage. Conflicts, binary or submodule changes and unsupported diffs fail. Git output must be UTF-8 and ≤2 MiB per invocation including metadata; instruction path expansion has a separate 1 MiB limit.
 
+<a id="pdd-gate"></a>
+
+### Local PDD gate · NS-512
+
+`review` prepares evidence. **`gate` decides whether the selected change satisfies a previously pinned, measurable contract.** These are different questions. The gate is read-only and model-free. It never runs target code, accepts a test command, edits a file or installs a hook. The [proposed protected runner](docs/adr/004-protected-pdd-enforcement.md) is not enabled.
+
+**1. Pin the requirement before implementation.** The owner supplies a UTF-8 JSON plan. This example matches the [order fixture](tests/workflow.test.mjs):
+
+```json
+{
+  "version": 1,
+  "intent": "Display cents and an empty state without changing order history.",
+  "precedent": "order display.json",
+  "files": [{ "path": "order display.json", "why": "Existing display configuration" }],
+  "checks": [
+    { "id": "total", "before": "$3.5", "expected": "$3.50" },
+    { "id": "empty", "before": "", "expected": "No orders" },
+    { "id": "history", "before": "[42]", "expected": "[42]" }
+  ]
+}
+```
+
+Use a committed HEAD with no staged changes. `no-sheep plan ../plan.json` verifies a tracked regular precedent and prints a pin for the baseline commit, bundled catalog and **exact plan bytes**. Keep it independently of the author and the patch. Use literal repository-relative paths with `/`, no glob expansion. Each allowed path needs a reason; unused paths need not change. Check IDs are unique. Require at least one improvement (`before` differs from `expected`) and one invariant (equal). Values are exact strings, including empty strings. A check may specify another `counterexample` string, distinct from `expected`, e.g. `"[]"` for a smaller implementation that breaks a required history write. Set top-level `"requireReview": true` to require a reviewer even when no local questions are raised.
+
+**2. Inspect the candidate.** Use `no-sheep gate --staged --plan ../plan.json --pin <original-pin> --json`, or substitute `--base <ref>` or `--pr-event <file>` as in review. The plan provides the intent. The selected starting commit must match the pin. With no proof this is a **blocked** request, never a pass. Look at `blockers` before measuring. `files[i]` and `blobs[i]` identify the same path and its exact Git blob IDs (`before` and `after`, `null` for absence). Read these objects, not working files. The gate reports no full patch; questions can contain source snippets.
+
+**3. Measure and simplify.** Run the same trusted, isolated checks on the baseline, candidate and each smaller variant. Each trial starts from the complete candidate. Do not count an error, timeout or skipped test as the predicted failure. Each `probes` index is zero-based:
+
+- `omit`: in `files[file]`, replace the `new` line range with the `old` baseline range. Ranges are zero-based, end exclusive. Contiguous added/deleted lines form one edit. For a whole file addition/deletion restore its previous absence/content. For a sole edit the baseline already supplies this trial.
+- `drop_key`: for an edited `.json` object, remove just this newly introduced top-level key, even if it sits next to a necessary change. Use a semantic JSON check; reject changes in behavior caused by normalization alone.
+- `alternative`: test the smaller alternative for the specific rule and location. Interpret it as data, never code. A question also needs a matching `keep` decision via `--result FILE` using the [review response format](#return-a-decision--ns-504). A blanket `no_findings` cannot clear a question. `ask` and `findings` always block when supplied. Run `review` separately with the same selection and exact plan intent to inspect the packet.
+
+**4. Return measurements.** The [Node 24 adapter](examples/pdd.mjs) illustrates an automated loop for a trusted test process. `measure` takes a `Map` of **changed paths only** to UTF-8 text or `null`, and returns an object of check IDs to observed strings. It must not derive answers from the plan or load executable code from the proposed change. When needed, a third argument `(question, source) => smallerSource` provides a trusted in-memory variant. An absent variant stays blocked. See [the runnable tests](tests/workflow.test.mjs) for both cases.
+
+```js
+import { prove } from './examples/pdd.mjs';
+
+// In the owner's test process, with its own measure function and protected inputs:
+const report = await prove({ plan, pin, scope: ['--staged'] }, measure);
+if (report.status !== 'satisfied') throw Error(JSON.stringify(report.blockers));
+```
+
+Other harnesses can repeat the exact gate command with `--proof -` (stdin) or `--proof FILE`. Supply one object with `version: 1`, the original `planId` and `evidenceId` from the request, `observations` (one `{id, before, after}` per check), and `reductions` (one `{probe, check, actual}` per probe **and** check, or `[]` without probes). Duplicate, unknown or stale data is invalid. A smaller variant meeting the entire contract is `unjustified`: simplify or identify a missing requirement. Every variant must reproduce at least one planned wrong result, and no unpredicted ones. Never stamp old observations with a new ID.
+
+**Stop on every nonzero exit.** `3` means blocked, `1` invalid or unsupported evidence, `2` usage. `0` from `gate` means `satisfied` for this plan only. `reviewStatus` can still be `pending_review` if no question or plan requirement called for judgment. No result establishes authorship, execution, coverage of unmodeled behavior, general minimality or approval. Only trust measurements from a harness you control. Content IDs detect drift; they are not signatures or proof of when the plan was created. The CLI alone cannot prevent a user skipping the command.
+
+**Limits:** regular files or proof stdin, 1 MiB each. Git selection limits above apply. At most 32 contiguous edit groups (so the NS-508 question budget cannot hide an obligation) and 64 total probes; narrow the change rather than truncating it. Mode changes, nonregular paths and files without text edits are unsupported. Edited `.json` blobs must parse, have unique top-level keys for objects and fit the 2 MiB Git limit; new key names are limited to 1,024 UTF-8 bytes. The example adapter limits each blob to 2 MiB. Contiguous changes can mask unrelated work; preserve unrequested effects explicitly in the checks.
+
 ### Client setup and proof · NS-505
 
 `init` writes only the root brief. Even previewing `install codex|claude` requires an exact regular-file match with the bundled brief. Both `install` and `uninstall` preview unless given `--apply`. A live trial showed that read-restricted Codex agents could load `AGENTS.md` but not open `NO-SHEEP.md`, so the block includes both a link and a generated portable excerpt. Claude Code uses `@NO-SHEEP.md` in `CLAUDE.md`. Repeating an action is a no-op. Removal restores the original bytes or removes an unchanged file created by installation. Inspect manual references, edits or ambiguous markers yourself. Remove both clients' references before deleting only an unchanged brief you created.

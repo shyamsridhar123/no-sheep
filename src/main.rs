@@ -1,6 +1,7 @@
 mod change;
 mod context;
 mod decision;
+mod gate;
 mod install;
 mod locations;
 mod review;
@@ -15,7 +16,7 @@ use std::{
     process::{Command, ExitCode, Stdio},
 };
 
-const USAGE: &str = "usage: no-sheep init | verify | explain <rule-id> | check <catalog-path>\n       no-sheep review (--staged | --base <ref> | --pr-event <file>) [--intent <request>] [--json]\n           [--result <file> | --reviewer (codex | claude) --allow-disclosure (<evidence-id> | current)]\n       Reviewer mode requires --intent and sends the patch and metadata to the selected client.\n       no-sheep (install | uninstall) (codex | claude) [--apply]";
+const USAGE: &str = "usage: no-sheep init | verify | explain <rule-id> | check <catalog-path>\n       no-sheep review (--staged | --base <ref> | --pr-event <file>) [--intent <request>] [--json]\n           [--result <file> | --reviewer (codex | claude) --allow-disclosure (<evidence-id> | current)]\n       Reviewer mode requires --intent and sends the patch and metadata to the selected client.\n       no-sheep plan <plan.json>   (prints the pre-change plan ID)\n       no-sheep gate (--staged | --base <ref> | --pr-event <file>) --plan <plan.json> --pin <plan-id>\n           [--proof <file|->] [--result <file>] [--json]   (exit 3 if blocked; never runs tests)\n       no-sheep (install | uninstall) (codex | claude) [--apply]";
 const CATALOG: &[u8] = include_bytes!("../anti-slop-catalog.json");
 const BRIEF: &[u8] = include_bytes!("../no-sheep-agent.md");
 const MAX_GIT_BYTES: u64 = 2 * 1024 * 1024;
@@ -173,7 +174,17 @@ fn check(path: &Path) -> Result<(), String> {
 
 fn main() -> ExitCode {
     let args: Vec<_> = env::args_os().skip(1).collect();
-    let result = match args.as_slice() {
+    match run(&args) {
+        Ok(code) => code,
+        Err(err) => {
+            eprintln!("{err}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn run(args: &[std::ffi::OsString]) -> Result<ExitCode, String> {
+    match args {
         [cmd] if cmd == "--help" || cmd == "-h" => {
             println!("{USAGE}");
             Ok(())
@@ -190,11 +201,15 @@ fn main() -> ExitCode {
                 !flags.is_empty(),
             )
         }
-        [cmd, flags @ ..] if cmd == "review" => {
-            let Some(review) = review::Review::parse(flags) else {
+        [cmd, file] if cmd == "plan" => gate::plan(Path::new(file)),
+        [cmd, flags @ ..] if cmd == "review" || cmd == "gate" => {
+            let Some((review, gate)) = review::Review::parse(flags, cmd == "gate") else {
                 eprintln!("{USAGE}");
-                return ExitCode::from(2);
+                return Ok(ExitCode::from(2));
             };
+            if let Some(gate) = gate {
+                return gate.run(review);
+            }
             review.run()
         }
         [cmd, id] if cmd == "explain" => explain(&id.to_string_lossy()),
@@ -204,16 +219,10 @@ fn main() -> ExitCode {
         }
         _ => {
             eprintln!("{USAGE}");
-            return ExitCode::from(2);
+            return Ok(ExitCode::from(2));
         }
-    };
-    match result {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(err) => {
-            eprintln!("{err}");
-            ExitCode::FAILURE
-        }
-    }
+    }?;
+    Ok(ExitCode::SUCCESS)
 }
 
 #[test]

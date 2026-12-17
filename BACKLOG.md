@@ -12,7 +12,7 @@ Apply the four questions in [the vision issue](https://github.com/shyamsridhar12
 
 ## Developer tool
 
-[ADR-002](docs/adr/002-developer-tool.md) was **accepted on December 16, 2026**. NS-501–511 are local issue IDs, not GitHub numbers. Build and verify the P0 slices in this order. In this local queue a check means development evidence, not release or GitHub sign-off. See the [checkpoint proof](CHANGELOG.md#developer-workflow-checkpoint). [NS-104](#ns-104) applies throughout.
+[ADR-002](docs/adr/002-developer-tool.md) was **accepted on December 16, 2026**. NS-501–512 are local issue IDs, not GitHub numbers. Build and verify the P0 slices in this order. In this local queue a check means development evidence, not release or GitHub sign-off. See the [checkpoint proof](CHANGELOG.md#developer-workflow-checkpoint). [NS-104](#ns-104) applies throughout.
 
 | Priority | Developer outcome | Depends on | Local work |
 | --- | --- | --- | --- |
@@ -26,6 +26,7 @@ Apply the four questions in [the vision issue](https://github.com/shyamsridhar12
 | P1 | Ask about justified vs redundant code | NS-504 | [NS-508](#ns-508) |
 | P1 | Request a reviewer explicitly | NS-507, NS-508 | [NS-509](#ns-509) |
 | P1 | Verify portable development archives and upgrades | NS-505, NS-507 | [NS-510](#ns-510) |
+| P0 local | Enforce proof on a selected change | NS-502–504, NS-508, NS-104 | [NS-512](#ns-512) |
 | P0 release | Reconcile release evidence | NS-506, NS-509, NS-510, #7–9, #12 | [NS-511](#ns-511) |
 
 <a id="ns-501"></a>
@@ -121,6 +122,17 @@ Apply the four questions in [the vision issue](https://github.com/shyamsridhar12
 **Evidence:** [Twelve-rule worksheet and named responsibilities](docs/release/0.1.0-readiness.md). The maintainer accepted ADR-003 on December 16, 2026, for experimental v0.1.0 evidence only. Do not count prior simulations.
 
 **PDD proof:** Missing evidence is not zero failures. Verify the decision record against [the pilot](PILOT.md) and [release gates](CHANGELOG.md#release-gates); no automatic promotion.
+
+<a id="ns-512"></a>
+
+### NS-512 · P0 · Enforce PDD in a local, model-free gate
+
+An author or test runner needs a stop signal, not another prompt. At `a5e6174`, a staged comment repeating `format(order);` raised NS09 but `review` correctly returned `pending_review` and exit 0. Using that exit as approval would let an unanswered question through.
+
+- [x] Pin the requested outcome, tracked precedent, justified paths, discriminating counterexample and preserved behavior before staging. Bind subsequent proof to that plan and the existing NS-502–504 selection.
+- [x] Require actual baseline and candidate observations from the caller’s trusted harness. Challenge each independent edit and each NS-508 alternative. Block incomplete, stale, contradicted, out-of-scope and unnecessary changes without changing `review` or claiming approval.
+
+**PDD proof:** [Run the gate](CONTRIBUTING.md#pdd-gate) in disposable repos. Format totals without changing history. Reject a lost history write, an unrelated edit that survives all checks, a generic clean verdict with an open question and replay after restaging. Keep a necessary change. No project execution, hooks, new permissions, automated edits, hosted gate or release decision under [ADR-002](docs/adr/002-developer-tool.md). [ADR-004](docs/adr/004-protected-pdd-enforcement.md) proposes protected enforcement separately.
 
 ## Delivery and marketing north star
 

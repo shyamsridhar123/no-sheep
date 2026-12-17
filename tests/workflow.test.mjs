@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { prove } from '../examples/pdd.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -11,6 +12,27 @@ const target = process.env.NO_SHEEP_VERIFY === '1'
 const cli = join(import.meta.dirname, '../target', target, 'release', process.platform === 'win32' ? 'no-sheep.exe' : 'no-sheep');
 const required = 'Show the formatted total and remember the order once on open, never on render.';
 
+function fixture(t) {
+  const cwd = mkdtempSync(join(tmpdir(), 'no-sheep-workflow-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^GIT_/i.test(key)));
+  Object.assign(env, { GIT_CONFIG_NOSYSTEM: '1', GIT_ATTR_NOSYSTEM: '1',
+    GIT_CONFIG_GLOBAL: join(cwd, '.git/no-global-config'), GIT_ALLOW_PROTOCOL: '' });
+  function run(program, args, exit = 0) {
+    const result = spawnSync(program, args, { cwd, env, encoding: 'utf8' });
+    assert.ifError(result.error);
+    assert.equal(result.status, exit, `${args.join(' ')}: ${result.stderr}`);
+    return result.stdout;
+  }
+  const git = (...args) => run('git', args);
+  const read = file => readFileSync(join(cwd, file));
+  const write = (file, data) => writeFileSync(join(cwd, file), data);
+  git('init', '-b', 'main');
+  git('config', 'user.name', 'Reviewer');
+  git('config', 'user.email', 'review@example.invalid');
+  return { cwd, env, run, git, read, write };
+}
+
 // Stage these functions verbatim and call them directly. Never execute a packet or response.
 const silent = function onOpen(order, history) {};
 function onOpen(order, history) {
@@ -20,24 +42,8 @@ function render(order, history) { return `$${order.total.toFixed(2)}`; }
 
 for (const [client, instructions] of [['codex', 'AGENTS.md'], ['claude', 'CLAUDE.md']]) {
   test(`NS-506 simulated ${client} handoff (no client invoked)`, t => {
-    const cwd = mkdtempSync(join(tmpdir(), 'no-sheep-workflow-'));
-    t.after(() => rmSync(cwd, { recursive: true, force: true }));
-    const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^GIT_/i.test(key)));
-    Object.assign(env, { GIT_CONFIG_NOSYSTEM: '1', GIT_ATTR_NOSYSTEM: '1',
-      GIT_CONFIG_GLOBAL: join(cwd, '.git/no-global-config'), GIT_ALLOW_PROTOCOL: '' });
-    function run(program, args, exit = 0) {
-      const result = spawnSync(program, args, { cwd, env, encoding: 'utf8' });
-      assert.ifError(result.error);
-      assert.equal(result.status, exit, `${args.join(' ')}: ${result.stderr}`);
-      return result.stdout;
-    }
-    const git = (...args) => run('git', args);
-    const read = file => readFileSync(join(cwd, file));
-    const write = (file, data) => writeFileSync(join(cwd, file), data);
+    const { run, git, read, write } = fixture(t);
     const original = Buffer.from('# User rules\r\nKeep totals visible.');
-    git('init', '-b', 'main');
-    git('config', 'user.name', 'Reviewer');
-    git('config', 'user.email', 'review@example.invalid');
     write(instructions, original);
     write('order.mjs', `${silent}\nfunction render(order) { return order.total; }\n`);
     git('add', instructions, 'order.mjs');
@@ -98,3 +104,141 @@ for (const [client, instructions] of [['codex', 'AGENTS.md'], ['claude', 'CLAUDE
     }] });
   });
 }
+
+// Here the trusted application consumes configuration, not executable code from the patch.
+// The plan fixes the oracle. The harness measures actual behavior without seeing that oracle.
+test('NS-512: prove both necessary edits, reject surplus work and protect order history', async t => {
+  const { cwd, env, run, git, read, write } = fixture(t);
+  const path = 'order display.json';
+  const config = options => JSON.stringify({ digits: 1, remember: 'open', empty: '', locale: 'US', ...options }, null, 2);
+  write(path, config({}));
+  git('add', path);
+  git('commit', '-m', 'Display contract');
+  const plan = '.git/display-plan.json';
+  write(plan, JSON.stringify({
+    version: 1, intent: 'Display cents and an empty state without changing order history.',
+    precedent: path, files: [{ path, why: 'Existing display configuration' }],
+    checks: [
+      { id: 'total', before: '$3.5', expected: '$3.50' },
+      { id: 'empty', before: '', expected: 'No orders' },
+      { id: 'history', before: '[42]', expected: '[42]' },
+    ],
+  }));
+  const pin = run(cli, ['plan', plan]).trim();
+  const options = { cli, cwd, env, plan, pin, scope: ['--staged'] };
+  const trials = [];
+  function measure(files) {
+    const { digits, remember, empty } = JSON.parse(files.get(path));
+    const history = [];
+    if (remember === 'open') history.push(42);
+    function display() {
+      if (remember === 'render') history.push(42);
+      return '$' + (3.5).toFixed(digits);
+    }
+    display();
+    const observed = { total: display(), empty, history: JSON.stringify(history) };
+    trials.push(observed);
+    return observed;
+  }
+  const change = { digits: 2, empty: 'No orders' };
+  function stage(extra) {
+    write(path, config({ ...change, ...extra }));
+    git('add', path);
+    write(path, 'unstaged and not even JSON');
+  }
+  stage();
+  const index = read('.git/index');
+  const ok = await prove(options, measure);
+  assert.equal(ok.status, 'satisfied');
+  assert.deepEqual(trials.map(x => [x.total, x.empty]), [
+    ['$3.5', ''], ['$3.50', 'No orders'], ['$3.5', 'No orders'], ['$3.50', ''],
+  ]);
+  assert.deepEqual(read('.git/index'), index);
+  assert.equal(read(path).toString(), 'unstaged and not even JSON');
+  stage({ futureCache: true });
+  const surplus = await prove(options, measure);
+  assert.equal(surplus.status, 'blocked');
+  assert.equal(surplus.blockers[0].code, 'unjustified');
+  assert.deepEqual(surplus.probes[surplus.blockers[0].probe], { kind: 'drop_key', file: 0, key: 'futureCache' });
+  stage({ remember: 'render' });
+  const regression = await prove(options, measure);
+  assert.equal(regression.status, 'blocked');
+  assert.deepEqual(regression.blockers[0], { code: 'regression', check: 'history' });
+  await assert.rejects(prove(options, () => { throw Error('test interrupted'); }), /test interrupted/);
+  await assert.rejects(prove(options, files => {
+    const actual = measure(files);
+    if (actual.total === '$3.50') stage({ digits: 3 });
+    return actual;
+  }), /stale PDD proof/);
+});
+
+test('NS-512: a required documentation example needs both a keep decision and an observed counterexample', async t => {
+  const { cwd, env, run, git, write } = fixture(t);
+  const path = 'sample.js';
+  const plan = '.git/doc-plan.json';
+  const result = '.git/keep.json';
+  write(path, 'format(order);\n');
+  git('add', path);
+  git('commit', '-m', 'Order display');
+  write(plan, JSON.stringify({
+    version: 1, intent: 'Include the format example in extracted API documentation.',
+    precedent: path, files: [{ path, why: 'API documentation reads examples here' }],
+    checks: [
+      { id: 'documentation', before: '', expected: 'format(order);' },
+      { id: 'statement', before: 'format(order);', expected: 'format(order);' },
+    ],
+  }));
+  const pin = run(cli, ['plan', plan]).trim();
+  write(path, '// format(order);\nformat(order);\n');
+  git('add', path);
+  const options = { cli, cwd, env, plan, pin, scope: ['--staged'] };
+  function measure(files) {
+    const lines = files.get(path).trim().split('\n');
+    const documentation = lines.filter(l => l.startsWith('// ')).map(l => l.slice(3)).join('\n');
+    return { documentation, statement: lines.filter(l => !l.startsWith('// ')).join('\n') };
+  }
+  const request = await prove(options, () => assert.fail('do not run through an unresolved review'));
+  assert.equal(request.status, 'blocked');
+  assert.equal(request.blockers[0].code, 'unresolved_questions');
+  write(result, JSON.stringify({ version: 1, evidenceId: request.evidenceId, outcome: 'keep',
+    behavior: 'The doc generator consumes this exact sample comment.' }));
+  const reviewed = { ...options, result };
+  assert.equal((await prove(reviewed, measure)).blockers[0].code, 'missing_reduction');
+  const report = await prove(reviewed, measure, ({ rule, line }, source) => {
+    assert.equal(rule, 'NS09');
+    assert.equal(line, 1);
+    return source.slice(source.indexOf('\n') + 1);
+  });
+  assert.equal(report.status, 'satisfied');
+  assert.equal(report.reviewStatus, 'keep');
+});
+
+test('NS-512: independent omissions preserve blank lines, CRLF and no final newline', async t => {
+  const { cwd, env, run, git, write } = fixture(t);
+  const path = 'labels.txt';
+  const plan = '.git/labels.json';
+  git('config', 'core.autocrlf', 'false');
+  write(path, 'omit\r\n\r\nkept\r\nend');
+  git('add', path);
+  git('commit', '-m', 'Labels');
+  write(plan, JSON.stringify({
+    version: 1, intent: 'Replace the obsolete first label with a new last label.',
+    precedent: path, files: [{ path, why: 'Labels source' }],
+    checks: [
+      { id: 'first', before: 'omit', expected: '' },
+      { id: 'last', before: 'end', expected: 'new' },
+      { id: 'middle', before: 'kept', expected: 'kept' },
+    ],
+  }));
+  const pin = run(cli, ['plan', plan]).trim();
+  write(path, '\r\nkept\r\nend\r\nnew');
+  git('add', path);
+  const variants = [];
+  const report = await prove({ cli, cwd, env, plan, pin, scope: ['--staged'] }, files => {
+    const lines = files.get(path).split('\r\n');
+    variants.push(files.get(path));
+    return { first: lines[0], last: lines.at(-1), middle: lines.find(l => l === 'kept') };
+  });
+  assert.equal(report.status, 'satisfied');
+  assert.deepEqual(variants.slice(2), ['omit\r\n\r\nkept\r\nend\r\nnew', '\r\nkept\r\nend']);
+});
