@@ -385,12 +385,10 @@ impl Gate<'_> {
         } else if !change.files.is_empty() {
             blockers.push(json!({"code":"missing_proof"}));
         }
+        // Precedent and probe lookups follow collection. Blockers and review
+        // packets must refer to the same selection just as a pass must.
+        selection.recheck(&selected)?;
         let satisfied = blockers.is_empty();
-        // The precedent and probe lookups run after packet collection. Do not
-        // return a pass for a selection that changed during those Git calls.
-        if satisfied {
-            selection.recheck(&selected)?;
-        }
         let status = if satisfied { "satisfied" } else { "blocked" };
         if selection.json {
             // Reuse the exact selected packet. Another checkout's diff preferences

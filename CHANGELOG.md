@@ -4,7 +4,7 @@
 
 Target: **v0.1.0**. Development build only; no tag or published bundle.
 
-- The local `gate` rechecks Git tips, PR identity and the staged index after evaluating proof, before reporting success (NS-512).
+- The local `gate` rechecks Git tips, PR identity and the staged index before returning a pass, blocking obligations or a private review packet (NS-512).
 - The protected controller, supervisor and development packager now run on Node 24.0 and 24.1 instead of silently exiting with success (NS-510, NS-513–514).
 - Timed `plan` and `gate` runs now request termination of the CLI's process tree, including a POSIX group left holding output pipes after the CLI exits. A timeout or oversized output still blocks the attempt (NS-513).
 - JSON key trials now remove the selected member directly from the source. This avoids a normalization trial per object and prevents a redundant alias masking a nested duplicate key from passing proof (NS-512–513).

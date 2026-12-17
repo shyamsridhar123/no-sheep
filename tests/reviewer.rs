@@ -314,7 +314,7 @@ fn ns504_rejects_selection_drift_while_hashing_the_packet() {
 #[test]
 fn ns512_rejects_restaging_during_precedent_lookup() {
     let repo = committed();
-    let plan = json!({"version":1,"intent":INTENT,"precedent":"order.txt",
+    let plan = json!({"version":1,"intent":INTENT,"precedent":"order.txt","requireReview":true,
         "files":[{"path":"order.txt","why":"Show the total"}],
         "checks":[{"id":"total","before":"absent","expected":"visible"},
                   {"id":"history","before":"once","expected":"once"}]});
@@ -331,26 +331,45 @@ fn ns512_rejects_restaging_during_precedent_lookup() {
         "repo/.git/index",
     );
     let packet = repo.review(&["--intent", INTENT], None, 0);
+    fs::write(repo.0.join("repo/result.json"), reply(&packet)).unwrap();
     let proof = json!({"version":1,"planId":pin.trim(),"evidenceId":packet["evidenceId"],
         "observations":[{"id":"total","before":"absent","after":"visible"},
                         {"id":"history","before":"once","after":"once"}],"reductions":[]});
     fs::write(repo.0.join("repo/proof.json"), proof.to_string()).unwrap();
-    let mut gate = repo.command(CLI);
-    gate.args(["gate", "--staged", "--json", "--plan", "plan.json"])
-        .args(["--pin", pin.trim(), "--proof", "proof.json"]);
-    let current = gate.output().unwrap();
+    let gate = |args: &[&str]| {
+        repo.command(CLI)
+            .args(["gate", "--staged", "--json", "--plan", "plan.json"])
+            .args(["--pin", pin.trim()])
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    let request: &[&str] = &["--review-packet"];
+    let blocked = gate(request);
+    assert_eq!(blocked.status.code(), Some(3));
+    assert_eq!(
+        serde_json::from_slice::<Value>(&blocked.stdout).unwrap()["reviewPacket"],
+        packet
+    );
+    let proof = &["--proof", "proof.json", "--result", "result.json"];
+    let current = gate(proof);
     assert!(current.status.success());
     assert_eq!(
         serde_json::from_slice::<Value>(&current.stdout).unwrap()["status"],
         "satisfied"
     );
 
-    repo.stage("different change\n", "restage");
-    let changed = gate.output().unwrap();
-    assert!(!repo.0.join("restage").exists());
-    assert_eq!(changed.status.code(), Some(1));
-    assert!(changed.stdout.is_empty());
-    assert!(String::from_utf8_lossy(&changed.stderr).contains("index changed"));
+    let index = repo.0.join("repo/.git/index");
+    let original = fs::read(&index).unwrap();
+    for args in [request, proof] {
+        repo.stage("different change\n", "restage");
+        let changed = gate(args);
+        assert!(!repo.0.join("restage").exists());
+        assert_eq!(changed.status.code(), Some(1), "{args:?}");
+        assert!(changed.stdout.is_empty());
+        assert!(String::from_utf8_lossy(&changed.stderr).contains("index changed"));
+        fs::write(&index, &original).unwrap();
+    }
 }
 
 #[test]
