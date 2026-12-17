@@ -69,11 +69,12 @@ function supervise([dir, store, pin, base, head, ...extra]) {
       maxBuffer: 8192, timeout: Math.min(95_000, remaining(deadline)), killSignal: 'SIGKILL',
     }));
     if (result.status !== 'satisfied') return result;
-    const receipt = record(saved ? `${file}.completed` : file);
-    if (saved && !receipt.equals(saved)) return blocked('changed_job');
+    const path = saved ? `${file}.completed` : file;
+    const bytes = record(path);
+    if (saved && !bytes.equals(saved)) return blocked('changed_job');
     // Compare against the actual decision read by the child after registration.
-    const [binding] = receipt.toString().split(':');
-    verifyAttempt(installed, { job, pin, base, head, binding }, view.verify);
+    const [binding] = bytes.toString().split(':');
+    verifyAttempt(installed, { job, pin, base, head, binding, receipt: { path, bytes } }, view.verify);
     remaining(deadline);
     return result;
   }

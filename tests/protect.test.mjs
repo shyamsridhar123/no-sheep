@@ -368,8 +368,7 @@ test('NS-513: required review is absent, accepted, replaced by another valid dec
   changed.confirm('owner');
   const removed = job();
   removed.check();
-  const withdraw = duringHeadRead(repo, `fs.unlinkSync(${JSON.stringify(review)});`);
-  const delayed = duringReceiptRead(`if (++count === 2) { ${withdraw} }`);
+  const delayed = duringConfirmation(repo, `fs.unlinkSync(${JSON.stringify(review)});`);
   assert.deepEqual(removed.confirm('owner', delayed), { code: 'changed_input' });
   assert.ok(!existsSync(review));
   removed.confirm('owner');
@@ -440,7 +439,7 @@ test('NS-513: a failed receipt read-back cannot leave a confirmable job', t => {
 test('NS-513: the controller deadline includes the final receipt validation', t => {
   const issued = fixture(t).job();
   issued.check();
-  const delayed = duringReceiptRead(`if (++count === 2) performance.now = () => Number.MAX_SAFE_INTEGER;`);
+  const delayed = duringReceiptRead(`if (++count === 3) performance.now = () => Number.MAX_SAFE_INTEGER;`);
   assert.equal(issued.confirm('owner', delayed).code, 'timeout');
 });
 
@@ -689,6 +688,11 @@ function duringHeadRead(repo, fault) {
     syncBuiltinESMExports();`;
 }
 
+function duringConfirmation(repo, fault) {
+  // Arm only after confirm has compared the new proof with its completed job.
+  return duringReceiptRead(`if (++count === 2) { ${duringHeadRead(repo, fault)} }`);
+}
+
 test('NS-514: registration during the final tip sample supersedes a delayed pass', t => {
   const { repo, owner, pin, supervise } = fixture(t);
   const marker = join(owner, 'active-attempt');
@@ -703,10 +707,30 @@ test('NS-513: a plan change during the final tip sample invalidates confirmation
   const { repo, plan, job } = fixture(t);
   const issued = job();
   issued.check();
-  const change = duringHeadRead(repo, `fs.appendFileSync(${JSON.stringify(plan)}, '\\n');`);
-  const delayed = duringReceiptRead(`if (++count === 2) { ${change} }`);
+  const delayed = duringConfirmation(repo, `fs.appendFileSync(${JSON.stringify(plan)}, '\\n');`);
   assert.deepEqual(issued.confirm('owner', delayed), { code: 'changed_input' });
   assert.ok(readFileSync(plan, 'utf8').endsWith('\n'));
+});
+
+test('NS-513: confirmation rejects a substituted receipt during the final tip sample', t => {
+  const { repo, job } = fixture(t);
+  const issued = job();
+  issued.check();
+  const original = readFileSync(issued.completed, 'utf8');
+  const other = original.replace(/[0-9a-f](?=\n$)/, digit => digit === '0' ? '1' : '0');
+  const delayed = duringConfirmation(repo,
+    `fs.writeFileSync(${JSON.stringify(issued.completed)}, ${JSON.stringify(other)});`);
+  assert.deepEqual(issued.confirm('owner', delayed), { code: 'changed_job' });
+  assert.ok(readFileSync(issued.completed, 'utf8') === other && other !== original);
+});
+
+test('NS-514: the supervisor rejects a receipt removed during the final tip sample', t => {
+  const { repo, owner, supervise, completions } = fixture(t);
+  const delayed = phases([['check', 0], ['confirm', 0]], `
+    const saved = ${JSON.stringify(owner)} + '/' + args.at(-1) + '.job.completed';
+    ${duringHeadRead(repo, 'fs.unlinkSync(saved);')}`, 'confirm');
+  assert.deepEqual(supervise('owner', delayed), { code: 'changed_job' });
+  assert.equal(completions().length, 0);
 });
 
 for (const name of ['policy.json', 'harness.mjs']) {

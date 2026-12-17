@@ -195,7 +195,7 @@ function jobBinding(job, pin, base, head, review) {
 
 // The policy pin covers the original installation, not the current files. Sample
 // both around the live refs in each process, then check registration last.
-export function verifyAttempt({ owner, unchanged }, { job, pin, base, head, binding }, verifyTips) {
+export function verifyAttempt({ owner, unchanged }, { job, pin, base, head, binding, receipt }, verifyTips) {
   function checkInputs() {
     unchanged();
     requireThat(hash(read(join(owner, 'policy.json'))) === pin &&
@@ -204,6 +204,9 @@ export function verifyAttempt({ owner, unchanged }, { job, pin, base, head, bind
   checkInputs();
   verifyTips();
   checkInputs();
+  // A blocked measurement has no passing receipt. A success needs the same bytes
+  // we read before sampling, not just an active registration for that job.
+  if (receipt) requireThat(read(receipt.path, receiptSize, true)?.equals(receipt.bytes), 'changed_job');
   requireCurrent(owner, pin, job);
 }
 
@@ -249,16 +252,15 @@ async function main([op, dir, store, refOrPin, base, head, job, ...extra]) {
   const binding = jobBinding(job, refOrPin, base, head, review);
   let previous;
   if (op === 'confirm') {
-    const record = read(completed, receiptSize, true);
-    requireThat(record?.length === receiptSize, 'missing_job');
-    previous = utf8.decode(record);
-    requireThat(previous.startsWith(`${binding}:`), 'stale_job');
+    previous = read(completed, receiptSize, true);
+    requireThat(previous?.length === receiptSize, 'missing_job');
+    requireThat(utf8.decode(previous).startsWith(`${binding}:`), 'stale_job');
     requireCurrent(owner, refOrPin, job);
   }
 
   const result = await evaluate(repo, frozen, head, bundle, review);
-  function verify() {
-    verifyAttempt(installed, { job, pin: refOrPin, base, head, binding }, result.verify);
+  function verify(receipt) {
+    verifyAttempt(installed, { job, pin: refOrPin, base, head, binding, receipt }, result.verify);
     remaining();
   }
   if (result.failure) {
@@ -268,18 +270,18 @@ async function main([op, dir, store, refOrPin, base, head, job, ...extra]) {
     return result.failure;
   }
 
-  const evidence = `${binding}:${result.evidenceId}\n`;
+  const bytes = Buffer.from(`${binding}:${result.evidenceId}\n`);
   if (op === 'confirm') {
-    requireThat(previous === evidence && utf8.decode(read(completed, receiptSize)) === previous, 'changed_evidence');
-    verify();
+    requireThat(previous.equals(bytes) && read(completed, receiptSize).equals(previous), 'changed_evidence');
+    verify({ path: completed, bytes });
   } else {
     const pending = `${provisional}.pending`;
-    writeFileSync(pending, evidence, create);
-    requireThat(utf8.decode(read(pending, receiptSize)) === evidence && !read(provisional).length, 'changed_job');
-    verify();
+    writeFileSync(pending, bytes, create);
+    requireThat(read(pending, receiptSize).equals(bytes) && !read(provisional).length, 'changed_job');
+    verify({ path: pending, bytes });
     renameSync(pending, provisional);
-    requireThat(utf8.decode(read(provisional, receiptSize)) === evidence, 'changed_job');
-    verify();
+    requireThat(read(provisional, receiptSize).equals(bytes), 'changed_job');
+    verify({ path: provisional, bytes });
   }
   return { status: 'satisfied' };
 }
