@@ -1,6 +1,5 @@
 // Repository controller, installed OUTSIDE the proposed repository. The scheduler, not
 // the author, supplies the owner pin, current tips and fresh job ID. See CONTRIBUTING.
-import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { lstatSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -129,8 +128,10 @@ async function evaluate(repo, policy, head, bundle, review) {
     writeFileSync(cli, bundle.cli, { ...create, mode: 0o700 });
     writeFileSync(plan, bundle.plan, create);
     if (head === undefined) {
-      const planId = execFileSync(cli, ['plan', plan], { cwd: view.cwd, env: view.env, stdio: 'pipe',
-        windowsHide: true, maxBuffer: 1024, timeout: remaining(), killSignal: 'SIGKILL', encoding: 'utf8' }).trim();
+      const { runCli } = await import('../examples/pdd.mjs');
+      const run = await runCli(cli, ['plan', plan], { cwd: view.cwd, env: view.env, maxBuffer: 1024, timeout: remaining() });
+      requireThat(run.status === 0 && !run.signal && !run.stderr.length, 'invalid_plan');
+      const planId = utf8.decode(run.stdout).trim();
       requireThat(/^[a-f0-9]+$/.test(planId) && planId.length === view.base.length, 'invalid_plan');
       return { bytes: JSON.stringify({ ...policy, base: view.base, planId }) + '\n', verify: view.verify };
     }

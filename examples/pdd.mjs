@@ -1,9 +1,59 @@
 // Optional adapter for a trusted test process, not code to load from a proposed change.
 // No-Sheep selects the blobs and decides the gate. Only the caller knows how to measure them.
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { isAbsolute, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 
 const MiB = 1024 * 1024;
+const expired = () => Object.assign(Error('PDD proof timed out'), { code: 'ETIMEDOUT' });
+
+// Killing just the Rust CLI can leave its Git process running. Stop the tree
+// while we still own a live child, and wait for close before the view is removed.
+export function runCli(cli, args, { cwd, env, input, timeout, maxBuffer }) {
+  if (timeout === undefined) return spawnSync(cli, args, { cwd, env, input, maxBuffer, windowsHide: true });
+  const win = process.platform === 'win32';
+  if (win && !isAbsolute(process.env.SystemRoot ?? '')) throw Error('Expected a trusted Windows system directory');
+  return new Promise((resolve, reject) => {
+    const child = spawn(cli, args, { cwd, env, windowsHide: true, detached: !win });
+    let failure;
+    const timer = setTimeout(() => stop(expired()), timeout);
+    function stop(error) {
+      if (failure) return;
+      failure = error;
+      child.stdin?.destroy();
+      child.stdout?.destroy();
+      child.stderr?.destroy();
+      if (!child.pid || child.exitCode !== null || child.signalCode !== null) return;
+      if (win) {
+        const taskkill = join(process.env.SystemRoot, 'System32', 'taskkill.exe');
+        if (spawnSync(taskkill, ['/PID', String(child.pid), '/T', '/F'], {
+          windowsHide: true, stdio: 'ignore', timeout: 2000,
+        }).status === 0) return;
+      } else {
+        // detached made this child the leader of its own process group.
+        try { process.kill(-child.pid, 'SIGKILL'); return; } catch { /* child may have exited */ }
+      }
+      child.kill('SIGKILL');
+    }
+    function collect(stream) {
+      const chunks = [];
+      let size = 0;
+      stream?.on('error', stop).on('data', chunk => {
+        if ((size += chunk.length) > maxBuffer) stop(Error('PDD CLI output exceeded its limit'));
+        else chunks.push(chunk);
+      });
+      return chunks;
+    }
+    child.once('error', stop);
+    const out = collect(child.stdout), err = collect(child.stderr);
+    child.once('close', (status, signal) => {
+      clearTimeout(timer);
+      if (failure) reject(failure);
+      else resolve({ status, signal, stdout: Buffer.concat(out), stderr: Buffer.concat(err) });
+    });
+    child.stdin?.on('error', stop).end(input);
+  });
+}
 
 function validProbe(task, files) {
   if (task.kind === 'alternative') {
@@ -83,7 +133,6 @@ export async function prove({
     throw new RangeError('timeoutMs must be an integer from 1 to 2147483647');
   }
   const deadline = timed ? performance.now() + timeoutMs : Infinity;
-  const expired = () => Object.assign(Error('PDD proof timed out'), { code: 'ETIMEDOUT' });
   function remaining() {
     if (!timed) return;
     const ms = Math.ceil(deadline - performance.now());
@@ -120,10 +169,10 @@ export async function prove({
   const args = ['gate', ...scope, '--plan', plan, '--pin', pin, '--json'];
   if (result !== undefined) args.push('--result', result);
   const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
-  function gate(input, request) {
+  async function gate(input, request) {
     const extra = input ? ['--proof', '-'] : reviewPacket === true && result === undefined ? ['--review-packet'] : [];
-    const run = spawnSync(cli, [...args, ...extra], {
-      cwd, env, input, maxBuffer: 8 * MiB, timeout: remaining(), killSignal: 'SIGKILL',
+    const run = await runCli(cli, [...args, ...extra], {
+      cwd, env, input, maxBuffer: 8 * MiB, timeout: remaining(),
     });
     if (run.error) throw run.error;
     if (run.signal || ![0, 3].includes(run.status)) throw Error(run.stderr?.toString() || 'Gate failed');
@@ -143,7 +192,7 @@ export async function prove({
     remaining();
     return report;
   }
-  const request = gate();
+  const request = await gate();
   const { files, blobs, probes, planId, evidenceId, from, to, baseTip, reviewStatus } = request;
   const staged = scope.includes('--staged');
   const oid = id => typeof id === 'string' && id.length === pin.length && /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(id);
