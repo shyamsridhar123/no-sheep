@@ -125,9 +125,13 @@ export function measure(files) {
 Use changed blobs as **data only**, never as executable modules, paths to open or commands. `measure` must return the same named string observations on every trial or throw. Do not catch failures and substitute expected observations. If needed, also export `alternative(question, source)` returning the specific shorter text to measure. Never evaluate a suggestion. Unsupported checks and missing alternatives stop the job. If proof requires executing target code, stop: that needs a separately approved, secret-free isolated environment with explicit resource and network limits. This worker is not that sandbox.
 
 ```powershell
-# PowerShell 7, in the trusted controller checkout. Set $repo and $owner as above.
-$pin = node scripts/protect.mjs freeze $repo $owner refs/heads/main
-if ($LASTEXITCODE -ne 0) { throw 'No approved policy' }
+# PowerShell 7 script, in the trusted controller checkout. Set $repo and $owner as above.
+$ErrorActionPreference = 'Stop'
+$output = @(node scripts/protect.mjs freeze $repo $owner refs/heads/main 2>&1)
+if ($LASTEXITCODE -ne 0 -or $output.Count -ne 1 -or $output[0] -cnotmatch '^[0-9a-f]{64}$') {
+  throw 'No approved policy'
+}
+$pin = $output[0]
 ```
 
 Keep the printed SHA-256 pin **outside** the proposed repository and separately from `$owner/policy.json`. The policy binds the canonical clone path, full base ref and commit, Rust plan ID, exact plan, CLI, controller sources, Node version, platform and harness. Never regenerate a pin from a proposal. A new baseline, requirement or tool needs a fresh owner freeze.
@@ -135,16 +139,27 @@ Keep the printed SHA-256 pin **outside** the proposed repository and separately 
 **3. Check the proposal.** Select the actual proposal as `HEAD` in the controlled clone. Use the current full base and head IDs from the trusted change controller, not a merge commit or an author’s event file. If review is needed and no decision was supplied, the first in-scope `check` blocks and saves `$owner/<job>.job.packet.json` privately. Have an independent reviewer inspect that packet, not a newly generated diff whose Git settings might differ. The owner places [the exact decision](#return-a-decision--ns-504) in `$owner/review.json`, then starts a **new** job. Never accept a branch-supplied decision. An `ask` or unresolved question stops progress even if `requireReview` is false.
 
 ```powershell
-# Local fixture only: the protected scheduler would supply these three values.
-$base = git -C $repo rev-parse refs/heads/main
-$head = git -C $repo rev-parse HEAD
+# Local fixture only. An authorized scheduler must get fresh tips from its trusted source.
+function Get-PddTips {
+  $tips = @(git -C $repo rev-parse refs/heads/main HEAD 2>&1)
+  if ($LASTEXITCODE -ne 0 -or $tips.Count -ne 2) { throw 'No current tips' }
+  return $tips
+}
+function Assert-Pdd($action) {
+  $reply = @(node scripts/protect.mjs $action $repo $owner $pin $base $head $job 2>&1)
+  if ($LASTEXITCODE -ne 0 -or $reply.Count -ne 1 -or
+      ![string]::Equals($reply[0], '{"status":"satisfied"}', [StringComparison]::Ordinal)) {
+    throw "Stop: missing or unsuccessful $action"
+  }
+}
+$base, $head = Get-PddTips
 $job = [guid]::NewGuid().ToString('N')  # fresh per attempt; retain alongside the pin
-node scripts/protect.mjs check $repo $owner $pin $base $head $job
-if ($LASTEXITCODE -ne 0) { throw 'Stop: no passing job' }
+Assert-Pdd check
 
-# At the merge boundary, independently refresh and compare both tips first.
-node scripts/protect.mjs confirm $repo $owner $pin $base $head $job
-if ($LASTEXITCODE -ne 0) { throw 'Stop: no matching proof' }
+# At the merge boundary, use the original job and pin, not a replacement.
+$nowBase, $nowHead = Get-PddTips
+if ($nowBase -cne $base -or $nowHead -cne $head) { throw 'Stop: revisions changed' }
+Assert-Pdd confirm
 ```
 
 **4. Fail closed.** Require exit 0 **and** `{"status":"satisfied"}` for both calls, for the current job only. `confirm` checks a private, digest-only `<job>.job` and repeats the measurements. Never accept a cached green, an absent job, a skipped step or a partial response. Exit 3 reports one blocking obligation with a zero-based check or probe index and location when available. `route: author` asks for a smaller patch or repaired behavior. `route: owner` stops unattended work; resolve missing evidence, contradictions or questions before a new attempt. Keep the plan, review, job IDs and measurements private.

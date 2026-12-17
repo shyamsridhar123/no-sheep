@@ -188,6 +188,15 @@ test('NS-513: the owner must resolve a wrong baseline before an author fixes the
   assert.deepEqual(job().check('owner'), { code: 'wrong_baseline', check: 1 });
 });
 
+test('NS-513: report a scope violation before requesting a mandatory review', t => {
+  const { write, git, job } = fixture(t, { requireReview: true });
+  write('AGENTS.md', 'PRIVATE unplanned change');
+  git('commit', '-qam', 'Extra file');
+  const issued = job();
+  assert.deepEqual(issued.check('author'), { code: 'out_of_scope', path: 'AGENTS.md' });
+  assert.ok(!existsSync(`${issued.file}.packet.json`));
+});
+
 test('NS-513: refuse an owner or linked CLI inside the subject even on a clean baseline', t => {
   const { repo, owner, cli, git, freeze } = baseline(t);
   const inside = join(repo, 'owner');
@@ -352,6 +361,36 @@ test('NS-513: the controller deadline includes the final receipt validation', t 
   issued.check();
   const delayed = duringReceiptRead(`if (++count === 2) performance.now = () => Number.MAX_SAFE_INTEGER;`);
   assert.equal(issued.confirm('owner', delayed).code, 'timeout');
+});
+
+test('NS-513: a job published after its deadline cannot pass confirmation', t => {
+  const issued = fixture(t).job();
+  const slowPublish = preload(`
+    import fs from 'node:fs';
+    import { syncBuiltinESMExports } from 'node:module';
+    const rename = fs.renameSync;
+    fs.renameSync = (from, to) => {
+      rename(from, to);
+      if (to.endsWith('.job')) performance.now = () => Number.MAX_SAFE_INTEGER;
+    };
+    syncBuiltinESMExports();`);
+  assert.equal(issued.check('owner', slowPublish).code, 'timeout');
+  issued.confirm('owner');
+});
+
+test('NS-513: confirmation checks both tips after validating the receipt', t => {
+  const { repo, git, job } = fixture(t);
+  const issued = job();
+  issued.check();
+  const next = git('commit-tree', 'HEAD^{tree}', '-p', 'HEAD', '-m', 'Same tree, new tip');
+  for (const name of ['main', 'proposed']) {
+    const ref = join(repo, '.git/refs/heads', name);
+    const original = readFileSync(ref);
+    const move = duringReceiptRead(`if (++count === 2) fs.writeFileSync(${JSON.stringify(ref)}, '${next}\\n');`);
+    issued.confirm('owner', move);
+    assert.equal(git('rev-parse', `refs/heads/${name}`), next);
+    writeFileSync(ref, original);
+  }
 });
 
 test('NS-513: contradicting a prior successful job is for the owner, even on the same revision', t => {

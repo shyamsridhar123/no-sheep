@@ -125,6 +125,9 @@ export function selection(repo, baseRef, base, head, timeoutMs) {
     const checked = new Set();
     function checkRef(name) {
       if (checked.has(name)) return;
+      // The controller samples tips again after cleanup. Never launch a command
+      // then; an unfamiliar symbolic HEAD requires a new selection.
+      if (closed) throw Error('Git HEAD ref changed');
       if (typeof name !== 'string' || !/^refs\/(heads|remotes)\//.test(name)) {
         throw Error('Expected a qualified base or HEAD ref');
       }
@@ -133,7 +136,6 @@ export function selection(repo, baseRef, base, head, timeoutMs) {
     }
     const dir = join(repo, '.git');
     function verify() {
-      if (closed) throw Error('Git selection closed');
       remaining();
       const actual = tips(dir, baseRef, checkRef);
       if (freeze && base === undefined) base = head = actual.base;

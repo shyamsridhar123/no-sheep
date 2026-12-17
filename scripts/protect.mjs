@@ -63,7 +63,8 @@ function blocked(code, location = {}, route = 'owner') {
 function feedback({ blockers, files, probes }, plan, review) {
   const actionable = b => ['out_of_scope', 'unmet_check', 'regression', 'unjustified'].includes(b.code) ||
     (b.code === 'open_review' && b.outcome === 'findings');
-  const b = blockers.find(item => item.code !== 'missing_proof' && !actionable(item)) ?? blockers[0];
+  const b = blockers.find(item => !['missing_proof', 'missing_review'].includes(item.code) &&
+    !actionable(item)) ?? blockers[0];
   const location = {};
   if (b.check !== undefined) location.check = JSON.parse(plan).checks.findIndex(c => c.id === b.check);
   if (b.probe !== undefined) location.probe = b.probe;
@@ -130,8 +131,7 @@ async function evaluate(repo, policy, head, bundle, review) {
       const planId = execFileSync(cli, ['plan', plan], { cwd: view.cwd, env: view.env, stdio: 'pipe',
         windowsHide: true, maxBuffer: 1024, timeout: remaining(), killSignal: 'SIGKILL', encoding: 'utf8' }).trim();
       requireThat(/^[a-f0-9]+$/.test(planId) && planId.length === view.base.length, 'invalid_plan');
-      view.verify();
-      return JSON.stringify({ ...policy, base: view.base, planId }) + '\n';
+      return { bytes: JSON.stringify({ ...policy, base: view.base, planId }) + '\n', verify: view.verify };
     }
     const paths = { cli, plan };
     if (review) {
@@ -139,8 +139,7 @@ async function evaluate(repo, policy, head, bundle, review) {
       writeFileSync(paths.result, review, create);
     }
     const result = await measure(view, paths, bundle, policy.planId, review);
-    view.verify();
-    return result;
+    return { ...result, verify: view.verify };
   } finally { view.close(); }
 }
 
@@ -166,9 +165,11 @@ async function main([op, dir, store, refOrPin, base, head, job, ...extra]) {
     remaining();
   };
   if (freeze) {
-    const bytes = await evaluate(repo, { ...policy, baseRef: refOrPin }, undefined, bundle);
+    const { bytes, verify } = await evaluate(repo, { ...policy, baseRef: refOrPin }, undefined, bundle);
     unchanged();
+    verify();
     writeFileSync(manifest, bytes, create);
+    remaining();
     return hash(bytes);
   }
 
@@ -192,10 +193,14 @@ async function main([op, dir, store, refOrPin, base, head, job, ...extra]) {
   } else writeFileSync(receipt, '', create); // exclusively reserve this attempt
 
   const result = await evaluate(repo, frozen, head, bundle, review);
-  const current = readReview();
-  requireThat((current && hash(current)) === reviewId && hash(read(manifest)) === refOrPin, 'changed_input');
-  unchanged();
+  function verify() {
+    const current = readReview();
+    requireThat((current && hash(current)) === reviewId && hash(read(manifest)) === refOrPin, 'changed_input');
+    unchanged();
+    result.verify(); // sample both live refs last, not just the private Git view
+  }
   if (result.failure) {
+    verify();
     if (op === 'confirm') return blocked('changed_evidence');
     if (result.packet) writeFileSync(`${receipt}.packet.json`, JSON.stringify(result.packet), create);
     return result.failure;
@@ -204,14 +209,21 @@ async function main([op, dir, store, refOrPin, base, head, job, ...extra]) {
   const evidence = `${binding}:${result.evidenceId}\n`;
   if (op === 'confirm') {
     requireThat(previous === evidence && utf8.decode(read(receipt, receiptSize)) === previous, 'changed_evidence');
-    remaining();
+    verify();
   } else {
     // A failed write, close or read-back must never publish a confirmable job.
     const pending = `${receipt}.pending`;
     writeFileSync(pending, evidence, create);
     requireThat(utf8.decode(read(pending, receiptSize)) === evidence && !read(receipt).length, 'changed_job');
-    remaining();
+    verify();
     renameSync(pending, receipt);
+    try {
+      requireThat(utf8.decode(read(receipt, receiptSize)) === evidence, 'changed_job');
+      verify();
+    } catch (error) {
+      renameSync(receipt, pending); // quarantine a late or invalidated publication
+      throw error;
+    }
   }
   return { status: 'satisfied' };
 }
