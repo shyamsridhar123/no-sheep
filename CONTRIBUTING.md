@@ -125,7 +125,7 @@ export function measure(files) {
 Use changed blobs as **data only**, never as executable modules, paths to open or commands. `measure` must return the same named string observations on every trial or throw. Do not catch failures and substitute expected observations. If needed, also export `alternative(question, source)` returning the specific shorter text to measure. Never evaluate a suggestion. Unsupported checks and missing alternatives stop the job. If proof requires executing target code, stop: that needs a separately approved, secret-free isolated environment with explicit resource and network limits. This worker is not that sandbox.
 
 ```powershell
-# PowerShell 7 script, in the trusted controller checkout. Set $repo and $owner as above.
+# PowerShell 7 script, in the trusted controller checkout. Use absolute paths for $repo and $owner.
 $ErrorActionPreference = 'Stop'
 $output = @(node scripts/protect.mjs freeze $repo $owner refs/heads/main 2>&1)
 if ($LASTEXITCODE -ne 0 -or $output.Count -ne 1 -or $output[0] -cnotmatch '^[0-9a-f]{64}$') {
@@ -155,6 +155,10 @@ function Assert-Pdd($action) {
 $base, $head = Get-PddTips
 $job = [guid]::NewGuid().ToString('N')  # fresh per attempt; retain alongside the pin
 Assert-Pdd check
+# The scheduler alone observed the successful response AND process exit. Record it
+# by renaming within its private store, without replacing another completion.
+$receipt = Join-Path $owner "$job.job"
+[IO.File]::Move($receipt, "$receipt.completed")
 
 # At the merge boundary, use the original job and pin, not a replacement.
 $nowBase, $nowHead = Get-PddTips
@@ -162,7 +166,7 @@ if ($nowBase -cne $base -or $nowHead -cne $head) { throw 'Stop: revisions change
 Assert-Pdd confirm
 ```
 
-**4. Fail closed.** Require exit 0 **and** `{"status":"satisfied"}` for both calls, for the current job only. `confirm` checks a private, digest-only `<job>.job` and repeats the measurements. Never accept a cached green, an absent job, a skipped step or a partial response. Exit 3 reports one blocking obligation with a zero-based check or probe index and location when available. `route: author` asks for a smaller patch or repaired behavior. `route: owner` stops unattended work; resolve missing evidence, contradictions or questions before a new attempt. Keep the plan, review, job IDs and measurements private.
+**4. Fail closed.** Require exit 0 **and** `{"status":"satisfied"}` for both calls, for the current job only. Only after observing both for `check` may the trusted scheduler rename the private, digest-only `<job>.job` to `<job>.job.completed`. Never promote a leftover file after an interrupted run. `confirm` requires that completion and repeats the measurements. A cached green, absent job, skipped step or partial response cannot pass. Exit 3 reports one blocking obligation with a zero-based check or probe index and location when available. `route: author` asks for a smaller patch or repaired behavior. `route: owner` stops unattended work; resolve missing evidence, contradictions or questions before a new attempt. Keep the plan, review, job IDs and measurements private.
 
 **Limits and isolation.** The [Git view](scripts/protected-git.mjs) reads loose/packed refs (≤2 MiB per file) and borrows objects, not checkout files, config or hooks. Use a standalone full clone without alternates or linked worktrees and a qualified `refs/heads/…` or `refs/remotes/…` base. The [worker](scripts/measure.mjs) gets a fresh process per trial with no inherited account environment, imports, network globals or string code generation. Each trial has 5 seconds and 128 MiB V8 old space, not an OS memory quota. The whole operation has a 90-second deadline. In addition to NS-512 limits: CLI ≤32 MiB, harness and each observation object ≤1 MiB, each blob or alternative ≤2 MiB, both snapshots together ≤8 MiB, each encoded trial request ≤8 MiB including framing. Narrow unsupported changes rather than skipping probes. The controller refuses CI and GitHub Actions environments; only synthetic tests run as part of verification.
 

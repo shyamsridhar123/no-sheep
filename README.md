@@ -43,7 +43,7 @@ Have your test process submit measurements with `--proof -` and stop on **any no
 
 1. The owner uses `freeze` to pin the plan, base commit and ref, trusted Rust CLI and data-only harness before work starts.
 2. `check` measures the changed Git blobs and smaller variants without executing target code.
-3. At merge time, `confirm` requires a private record of a successful `check` for the same revision and inputs, then measures again.
+3. Only after `check` exits successfully with the exact passing response does the owner’s scheduler record completion. At merge time, `confirm` requires that private record for the same revision and inputs, then measures again.
 
 [ADR-004](docs/adr/004-protected-pdd-enforcement.md) permits local validation only. This does not enable GitHub branch protection or authorize a merge or release.
 

@@ -182,15 +182,20 @@ async function main([op, dir, store, refOrPin, base, head, job, ...extra]) {
   const review = readReview();
   const reviewId = review && hash(review);
   const binding = digest([job, refOrPin, base, head, reviewId]);
-  const receipt = join(owner, `${job}.job`);
-  // A receipt commits to inputs and measured evidence. It never replaces a run.
+  // Only the supervising process can observe check's final exit and response.
+  // An interrupted check may leave a complete digest, never a completed job.
+  const provisional = join(owner, `${job}.job`);
+  const completed = `${provisional}.completed`;
   let previous;
   if (op === 'confirm') {
-    const record = read(receipt, receiptSize, true);
+    const record = read(completed, receiptSize, true);
     requireThat(record?.length === receiptSize, 'missing_job');
     previous = utf8.decode(record);
     requireThat(previous.startsWith(`${binding}:`), 'stale_job');
-  } else writeFileSync(receipt, '', create); // exclusively reserve this attempt
+  } else {
+    requireThat(!lstatSync(completed, { throwIfNoEntry: false }), 'reused_job');
+    writeFileSync(provisional, '', create);
+  }
 
   const result = await evaluate(repo, frozen, head, bundle, review);
   function verify() {
@@ -202,28 +207,22 @@ async function main([op, dir, store, refOrPin, base, head, job, ...extra]) {
   if (result.failure) {
     verify();
     if (op === 'confirm') return blocked('changed_evidence');
-    if (result.packet) writeFileSync(`${receipt}.packet.json`, JSON.stringify(result.packet), create);
+    if (result.packet) writeFileSync(`${provisional}.packet.json`, JSON.stringify(result.packet), create);
     return result.failure;
   }
 
   const evidence = `${binding}:${result.evidenceId}\n`;
   if (op === 'confirm') {
-    requireThat(previous === evidence && utf8.decode(read(receipt, receiptSize)) === previous, 'changed_evidence');
+    requireThat(previous === evidence && utf8.decode(read(completed, receiptSize)) === previous, 'changed_evidence');
     verify();
   } else {
-    // A failed write, close or read-back must never publish a confirmable job.
-    const pending = `${receipt}.pending`;
+    const pending = `${provisional}.pending`;
     writeFileSync(pending, evidence, create);
-    requireThat(utf8.decode(read(pending, receiptSize)) === evidence && !read(receipt).length, 'changed_job');
+    requireThat(utf8.decode(read(pending, receiptSize)) === evidence && !read(provisional).length, 'changed_job');
     verify();
-    renameSync(pending, receipt);
-    try {
-      requireThat(utf8.decode(read(receipt, receiptSize)) === evidence, 'changed_job');
-      verify();
-    } catch (error) {
-      renameSync(receipt, pending); // quarantine a late or invalidated publication
-      throw error;
-    }
+    renameSync(pending, provisional);
+    requireThat(utf8.decode(read(provisional, receiptSize)) === evidence, 'changed_job');
+    verify();
   }
   return { status: 'satisfied' };
 }

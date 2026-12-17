@@ -4,7 +4,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import {
   appendFileSync, copyFileSync, cpSync, existsSync, linkSync, mkdirSync, mkdtempSync,
-  readFileSync, realpathSync, rmSync, writeFileSync,
+  readFileSync, realpathSync, renameSync, rmSync, writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -73,7 +73,16 @@ function baseline(t, { field = 'label', requireReview } = {}) {
     assert.ok(!/PRIVATE|diff --git|[0-9a-f]{32}/.test(res.stdout), `${command} leaked private data`);
     let report;
     try { report = JSON.parse(res.stdout); } catch { assert.fail(`${command} did not return JSON`); }
-    if (!route) return assert.deepEqual(report, { status: 'satisfied' });
+    if (!route) {
+      assert.deepEqual(report, { status: 'satisfied' });
+      if (command === 'check') {
+        // Only the scheduler observed the actual successful child exit and response.
+        const file = join(owner, `${args.at(-1)}.job`);
+        assert.ok(!existsSync(`${file}.completed`));
+        renameSync(file, `${file}.completed`);
+      }
+      return;
+    }
     const { blockers, ...summary } = report;
     assert.deepEqual(summary, { status: 'blocked', route });
     assert.ok(Array.isArray(blockers) && blockers.length === 1);
@@ -105,6 +114,7 @@ function fixture(t, options) {
     const args = [owner, pin, base, git('rev-parse', 'HEAD'), id];
     return {
       file: join(owner, `${id}.job`),
+      completed: join(owner, `${id}.job.completed`),
       check: (route, flags) => f.run('check', args, route, flags),
       confirm: (route, flags) => f.run('confirm', args, route, flags),
     };
@@ -255,23 +265,23 @@ test('NS-513: confirmation rejects missing, swapped, incomplete and altered pass
   const { job } = fixture(t);
   const first = job();
   first.check();
-  const receipt = readFileSync(first.file, 'utf8');
+  const receipt = readFileSync(first.completed, 'utf8');
   assert.ok(/^[0-9a-f]{64}:[0-9a-f]{64}\n$/.test(receipt), 'expected only private digests');
   first.check('owner'); // No second attempt under a reused ID.
-  assert.equal(readFileSync(first.file, 'utf8'), receipt);
+  assert.equal(readFileSync(first.completed, 'utf8'), receipt);
   job().confirm('owner');
   const swapped = job();
   swapped.check();
-  writeFileSync(swapped.file, receipt);
+  writeFileSync(swapped.completed, receipt);
   swapped.confirm('owner');
-  writeFileSync(first.file, receipt.slice(0, -8));
+  writeFileSync(first.completed, receipt.slice(0, -8));
   first.confirm('owner');
 
   // Leave the identity intact but change the last digit of the measurement digest.
   const changed = job();
   changed.check();
-  const record = readFileSync(changed.file, 'utf8');
-  writeFileSync(changed.file, record.replace(/[0-9a-f](?=\s*$)/, digit => digit === '0' ? '1' : '0'));
+  const record = readFileSync(changed.completed, 'utf8');
+  writeFileSync(changed.completed, record.replace(/[0-9a-f](?=\s*$)/, digit => digit === '0' ? '1' : '0'));
   changed.confirm('owner');
 });
 
@@ -376,6 +386,26 @@ test('NS-513: a job published after its deadline cannot pass confirmation', t =>
     syncBuiltinESMExports();`);
   assert.equal(issued.check('owner', slowPublish).code, 'timeout');
   issued.confirm('owner');
+});
+
+test('NS-513: even an intact receipt cannot stand in for a completed check process', t => {
+  const { owner, pin, base, repo, env, git, run } = fixture(t);
+  const id = randomBytes(16).toString('hex');
+  const args = [owner, pin, base, git('rev-parse', 'HEAD'), id];
+  const interrupt = preload(`
+    import fs from 'node:fs';
+    import { syncBuiltinESMExports } from 'node:module';
+    const rename = fs.renameSync;
+    fs.renameSync = (from, to) => {
+      rename(from, to);
+      if (to.endsWith('.job')) process.exit(7);
+    };
+    syncBuiltinESMExports();`);
+  const child = spawnSync(process.execPath, [...interrupt, script, 'check', repo, ...args], { env });
+  assert.equal(child.status, 7);
+  assert.equal(child.stdout.length, 0);
+  assert.equal(readFileSync(join(owner, `${id}.job`)).length, 130);
+  assert.equal(run('confirm', args, 'owner').code, 'missing_job');
 });
 
 test('NS-513: confirmation checks both tips after validating the receipt', t => {
