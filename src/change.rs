@@ -84,16 +84,22 @@ fn staged_diff(args: &[&str]) -> Result<String, String> {
     result
 }
 
-pub fn select(base: Option<&str>, with_blobs: bool) -> Result<Change, String> {
+// Recheck mutable endpoints without recomputing the merge base, diff or context.
+#[derive(PartialEq)]
+pub struct Tips {
+    pub head: String,
+    pub base: Option<String>,
+}
+
+pub fn tips(base: Option<&str>) -> Result<Tips, String> {
     // --revs-only omits an unborn HEAD without swallowing command failures.
     let info = git(&["rev-parse", "--is-inside-work-tree", "--revs-only", "HEAD"])?;
     let head = info
         .strip_prefix("true\n")
         .ok_or("expected a Git worktree")?;
-    let mut base_tip = None;
-    let (from, to) = match base {
-        None if head.is_empty() => ("empty".to_owned(), "index".to_owned()),
-        None => (oid(head)?.to_owned(), "index".to_owned()),
+    let (head, base) = match base {
+        None if head.is_empty() => ("empty", None),
+        None => (oid(head)?, None),
         Some(base) => {
             if git(&["rev-parse", "--is-shallow-repository"])?.trim() != "false" {
                 return Err("Base or PR review requires complete Git history".into());
@@ -130,12 +136,23 @@ pub fn select(base: Option<&str>, with_blobs: bool) -> Result<Change, String> {
                 &format!("{base}^{{commit}}"),
             ])
             .map_err(|e| format!("invalid local base: {e}"))?;
-            base_tip = Some(oid(&rev)?.to_owned());
-            let bases = git(&["merge-base", "--all", oid(&rev)?, head])
-                .map_err(|e| format!("cannot find a common ancestor: {e}"))?;
-            let fork = oid(&bases).map_err(|_| "expected a unique merge base")?;
-            (fork.to_owned(), head.to_owned())
+            (head, Some(oid(&rev)?.to_owned()))
         }
+    };
+    Ok(Tips {
+        head: head.to_owned(),
+        base,
+    })
+}
+
+pub fn select(tips: &Tips, with_blobs: bool) -> Result<Change, String> {
+    let (from, to) = if let Some(base) = &tips.base {
+        let bases = git(&["merge-base", "--all", base, &tips.head])
+            .map_err(|e| format!("cannot find a common ancestor: {e}"))?;
+        let fork = oid(&bases).map_err(|_| "expected a unique merge base")?;
+        (fork.to_owned(), tips.head.clone())
+    } else {
+        (tips.head.clone(), "index".to_owned())
     };
 
     // Read metadata and hunks together, particularly for a mutable index.
@@ -158,7 +175,7 @@ pub fn select(base: Option<&str>, with_blobs: bool) -> Result<Change, String> {
     if with_blobs {
         args.push("--no-abbrev");
     }
-    let output = if base.is_some() {
+    let output = if tips.base.is_some() {
         let source = format!("--attr-source={to}");
         args.insert(0, &source);
         args.extend([from.as_str(), to.as_str(), "--"]);
@@ -179,7 +196,7 @@ pub fn select(base: Option<&str>, with_blobs: bool) -> Result<Change, String> {
     let mut blobs = Vec::new();
     let (files, patch) = parse(&output, with_blobs.then_some(&mut blobs))?;
     Ok(Change {
-        base_tip,
+        base_tip: tips.base.clone(),
         from,
         to,
         files,

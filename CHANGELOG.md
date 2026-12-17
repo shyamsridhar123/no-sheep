@@ -4,6 +4,7 @@
 
 Target: **v0.1.0**. Development build only; no tag or published bundle.
 
+- File reviews now read the supplied decision before collecting Git evidence. Packet collection rechecks the selected tips, PR identity and staged index after hashing, without repeating the diff (NS-504, NS-507).
 - A newly registered PDD check now supersedes earlier receipts in the same owner directory. Restoring old review bytes after a blocked attempt no longer revives a stale job (NS-514).
 - Added a [local supervisor](CONTRIBUTING.md#protected-pdd) for one complete owner-controlled `check` and `confirm` attempt (NS-514). Existing freezes must be replaced before new work because the supervisor is now pinned too. No remote settings or hosted enforcement enabled.
 - Added the [protected PDD runner](CONTRIBUTING.md#protected-pdd) (NS-513). [ADR-004](docs/adr/004-protected-pdd-enforcement.md) permits local validation of `check` and merge-time `confirm` in disposable repositories only. No hosted enforcement or changes to GitHub branch protection, approvals or release gates.

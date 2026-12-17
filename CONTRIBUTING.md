@@ -42,7 +42,7 @@ Repeat the original command with `--result FILE`. Supply one UTF-8 JSON object (
 
 Each finding needs `path`, `side` (`new` for additions, `old` for deletions), `line` (one-based changed line), `rule` (e.g. `NS01`), `requirement`, `precedent`, `cost`, `alternative`, `preserve` and a proposed `check`. Only file-based responses may supply `observed` for actual results. Assisted findings with this field are rejected. Text must be nonblank. The CLI validates every finding, combines duplicate edits and never runs checks.
 
-The CLI rebuilds the packet, binding the response to scope, endpoints, index fingerprint, patch, intent, instruction blobs and catalog. It rejects stale or malformed responses and any response to an empty diff. Review fresh evidence rather than replacing the ID. A valid return sets JSON `status` to the submitted `outcome`.
+The CLI reads the result before rebuilding the packet, binding the response to scope, endpoints, index fingerprint, patch, intent, instruction blobs and catalog. After hashing it rechecks HEAD and the selected base, PR identity or index. These samples do not lock the checkout. It rejects detected changes, stale or malformed responses and any response to an empty diff. Review fresh evidence rather than replacing the ID. A valid return sets JSON `status` to the submitted `outcome`.
 
 **Exit codes:** 0 means completion, not approval, even for `pending_review`, `no_changes` or `findings`; 1 means data, Git or I/O error; 2 means usage. Conflicts, binary or submodule changes and unsupported diffs fail. Git output must be UTF-8 and ≤2 MiB per invocation including metadata; instruction path expansion has a separate 1 MiB limit.
 

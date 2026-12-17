@@ -20,11 +20,22 @@ use std::{env, fs, io::{self, Write}, process::{self, Command}};
 fn main() {
     let exe = env::current_exe().unwrap();
     let name = exe.file_stem().unwrap().to_str().unwrap();
+    let dir = exe.parent().unwrap();
     if name == "git" {
+        // Change the handoff when collection starts, or the selection as the packet is hashed.
+        if dir.join("next-result").exists() {
+            fs::copy(dir.join("new-index"), dir.join("repo/.git/index")).unwrap();
+            fs::rename(dir.join("next-result"), dir.join("repo/result.json")).unwrap();
+        }
+        if env::args_os().rev().take(2).eq(["--stdin", "hash-object"]) {
+            for path in [".git/index", ".git/HEAD", ".git/refs/heads/base", "event.json"] {
+                let next = dir.join("late").join(path);
+                if next.exists() { fs::rename(next, dir.join("repo").join(path)).unwrap(); }
+            }
+        }
         let status = Command::new(env!("REAL_GIT")).args(env::args_os().skip(1)).status().unwrap();
         process::exit(status.code().unwrap_or(1));
     }
-    let dir = exe.parent().unwrap();
     assert!(!env::current_dir().unwrap().starts_with(dir.join("repo")));
     assert_eq!(env::var_os("HOME").as_deref(), Some(dir.as_os_str()));
     for (key, _) in env::vars_os() {
@@ -200,8 +211,7 @@ fn ns509_only_the_chosen_client_receives_the_staged_packet() {
     }
 }
 
-#[test]
-fn ns509_pr_labels_stay_local_under_the_same_pinned_consent() {
+fn committed() -> Repo {
     let repo = Repo::new();
     let commit = || {
         check(repo.command("git").args([
@@ -220,7 +230,86 @@ fn ns509_pr_labels_stay_local_under_the_same_pinned_consent() {
     check(repo.command("git").args(["branch", "base"]));
     repo.stage("saveRecentOrder(order.id)\n", "repo/.git/index");
     commit();
+    repo
+}
 
+fn reply(packet: &Value) -> String {
+    json!({
+        "version":1, "evidenceId":packet["evidenceId"],
+        "outcome":"no_findings", "reviewedScope":"order"
+    })
+    .to_string()
+}
+
+fn event(packet: &Value, number: u64) -> String {
+    json!({
+        "number": number,
+        "pull_request": {"base": {"sha": packet["baseTip"]}, "head": {"sha": packet["to"]}}
+    })
+    .to_string()
+}
+
+const FILE_REVIEW: [&str; 4] = ["--intent", INTENT, "--result", "result.json"];
+
+#[test]
+fn ns504_does_not_pick_up_a_new_handoff_during_git_selection() {
+    let repo = Repo::staged();
+    let next = repo.review(&["--intent", INTENT], None, 0);
+    fs::copy(repo.0.join("repo/.git/index"), repo.0.join("new-index")).unwrap();
+    repo.stage("display(order)\n", "repo/.git/index");
+    let first = repo.review(&["--intent", INTENT], None, 0);
+    fs::write(repo.0.join("repo/result.json"), reply(&first)).unwrap();
+    fs::write(repo.0.join("next-result"), reply(&next)).unwrap();
+    repo.review(&FILE_REVIEW, None, 1);
+    // The new response and index really do match on a fresh invocation.
+    assert_eq!(
+        repo.review(&FILE_REVIEW, None, 0)["evidenceId"],
+        next["evidenceId"]
+    );
+}
+
+#[test]
+fn ns504_rejects_selection_drift_while_hashing_the_packet() {
+    let repo = committed();
+    let base = ["--base", "base"];
+    let packet = repo.review_scope(&base, &["--intent", INTENT], None, 0);
+    fs::write(repo.0.join("repo/event.json"), event(&packet, 7)).unwrap();
+    fs::write(repo.0.join("repo/result.json"), reply(&packet)).unwrap();
+    fs::create_dir_all(repo.0.join("late/.git/refs/heads")).unwrap();
+    for (path, replacement, scope) in [
+        (
+            ".git/HEAD",
+            format!("{}\n", packet["baseTip"].as_str().unwrap()),
+            base,
+        ),
+        (
+            ".git/refs/heads/base",
+            format!("{}\n", packet["to"].as_str().unwrap()),
+            base,
+        ),
+        (
+            "event.json",
+            event(&packet, 8),
+            ["--pr-event", "event.json"],
+        ),
+    ] {
+        let current = repo.0.join("repo").join(path);
+        let original = fs::read(&current).unwrap();
+        fs::write(repo.0.join("late").join(path), &replacement).unwrap();
+        repo.review_scope(&scope, &FILE_REVIEW, None, 1);
+        assert_eq!(fs::read_to_string(&current).unwrap(), replacement);
+        fs::write(current, original).unwrap();
+    }
+    repo.stage("display(order)\n", "repo/.git/index");
+    let staged = repo.review(&["--intent", INTENT], None, 0);
+    fs::write(repo.0.join("repo/result.json"), reply(&staged)).unwrap();
+    repo.stage("another edit\n", "late/.git/index");
+    repo.review(&FILE_REVIEW, None, 1);
+}
+
+#[test]
+fn ns509_pr_labels_stay_local_under_the_same_pinned_consent() {
+    let repo = committed();
     let base = ["--base", "base"];
     let pr = ["--pr-event", "event.json"];
     let packet = repo.review_scope(&base, &["--intent", INTENT], None, 0);
@@ -236,13 +325,7 @@ fn ns509_pr_labels_stay_local_under_the_same_pinned_consent() {
         packet
     );
 
-    let event = |number: u64| {
-        json!({
-            "number": number,
-            "pull_request": {"base": {"sha": packet["baseTip"]}, "head": {"sha": packet["to"]}}
-        })
-        .to_string()
-    };
+    let event = |number| event(&packet, number);
     let inputs = [7, 8].map(|number| {
         fs::write(repo.0.join("repo/event.json"), event(number)).unwrap();
         let report = repo.review_scope(&pr, &args, None, 0);

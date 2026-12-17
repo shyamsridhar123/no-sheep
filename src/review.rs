@@ -87,7 +87,7 @@ pub struct Review<'a> {
     base: Option<&'a str>,
     intent: Option<&'a str>,
     pub json: bool,
-    pub result: Option<&'a Path>,
+    result: Option<&'a Path>,
     event: Option<&'a Path>,
     reviewer: Option<(&'a str, &'a str)>,
 }
@@ -169,13 +169,30 @@ impl<'a> Review<'a> {
         ))
     }
 
+    pub fn read_result(&self) -> Result<Option<Vec<u8>>, String> {
+        self.result
+            .map(|path| input(path, "review result"))
+            .transpose()
+    }
+
+    fn selection(&self) -> Result<(change::Tips, Option<u64>), String> {
+        let event = self.event.map(Event::read).transpose()?;
+        let base = self.base.or_else(|| event.as_ref().map(Event::base));
+        let tips = change::tips(base)?;
+        if let Some(e) = &event
+            && (tips.head != e.head() || tips.base.as_deref() != Some(e.base()))
+        {
+            return Err("PR requires the exact event head checkout and base commit".into());
+        }
+        Ok((tips, event.map(|e| e.number)))
+    }
+
     pub fn collect(
         &self,
         plan_intent: Option<&str>,
     ) -> Result<(Value, change::Change, Option<u64>), String> {
-        let event = self.event.map(Event::read).transpose()?;
-        let base = self.base.or_else(|| event.as_ref().map(Event::base));
-        let index = if base.is_none() {
+        let (tips, pr) = self.selection()?;
+        let index = if tips.base.is_none() {
             Some(crate::git(&["rev-parse", "--git-path", "index"])?)
         } else {
             None
@@ -186,20 +203,16 @@ impl<'a> Review<'a> {
         };
         let before = fingerprint()?;
         let gated = plan_intent.is_some();
-        let change = change::select(base, gated)?;
-        if let Some(e) = &event
-            && (change.to != e.head() || change.base_tip.as_deref() != Some(e.base()))
-        {
-            return Err("PR requires the exact event head checkout and base commit".into());
-        }
+        let change = change::select(&tips, gated)?;
         let crate::context::Context {
             instructions,
             blobs,
         } = crate::context::discover(&change.files, &change.to)?;
-        if before != fingerprint()? {
-            return Err("the Git index changed while collecting evidence; rerun review".into());
-        }
-        let scope = if base.is_some() { "base" } else { "staged" };
+        let scope = if tips.base.is_some() {
+            "base"
+        } else {
+            "staged"
+        };
         let empty = change.files.is_empty();
         let status = if empty {
             "no_changes"
@@ -217,16 +230,24 @@ impl<'a> Review<'a> {
         });
         let id = crate::blob_id(&serde_json::to_vec(&packet).map_err(|e| e.to_string())?)?;
         packet["evidenceId"] = json!(id);
+        if self.selection()? != (tips, pr) {
+            return Err(
+                "the Git revisions or PR changed while collecting evidence; rerun review".into(),
+            );
+        }
+        if before != fingerprint()? {
+            return Err("the Git index changed while collecting evidence; rerun review".into());
+        }
         // The PR label is outside the evidence ID and disclosure consent. Keep it local.
-        Ok((packet, change, event.map(|e| e.number)))
+        Ok((packet, change, pr))
     }
 
     pub fn run(self) -> Result<(), String> {
+        // As in gate, finish reading the handoff before selecting the Git evidence.
+        let mut response = self.read_result()?;
         let (mut packet, change, pr) = self.collect(None)?;
         let empty = change.files.is_empty();
-        let response = if let Some(path) = self.result {
-            Some(input(path, "review result")?)
-        } else if let Some((client, consent)) = self.reviewer
+        if let Some((client, consent)) = self.reviewer
             && !empty
         {
             if consent != "current" && packet["evidenceId"] != consent {
@@ -241,10 +262,8 @@ impl<'a> Review<'a> {
             if current != packet || current_pr != pr {
                 return Err("evidence changed during review; run a new review".into());
             }
-            Some(bytes)
-        } else {
-            None
-        };
+            response = Some(bytes);
+        }
         if let Some(number) = pr {
             packet["pullRequest"] = json!(number);
         }
