@@ -207,6 +207,33 @@ for (const base of [null, '[]']) {
   });
 }
 
+test('NS-512: first, middle and last JSON probes preserve the other members verbatim', async t => {
+  const { cwd, env, run, git, write } = fixture(t);
+  const path = 'options.json', plan = '.git/options-plan.json';
+  const kept = String.raw`"rows" : [{"id":9007199254740993,"id":3e4},"},\"[,\\"], "2":-0`;
+  const members = [String.raw`"\u0061": {"a":[1,2]}`, kept, '"":false', '"title":"New"', '"__proto__":null'];
+  const source = list => ` {${list.join(',\n  ')}}\n`;
+  write(path, source([kept, '"title":"Old"']));
+  git('add', path);
+  git('commit', '-qm', 'Display options');
+  write(plan, JSON.stringify({ version: 1, precedent: path, intent: 'Retitle the rows.',
+    files: [{ path, why: 'Display options' }], checks: [
+      { id: 'title', before: 'Old', expected: 'New' }, { id: 'rows', before: '2', expected: '2' },
+    ] }));
+  const pin = run(cli, ['plan', plan]).trim();
+  write(path, source(members));
+  git('add', path);
+  const seen = [];
+  const report = await prove({ cli, cwd, env, plan, pin, scope: ['--staged'] }, files => {
+    const raw = files.get(path);
+    seen.push(raw);
+    const { title, rows } = JSON.parse(raw);
+    return { title, rows: String(rows.length) };
+  });
+  assert.deepEqual(report.probes.map(p => p.key), ['', '__proto__', 'a']);
+  assert.deepEqual(seen.slice(2), [2, 4, 0].map(i => source(members.toSpliced(i, 1))));
+});
+
 test('NS-512: a required documentation example needs both a keep decision and an observed counterexample', async t => {
   const { cwd, env, run, git, write } = fixture(t);
   const path = 'sample.js';

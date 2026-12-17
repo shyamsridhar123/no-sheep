@@ -194,6 +194,30 @@ test('NS-513: removing a redundant alias cannot round the ID it masks', t => {
   run('check', args(''));
 });
 
+test('NS-513: an alias cannot mask a different nested value in a key-removal trial', t => {
+  const { owner, write, git, harness, freeze, run } = baseline(t);
+  function commit(mapping, extra = '') {
+    write('labels.json', `{"mapping":{${mapping}},"label":"AB"${extra}}`);
+    git('commit', '-qam', 'Configure first-match reader');
+    return git('rev-parse', 'HEAD');
+  }
+  const base = commit('"title":""');
+  // This consumer takes the first title, not the last as JSON.parse would.
+  function measure(files) {
+    const source = files.get('labels.json');
+    const row = JSON.parse(source);
+    return { modern: row.alias ?? source.match(/"title":"([^"]*)"/)[1], legacy: row.label };
+  }
+  writeFileSync(harness, `export ${measure}`);
+  const pin = freeze();
+  git('switch', '-qc', 'proposed');
+  const mapping = '"title":"PRIVATE Recent","title":""';
+  const head = commit(mapping, ',"alias":"PRIVATE Recent"');
+  const blocked = run('supervise', [owner, pin, base, head], 'author');
+  assert.deepEqual(blocked, { code: 'unjustified', probe: 0, path: 'labels.json' });
+  run('supervise', [owner, pin, base, commit(mapping)]);
+});
+
 test('NS-513: the owner must resolve a wrong baseline before an author fixes the candidate', async t => {
   const { local, commit, job } = fixture(t, { field: 'missing' });
   commit({ field: 'missing', keepV1: true });
@@ -473,13 +497,13 @@ test('NS-513: confirmation checks both tips after validating the receipt', t => 
 test('NS-513: contradicting a prior successful job is for the owner, even on the same revision', t => {
   const issued = fixture(t).job();
   issued.check();
-  // Baseline, candidate and normalization still agree. Change only the actual reduction.
+  // Baseline and candidate still agree. Change only the actual reduction.
   for (const change of [{legacy: 'AB'}, {modern: ''}]) {
     const altered = duringTrial(`
       const run = spawn(exe, args, opts);
       const measured = Object.assign(JSON.parse(run.output[3]), ${JSON.stringify(change)});
       run.output[3] = Buffer.from(JSON.stringify(measured));
-      return run;`, 4);
+      return run;`, 3);
     assert.equal(issued.confirm('owner', altered).code, 'changed_evidence');
   }
 });
