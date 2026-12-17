@@ -12,7 +12,7 @@ Apply the four questions in [the vision issue](https://github.com/shyamsridhar12
 
 ## Developer tool
 
-[ADR-002](docs/adr/002-developer-tool.md) was **accepted on December 16, 2026**. NS-501–512 are local issue IDs, not GitHub numbers. Build and verify the P0 slices in this order. In this local queue a check means development evidence, not release or GitHub sign-off. See the [checkpoint proof](CHANGELOG.md#developer-workflow-checkpoint). [NS-104](#ns-104) applies throughout.
+[ADR-002](docs/adr/002-developer-tool.md) was **accepted on December 16, 2026**. NS-501–513 are local issue IDs, not GitHub numbers. Build and verify the P0 slices in this order. In this local queue a check means development evidence, not release or GitHub sign-off. See the [checkpoint proof](CHANGELOG.md#developer-workflow-checkpoint). [NS-104](#ns-104) applies throughout.
 
 | Priority | Developer outcome | Depends on | Local work |
 | --- | --- | --- | --- |
@@ -27,6 +27,7 @@ Apply the four questions in [the vision issue](https://github.com/shyamsridhar12
 | P1 | Request a reviewer explicitly | NS-507, NS-508 | [NS-509](#ns-509) |
 | P1 | Verify portable development archives and upgrades | NS-505, NS-507 | [NS-510](#ns-510) |
 | P0 local | Enforce proof on a selected change | NS-502–504, NS-508, NS-104 | [NS-512](#ns-512) |
+| P0 local | Rehearse a repository-controlled PDD check | NS-512, [ADR-004](docs/adr/004-protected-pdd-enforcement.md) | [NS-513](#ns-513) |
 | P0 release | Reconcile release evidence | NS-506, NS-509, NS-510, #7–9, #12 | [NS-511](#ns-511) |
 
 <a id="ns-501"></a>
@@ -133,6 +134,18 @@ An author or test runner needs a stop signal, not another prompt. At `a5e6174`, 
 - [x] Require actual baseline and candidate observations from the caller’s trusted harness. Challenge each independent edit and each NS-508 alternative. Block incomplete, stale, contradicted, out-of-scope and unnecessary changes without changing `review` or claiming approval.
 
 **PDD proof:** [Run the gate](CONTRIBUTING.md#pdd-gate) in disposable repos. Format totals without changing history. Reject a lost history write, an unrelated edit that survives all checks, a generic clean verdict with an open question and replay after restaging. Keep a necessary change. No project execution, hooks, new permissions, automated edits, hosted gate or release decision under [ADR-002](docs/adr/002-developer-tool.md). [ADR-004](docs/adr/004-protected-pdd-enforcement.md) is accepted for local validation of a protected runner, not hosted enforcement.
+
+<a id="ns-513"></a>
+
+### NS-513 · P0 · Validate the protected PDD runner locally
+
+For unattended changes, a repository owner needs fresh measurements, not an author’s copy of the plan’s expected values.
+
+- [x] Run `scripts/protect.mjs` (Node 24) outside the proposed checkout. Before implementation, the owner freezes the [NS-512](#ns-512) plan, exact base commit and ref, trusted Rust CLI and single-file data-only harness. The plan specifies whether independent contextual review is required.
+- [x] `check` measures changed Git blobs at the pinned base and exact head, then tests smaller variants without executing target code. Keep evidence private. Return only the failed obligation and location to the author. Route missing or conflicting requirements to the owner.
+- [x] At merge time, `confirm` must match the revision, policy and review to a successful private `check` job and remeasure the same inputs. Block missing, stale, incomplete or inconclusive evidence. No CI activation, GitHub protection changes, self-approval, merge, deployment or release.
+
+**PDD proof:** [Compare the runner](CONTRIBUTING.md#protected-pdd) with NS-512 in disposable repositories. Keep the mapping that preserves v1 label `AB`; reject an unused cache key. For a valid change with no questions, omit review: block when required, not when optional. Reject a changed plan, CLI, harness or review, a moved base or head and a missing job. A failed or timed-out `confirm` must block even after `check` succeeds.
 
 ## Delivery and marketing north star
 

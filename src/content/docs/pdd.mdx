@@ -14,4 +14,6 @@ With the development CLI, run `no-sheep plan` before staging to pin the scope, a
 
 If the smaller variant meets the plan, the gate stops. An unexpected failure also stops it: a crash does not prove the extra code is necessary. The gate never changes your files or grants approval.
 
+**What if a later commit adds that cache setting?** The local gate cannot force another run. In the [protected PDD rehearsal](https://github.com/shyamsridhar123/no-sheep/blob/main/CONTRIBUTING.md#protected-pdd), `confirm` must reject a successful `check` for the previous commit, even on the same branch. This is local validation in a disposable repository, not GitHub branch protection or release approval.
+
 <Guide from="evidence-budget" to="review" />

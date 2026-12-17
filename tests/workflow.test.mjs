@@ -277,3 +277,100 @@ test('NS-512: independent omissions preserve blank lines, CRLF and no final newl
   assert.equal(report.status, 'satisfied');
   assert.deepEqual(variants.slice(2), ['omit\r\n\r\nkept\r\nend\r\nnew', '\r\nkept\r\nend']);
 });
+
+test('NS-513: inspect the exact request before measuring and the generated proof before resubmission', async t => {
+  const { cwd, env, run, git, write } = fixture(t);
+  const path = 'title.txt', plan = '.git/plan.json', result = '.git/review.json';
+  write(path, 'A');
+  git('add', path);
+  git('commit', '-m', 'Title');
+  const base = git('rev-parse', 'HEAD').trim();
+  write(plan, JSON.stringify({
+    version: 1, intent: 'Change the title without changing its length.',
+    precedent: path, files: [{ path, why: 'Title' }], checks: [
+      { id: 'title', before: 'A', expected: 'B' }, { id: 'length', before: '1', expected: '1' },
+    ],
+  }));
+  const pin = run(cli, ['plan', plan]).trim();
+  write(path, 'B');
+  git('add', path);
+  git('commit', '-m', 'Rename');
+  const head = git('rev-parse', 'HEAD').trim();
+  const options = { cli, cwd, env, plan, pin, scope: ['--base', base], timeoutMs: 30_000 };
+  const calls = [];
+  function measure(files) {
+    const title = files.get(path);
+    calls.push(title);
+    return { title, length: String(title.length) };
+  }
+  const report = await prove({ ...options, onRequest: r => calls.push(r), onProof: p => calls.push(p) }, measure);
+  const [request] = calls;
+  assert.deepEqual([request.from, request.baseTip, request.to], [base, base, head]);
+  assert.deepEqual(request.blockers, [{ code: 'missing_proof' }]);
+  assert.deepEqual(calls.slice(1), ['A', 'B', { version: 1, planId: pin, evidenceId: request.evidenceId,
+    observations: [{ id: 'title', before: 'A', after: 'B' }, { id: 'length', before: '1', after: '1' }], reductions: [] }]);
+  assert.deepEqual(report, { ...request, status: 'satisfied', blockers: [] });
+
+  const stop = () => assert.fail('must not measure');
+  await assert.rejects(prove({ ...options, onRequest() { throw Error('wrong head'); } }, stop), /wrong head/);
+  await assert.rejects(prove({ ...options, cli: join(cwd, 'missing') }, stop), { code: 'ENOENT' });
+  for (const timeoutMs of [0, -1, 1.5, '10', 2 ** 31]) {
+    await assert.rejects(prove({ ...options, timeoutMs }, stop), /timeoutMs/);
+  }
+  await assert.rejects(prove({ ...options, timeoutMs: 1 }, stop), { code: 'ETIMEDOUT' });
+
+  // A different valid decision can share the same evidence ID and still satisfy Rust.
+  const review = decision => write(result, JSON.stringify({ version: 1, evidenceId: request.evidenceId, ...decision }));
+  review({ outcome: 'keep', behavior: 'The title stays one character long.' });
+  await assert.rejects(prove({ ...options, result, onProof() {
+    review({ outcome: 'no_findings', reviewedScope: 'Title and length' });
+  } }, measure), /selection changed/);
+
+  // No single callback exhausts the deadline. The request and both measurements together do.
+  let elapsed = 0;
+  t.mock.method(performance, 'now', () => elapsed);
+  await assert.rejects(prove({ ...options, onRequest() { elapsed += 10_000; }, onProof: stop }, files => {
+    elapsed += 10_000;
+    return measure(files);
+  }), { code: 'ETIMEDOUT' });
+  await assert.rejects(prove(options, () => {
+    elapsed += options.timeoutMs - 1;
+    return new Promise(() => {});
+  }), { code: 'ETIMEDOUT' });
+});
+
+test('NS-513: timed trials bound both snapshots and stop before accumulating oversized reductions', async t => {
+  const { cwd, env, run, git, write } = fixture(t);
+  const plan = '.git/plan.json', paths = ['a.txt', 'b.txt', 'extra.txt'];
+  // Two 2 MiB UTF-8 blobs on each side, with only the first line in the diff.
+  function stage(title) {
+    for (const path of paths.slice(0, 2)) write(path, `${title}\n1\n2\n3\n${'\u00e9'.repeat(1024 * 1024 - 4)}`);
+    git('add', '.');
+  }
+  stage('A');
+  git('commit', '-m', 'Titles');
+  write(plan, JSON.stringify({
+    version: 1, intent: 'Rename both titles without losing the last label.', precedent: paths[0],
+    files: paths.map(path => ({ path, why: 'Label source' })), checks: [
+      { id: 'a', before: 'A', expected: 'B' }, { id: 'b', before: 'A', expected: 'B' },
+      { id: 'last', before: '\u00e9', expected: '\u00e9' },
+    ],
+  }));
+  const pin = run(cli, ['plan', plan]).trim();
+  const options = { cli, cwd, env, plan, pin, scope: ['--staged'] };
+  const timed = { ...options, timeoutMs: 30_000 };
+  const measure = files => ({ a: files.get('a.txt')[0], b: files.get('b.txt')[0], last: files.get('a.txt').at(-1) });
+  stage('B');
+  assert.equal((await prove(timed, measure)).status, 'satisfied');
+  let trials = 0;
+  await assert.rejects(prove(timed, files => {
+    const values = measure(files);
+    if (++trials > 2) values.last = '\0'.repeat(175_000); // Six bytes each in JSON.
+    return values;
+  }), /proof exceeds 1 MiB/);
+  assert.equal(trials, 3);
+  write('extra.txt', 'x');
+  git('add', 'extra.txt');
+  await assert.rejects(prove(timed, () => assert.fail('over budget')), /blobs exceed 8 MiB/);
+  assert.deepEqual((await prove(options, measure)).blockers, [{ code: 'unjustified', probe: 2 }]);
+});

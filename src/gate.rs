@@ -321,6 +321,7 @@ pub struct Gate<'a> {
     pub plan: &'a Path,
     pub pin: &'a str,
     pub proof: Option<&'a Path>,
+    pub review_packet: bool,
 }
 
 impl Gate<'_> {
@@ -390,12 +391,22 @@ impl Gate<'_> {
         let satisfied = blockers.is_empty();
         let status = if satisfied { "satisfied" } else { "blocked" };
         if selection.json {
-            let report = json!({
+            // Reuse the exact selected packet. Another checkout's diff preferences
+            // can change the evidence ID even for the same two commit IDs.
+            let handoff = self.review_packet
+                && matches!(
+                    blockers.first().and_then(|b| b["code"].as_str()),
+                    Some("missing_review" | "unresolved_questions")
+                );
+            let mut report = json!({
                 "version":1, "status":status, "planId":self.pin, "evidenceId":packet["evidenceId"],
                 "scope":packet["scope"], "from":change.from, "to":change.to, "baseTip":change.base_tip,
                 "files":change.files, "blobs":change.blobs, "reviewStatus":review_status,
                 "probes":probes, "blockers":blockers,
             });
+            if handoff {
+                report["reviewPacket"] = packet;
+            }
             println!("{report}");
         } else {
             println!(

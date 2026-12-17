@@ -106,6 +106,7 @@ impl<'a> Review<'a> {
         let mut plan = None;
         let mut pin = None;
         let mut proof = None;
+        let mut review_packet = false;
         let value = |s: &'a OsString| {
             s.to_str()
                 .filter(|s| !s.starts_with("--") && !s.trim().is_empty())
@@ -117,6 +118,7 @@ impl<'a> Review<'a> {
                 "--base" if base.is_none() => base = Some(value(args.next()?)?),
                 "--plan" if gated && plan.is_none() => plan = Some(Path::new(value(args.next()?)?)),
                 "--pin" if gated && pin.is_none() => pin = Some(value(args.next()?)?),
+                "--review-packet" if gated && !review_packet => review_packet = true,
                 "--proof" if gated && proof.is_none() => {
                     proof = Some(Path::new(value(args.next()?)?))
                 }
@@ -142,10 +144,14 @@ impl<'a> Review<'a> {
             return None;
         }
         let gate = if gated {
+            if review_packet && (!json || proof.is_some() || result.is_some()) {
+                return None;
+            }
             Some(Gate {
                 plan: plan?,
                 pin: pin?,
                 proof,
+                review_packet,
             })
         } else {
             None
