@@ -14,9 +14,14 @@ export function runCli(cli, args, { cwd, env, input, timeout, maxBuffer }) {
   const win = process.platform === 'win32';
   if (win && !isAbsolute(process.env.SystemRoot ?? '')) throw Error('Expected a trusted Windows system directory');
   return new Promise((resolve, reject) => {
+    const end = performance.now() + timeout;
     const child = spawn(cli, args, { cwd, env, windowsHide: true, detached: !win });
     let failure;
-    const timer = setTimeout(() => stop(expired()), timeout);
+    const cancel = () => stop(expired());
+    const timer = setTimeout(cancel, Math.max(1, Math.ceil(end - performance.now())));
+    // If the supervisor's POSIX watchdog wins the race, unwind through the
+    // same group cleanup instead of exiting with the detached gate still alive.
+    if (!win && process.env.NO_SHEEP_SUPERVISOR_END_MS) process.once('SIGTERM', cancel);
     function stop(error) {
       if (failure) return;
       failure = error;
@@ -50,6 +55,7 @@ export function runCli(cli, args, { cwd, env, input, timeout, maxBuffer }) {
     const out = collect(child.stdout), err = collect(child.stderr);
     child.once('close', (status, signal) => {
       clearTimeout(timer);
+      process.off('SIGTERM', cancel);
       if (failure) reject(failure);
       else resolve({ status, signal, stdout: Buffer.concat(out), stderr: Buffer.concat(err) });
     });

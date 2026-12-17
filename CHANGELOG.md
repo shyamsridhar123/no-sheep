@@ -4,6 +4,7 @@
 
 Target: **v0.1.0**. Development build only; no tag or published bundle.
 
+- A shortened supervisor budget now reaches the active gate in time to stop the CLI and Git and close the temporary view. The POSIX watchdog also requests that cleanup instead of killing just the controller (NS-513–514).
 - The local supervisor rechecks the active job, tips and inputs before forwarding a blocked check's obligations or review request. Superseded feedback no longer directs work (NS-514).
 - The local `gate` rechecks Git tips, PR identity and the staged index before returning a pass, blocking obligations or a private review packet (NS-512).
 - The protected controller, supervisor and development packager now run on Node 24.0 and 24.1 instead of silently exiting with success (NS-510, NS-513–514).

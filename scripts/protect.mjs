@@ -13,7 +13,11 @@ const digest = value => hash(JSON.stringify(value));
 const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 const create = { flag: 'wx', mode: 0o600 };
 export const receiptSize = 64 + 1 + 64 + 1; // input digest : evidence digest LF
-const deadline = performance.now() + 90_000;
+// The two processes have different performance.now() origins. Account for
+// startup on the host's monotonic clock and never extend a controller's limit.
+export const hostMs = () => Number(process.hrtime.bigint() / 1_000_000n);
+const cutoff = Number(process.env.NO_SHEEP_SUPERVISOR_END_MS ?? Infinity);
+const deadline = performance.now() + Math.min(90_000, cutoff - hostMs());
 class Refusal extends Error {}
 function requireThat(ok, code) {
   if (!ok) throw new Refusal(code);
@@ -225,6 +229,7 @@ async function main([op, dir, store, refOrPin, base, head, job, ...extra]) {
   requireThat(dir && store && refOrPin && (freeze ? base === undefined :
     (op === 'check' || op === 'confirm') && !extra.length && /^[a-f0-9]{64}$/.test(refOrPin) &&
     base && head && /^[a-f0-9]{32}$/.test(job)), 'usage');
+  remaining();
   const installed = installation(dir, store);
   const { repo, owner, bundle } = installed;
   const manifest = join(owner, 'policy.json');

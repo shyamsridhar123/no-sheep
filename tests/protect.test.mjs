@@ -7,7 +7,8 @@ import {
   readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { delimiter, isAbsolute, join } from 'node:path';
+import { setTimeout as wait } from 'node:timers/promises';
 import { prove } from '../examples/pdd.mjs';
 
 const script = join(import.meta.dirname, '../scripts/protect.mjs');
@@ -621,6 +622,71 @@ test('NS-514: each compatible run confirms its own completed job; surplus config
   commit({ ...compatible, PRIVATE_cache: false });
   assert.deepEqual(supervise('author'), { code: 'unjustified', probe: 0, path: 'labels.json' });
   assert.equal(completions().length, 2);
+});
+
+test('NS-514: a shortened outer budget stops an active confirmation gate and removes its view', async t => {
+  const { dir, env, supervise, completions } = fixture(t);
+  const scratch = join(dir, 'scratch');
+  mkdirSync(scratch);
+  Object.assign(env, { TMPDIR: scratch, TMP: scratch, TEMP: scratch });
+  const git = process.platform === 'win32' ? 'git.exe' : 'git';
+  const path = Object.keys(env).find(k => k.toUpperCase() === 'PATH');
+  const real = env[path].split(delimiter).filter(isAbsolute).map(p => join(p, git)).find(existsSync);
+  // Only Git inside the last gate stalls. It records if it outlives the supervisor.
+  execFileSync('rustc', ['-', '-o', git], { cwd: dir, env: { ...env, REAL_GIT: real }, input: `
+    use std::{env, fs, path::Path, process::{exit, Command}, thread, time::Duration};
+    fn main() {
+      let exe = env::current_exe().unwrap();
+      let dir = exe.parent().unwrap();
+      if dir.join("armed").exists() && Path::new("plan.json").exists() {
+        fs::write(dir.join("started"), b"1").unwrap();
+        for _ in 0..600 {
+          if dir.join("returned").exists() { break; }
+          thread::sleep(Duration::from_millis(20));
+        }
+        fs::write(dir.join("survived"), b"1").unwrap();
+        exit(1);
+      }
+      let status = Command::new(env!("REAL_GIT")).args(env::args_os().skip(1)).status().unwrap();
+      exit(status.code().unwrap_or(1));
+    }` });
+  env[path] = dir + delimiter + env[path];
+  const arm = `writeFileSync(${JSON.stringify(join(dir, 'armed'))}, '1');`;
+  async function stall(flags) {
+    const count = completions().length;
+    const result = supervise('owner', flags);
+    const left = readdirSync(scratch);
+    writeFileSync(join(dir, 'returned'), '1');
+    await wait(300);
+    assert.deepEqual(result, { code: 'timeout' });
+    assert.equal(completions().length, count + 1);
+    assert.ok(existsSync(join(dir, 'started')), 'the gate must be active');
+    assert.ok(!existsSync(join(dir, 'survived')), 'Git continued after the supervisor returned');
+    assert.deepEqual(left, []);
+    for (const file of ['armed', 'started', 'returned']) rmSync(join(dir, file));
+  }
+  // Leave about nine seconds across both processes. The controller must exit
+  // with its own timeout, not just disappear when the outer timer fires.
+  await stall(phases([['check', 0], ['confirm', 3]], `${arm} performance.now = () => 181_000;`));
+  if (process.platform !== 'win32') {
+    // Fire the POSIX watchdog first, independently of the controller clock.
+    await stall(preload(`
+      import cp from 'node:child_process';
+      import { writeFileSync } from 'node:fs';
+      import { syncBuiltinESMExports } from 'node:module';
+      const spawn = cp.spawnSync;
+      cp.spawnSync = (exe, args, opts) => {
+        if (exe === process.execPath && args[1] === 'confirm') { ${arm} opts.timeout = 2000; }
+        return spawn(exe, args, opts);
+      };
+      syncBuiltinESMExports();`));
+  }
+});
+
+test('NS-514: do not start confirmation with only cleanup time left', t => {
+  const { supervise } = fixture(t);
+  const late = phases([['check', 0]], 'performance.now = () => 189_000;');
+  assert.deepEqual(supervise('owner', late), { code: 'timeout' });
 });
 
 test('NS-514: mandatory review must match through the final confirmation sample', t => {

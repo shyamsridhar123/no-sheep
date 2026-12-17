@@ -5,12 +5,13 @@ import { linkSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { isMain } from './entry.mjs';
 import {
-  blocked, execute, frozenInputs, installation, isObligation, read, receiptSize, remaining, verifyAttempt,
+  blocked, execute, frozenInputs, hostMs, installation, isObligation, read, receiptSize, remaining, verifyAttempt,
 } from './protect.mjs';
 import { selection } from './protected-git.mjs';
 
 const controller = join(import.meta.dirname, 'protect.mjs');
 const success = Buffer.from('{"status":"satisfied"}\n');
+const cleanupMs = 5_000;
 
 // A parseable JSON object alone can hide duplicate fields or a second response.
 export function outcome(child) {
@@ -66,9 +67,14 @@ function supervise([dir, store, pin, base, head, ...extra]) {
   const view = selection(repo, frozen.baseRef, base, head, remaining(deadline));
   view.close();
   function phase(action, saved) {
+    // Keep the cleanup window even when the overall budget shortens confirm.
+    // The adapter must stop its own process tree before the controller closes the view.
+    const timeout = Math.min(95_000, remaining(deadline));
+    if (timeout <= cleanupMs) return blocked('timeout');
+    env.NO_SHEEP_SUPERVISOR_END_MS = String(hostMs() + timeout - cleanupMs);
     const result = outcome(spawnSync(process.execPath, [controller, action, repo, owner, pin, base, head, job], {
       cwd: import.meta.dirname, env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true,
-      maxBuffer: 8192, timeout: Math.min(95_000, remaining(deadline)), killSignal: 'SIGKILL',
+      maxBuffer: 8192, timeout, killSignal: 'SIGTERM',
     }));
     const failed = result.status === 'blocked';
     if (failed && !isObligation(result)) return result;
