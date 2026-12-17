@@ -190,6 +190,28 @@ fn gate_refuses_to_silently_discard_a_question_in_ambiguous_context() {
 }
 
 #[test]
+fn gate_never_borrows_rethrow_evidence_across_a_hunk_boundary() {
+    for gap in [5, 6, 7, 4096] {
+        let repo = baseline();
+        let body = format!("showTotal(order);\n{}", "// unchanged\n".repeat(gap));
+        repo.write(FILE, &body);
+        repo.commit();
+        let pin = repo.run("", CLI, &["plan", PLAN], 0);
+        stage(
+            &repo,
+            &format!("try {{\n{body}}} catch (e) {{ throw e; }}\n"),
+        );
+        let packet = repo.packet("", &super::STAGED);
+        assert_eq!(packet["questions"], json!([]));
+        assert_eq!(
+            packet["patch"].as_str().unwrap().matches("\n@@ ").count(),
+            if gap == 5 { 1 } else { 2 }
+        );
+        gate(&repo, &pin, &["--staged"], 1);
+    }
+}
+
+#[test]
 fn gate_filters_controls_from_display_only() {
     let repo = baseline();
     repo.write("display.json", "{}");

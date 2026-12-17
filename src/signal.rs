@@ -223,7 +223,10 @@ fn around_call(path: &str, line: usize, lines: &[&str], active: &Active) -> Opti
         gapped |= skip;
         !skip
     });
-    let text = lines.next()?.strip_prefix(' ')?.trim();
+    let Some(context) = lines.next() else {
+        return is_try.then_some(CallMatch::Uncertain);
+    };
+    let text = context.strip_prefix(' ')?.trim();
     if !is_try && added.strip_prefix("// ") != Some(text) {
         return None;
     }
@@ -237,7 +240,16 @@ fn around_call(path: &str, line: usize, lines: &[&str], active: &Active) -> Opti
         return None;
     }
     if is_try {
-        let binding = rethrow(&mut lines)?;
+        // Git may omit unchanged lines between two hunks. Running out of
+        // context mid-pattern isn't evidence of a different handler.
+        let mut clipped = false;
+        let Some(binding) = rethrow(|| {
+            let row = lines.next();
+            clipped = row.is_none();
+            row?.strip_prefix('+').map(str::trim)
+        }) else {
+            return clipped.then_some(CallMatch::Uncertain);
+        };
         if let Some(next) = lines.next() {
             let next = next[1..].trim();
             // Visible cleanup is a real exception. A gap can hide cleanup.
@@ -282,8 +294,7 @@ fn around_call(path: &str, line: usize, lines: &[&str], active: &Active) -> Opti
 }
 
 // Recognize the complete body before judging the following line.
-fn rethrow<'a>(lines: &mut impl Iterator<Item = &'a str>) -> Option<&'a str> {
-    let mut added = || Some(lines.next()?.strip_prefix('+')?.trim());
+fn rethrow<'a>(mut added: impl FnMut() -> Option<&'a str>) -> Option<&'a str> {
     let (binding, body) = added()?.strip_prefix("} catch (")?.split_once(") {")?;
     if !identifier(binding) {
         return None;
@@ -620,6 +631,30 @@ mod tests {
         );
         assert!(questions(&files, &multiline, &catalog, true).is_err());
         assert!(scan_patch(&files, &multiline).is_empty());
+    }
+
+    #[test]
+    fn never_assume_a_clipped_try_or_catch_has_no_rethrow() {
+        let catalog = json!({"framework":{"rules":[{"id":"NS07"}]}});
+        let files = ["a.js".into()];
+        for prefix in [
+            "+try {",
+            "+try {\n save(item);",
+            "+try {\n save(item);\n+} catch (e) {",
+            "+try {\n save(item);\n+} catch (e) {\n+throw e;",
+        ] {
+            let old = 3 + usize::from(prefix.contains("save"));
+            let new = 3 + prefix.lines().count();
+            let diff = patch(
+                "a.js",
+                &format!("@@ -1,{old} +1,{new} @@\n{prefix}\n // a\n // b\n // c"),
+            );
+            assert!(scan_patch(&files, &diff).is_empty());
+            assert!(
+                questions(&files, &diff, &catalog, true).is_err(),
+                "{prefix}"
+            );
+        }
     }
 
     #[test]
