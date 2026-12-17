@@ -15,6 +15,7 @@ test('advisory reviews require complete passes or an observed failing step', () 
   }
   assert.ok(!hasEvidence({...build, steps:[]}));
   assert.ok(!hasEvidence({...build, steps:results.filter(s => s.name !== 'Browser parity')}));
+  assert.ok(!hasEvidence({...build, steps:results.filter(s => s.name !== 'Protected PDD (disposable fixtures)')}));
   assert.ok(!hasEvidence({...build, steps:results.toReversed()}));
   results.at(-1).exit=1;
   assert.ok(!hasEvidence(build));

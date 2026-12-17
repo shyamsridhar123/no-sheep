@@ -35,7 +35,17 @@ no-sheep gate --staged --plan ../plan.json --pin $pin --json
 
 Have your test process submit measurements with `--proof -` and stop on **any nonzero exit**. The [optional Node adapter](examples/pdd.mjs) does the selection, in-memory trials and resubmission for a caller-supplied measurement function. The Rust CLI never executes project code or installs hooks. Satisfying the plan is not a review verdict, merge approval or proof of untested behavior.
 
-**This is a local gate.** An author who controls the harness can supply invented results or skip the check. [ADR-004](docs/adr/004-protected-pdd-enforcement.md) defines how to move those controls outside the author’s reach. That protected runner is not enabled.
+**The local gate trusts its caller.** An author who controls the harness can supply invented results or skip the check.
+
+### Rehearse a protected PDD check
+
+[Try the NS-513 runner](CONTRIBUTING.md#protected-pdd) against a disposable repository. Run `scripts/protect.mjs` with Node 24 from a separate, repository-controlled checkout, never the proposed branch.
+
+1. The owner uses `freeze` to pin the plan, base commit and ref, trusted Rust CLI and data-only harness before work starts.
+2. `check` measures the changed Git blobs and smaller variants without executing target code.
+3. At merge time, `confirm` requires a private record of a successful `check` for the same revision and inputs, then measures again.
+
+[ADR-004](docs/adr/004-protected-pdd-enforcement.md) permits local validation only. This does not enable GitHub branch protection or authorize a merge or release.
 
 ### Try one review
 

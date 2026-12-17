@@ -4,8 +4,9 @@
 
 Target: **v0.1.0**. Development build only; no tag or published bundle.
 
+- Added the [protected PDD runner](CONTRIBUTING.md#protected-pdd) (NS-513). [ADR-004](docs/adr/004-protected-pdd-enforcement.md) permits local validation of `check` and merge-time `confirm` in disposable repositories only. No hosted enforcement or changes to GitHub branch protection, approvals or release gates.
 - Fixed two false passes in NS-512: the gate now probes keys in new JSON objects and stops when ambiguous JS/TS context would hide a question. Terminal reports filter control characters without changing JSON evidence.
-- Added [local `plan` and `gate`](CONTRIBUTING.md#pdd-gate) (NS-512) with a caller-owned measurement example. Gate exit 3 blocks incomplete or insufficient proof. `review` remains advisory. The portable brief now covers projects using the gate; follow the [manual upgrade](CONTRIBUTING.md#client-setup-and-proof--ns-505) for older installations. No pilot result carries over to changed guidance. The [protected runner design](docs/adr/004-protected-pdd-enforcement.md) is accepted but not enabled.
+- Added [local `plan` and `gate`](CONTRIBUTING.md#pdd-gate) (NS-512) with a caller-owned measurement example. Gate exit 3 blocks incomplete or insufficient proof. `review` remains advisory. The portable brief now covers projects using the gate; follow the [manual upgrade](CONTRIBUTING.md#client-setup-and-proof--ns-505) for older installations. No pilot result carries over to changed guidance.
 - The downloadable guide links to the PDD and pilot issues instead of missing repository files (#16). The PR checker ignores inherited Git pathspec settings like the CLI (NS-507).
 - PR checks read only applicable instruction paths so unrelated non-UTF-8 names do not invalidate evidence (NS-507).
 - PR checks independently verify packet and catalog hashes (NS-507). The PR number stays local because the consent ID does not cover it (NS-509). The static download includes the standalone explorer's linked Markdown fallback (#11, #16).
@@ -59,6 +60,10 @@ These are development observations, not remote CI or maintainer sign-off. Repeat
 **Release hold:** The interrupted holdout and prior simulated reviews cannot substitute for #7. Do not promote the twelve candidates, introduce project exceptions as release policy or ship a bundle ahead of the documented dependencies. The later ADR-003 exception is prospective only and does not promote these records.
 
 At `17fb76e`, an unknown `firstCheck` passed the validator. It now fails with the pattern and field named. In a disposable checkout of `fc360f1`, a failing step that edited a tracked file invalidated its evidence, removing the family selector from tab order failed at both widths, and hiding exceptions failed the static reference check. A synthetic alternative to the starting pattern R02 also exposed an offline startup error. The explorer now falls back to the first pattern if R02 is absent; no real IDs were changed. Panel selection and visibility, visible source links and the unhydrated explorer are covered in the browser checks.
+
+### Protected PDD · NS-513
+
+At `5146b35` a caller could report a preserved v1 label even when its committed mapping was gone. In disposable repositories with 1 and 4,096 unchanged rows the owner runner blocked the missing label and an unused cache key, and accepted the necessary mapping. The local comparison needed 4, 6 and 5 trials respectively at either size. The controller also repeats passing jobs at confirmation. [Regression cases](tests/protect.test.mjs) cover interrupted receipt writes, changed observations, a required reviewer with different Git display settings and a redundant alias masking a 53-bit rounding error. `gate --json --review-packet` is an explicit private handoff, not a verdict.
 
 ### Developer CLI proof · 2026-12-16
 
