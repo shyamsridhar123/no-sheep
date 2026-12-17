@@ -63,7 +63,8 @@ export function blocked(code, location = {}, route = 'owner') {
 function feedback({ blockers, files, probes }, plan, review) {
   const actionable = b => ['out_of_scope', 'unmet_check', 'regression', 'unjustified'].includes(b.code) ||
     (b.code === 'open_review' && b.outcome === 'findings');
-  const b = blockers.find(item => !['missing_proof', 'missing_review'].includes(item.code) &&
+  // The gate withholds probes and review packets until the author fixes scope.
+  const b = blockers.find(item => !['missing_proof', 'missing_review', 'unresolved_questions'].includes(item.code) &&
     !actionable(item)) ?? blockers[0];
   const location = {};
   if (b.check !== undefined) location.check = JSON.parse(plan).checks.findIndex(c => c.id === b.check);

@@ -213,6 +213,21 @@ test('NS-513: report a scope violation before requesting a mandatory review', t 
   assert.ok(!existsSync(`${issued.file}.packet.json`));
 });
 
+test('NS-513: a question on an unplanned edit cannot request a withheld review packet', t => {
+  const { owner, write, git, freeze, run } = baseline(t);
+  write('sample.js', 'format(order);\n');
+  git('add', 'sample.js');
+  git('commit', '-qm', 'Unchanged call');
+  const base = git('rev-parse', 'HEAD'), pin = freeze();
+  git('switch', '-qc', 'proposed');
+  write('sample.js', '// format(order);\nformat(order);\n');
+  git('commit', '-qam', 'Out-of-scope NS09 comment');
+  const job = randomBytes(16).toString('hex');
+  const blocked = run('check', [owner, pin, base, git('rev-parse', 'HEAD'), job], 'author');
+  assert.deepEqual(blocked, { code: 'out_of_scope', path: 'sample.js' });
+  assert.ok(!existsSync(join(owner, `${job}.job.packet.json`)));
+});
+
 test('NS-513: refuse an owner or linked CLI inside the subject even on a clean baseline', t => {
   const { repo, owner, cli, git, freeze } = baseline(t);
   const inside = join(repo, 'owner');
