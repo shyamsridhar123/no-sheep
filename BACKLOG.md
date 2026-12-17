@@ -12,7 +12,7 @@ Apply the four questions in [the vision issue](https://github.com/shyamsridhar12
 
 ## Developer tool
 
-[ADR-002](docs/adr/002-developer-tool.md) was **accepted on December 16, 2026**. NS-501–513 are local issue IDs, not GitHub numbers. Build and verify the P0 slices in this order. In this local queue a check means development evidence, not release or GitHub sign-off. See the [checkpoint proof](CHANGELOG.md#developer-workflow-checkpoint). [NS-104](#ns-104) applies throughout.
+[ADR-002](docs/adr/002-developer-tool.md) was **accepted on December 16, 2026**. NS-501–515 are local issue IDs, not GitHub numbers. Build and verify the P0 slices in this order. In this local queue a check means development evidence, not release or GitHub sign-off. See the [checkpoint proof](CHANGELOG.md#developer-workflow-checkpoint). [NS-104](#ns-104) applies throughout.
 
 | Priority | Developer outcome | Depends on | Local work |
 | --- | --- | --- | --- |
@@ -28,6 +28,8 @@ Apply the four questions in [the vision issue](https://github.com/shyamsridhar12
 | P1 | Verify portable development archives and upgrades | NS-505, NS-507 | [NS-510](#ns-510) |
 | P0 local | Enforce proof on a selected change | NS-502–504, NS-508, NS-104 | [NS-512](#ns-512) |
 | P0 local | Rehearse a repository-controlled PDD check | NS-512, [ADR-004](docs/adr/004-protected-pdd-enforcement.md) | [NS-513](#ns-513) |
+| P0 local | Supervise the complete PDD attempt | NS-513 | [NS-514](#ns-514) |
+| P0 activation | Require fresh evidence on `main` | NS-514, owner authorization | [NS-515](#ns-515) |
 | P0 release | Reconcile release evidence | NS-506, NS-509, NS-510, #7–9, #12 | [NS-511](#ns-511) |
 
 <a id="ns-501"></a>
@@ -146,6 +148,27 @@ For unattended changes, a repository owner needs fresh measurements, not an auth
 - [x] At merge time, `confirm` must match the revision, policy and review to a successful private `check` job and remeasure the same inputs. Block missing, stale, incomplete or inconclusive evidence. No CI activation, GitHub protection changes, self-approval, merge, deployment or release.
 
 **PDD proof:** [Compare the runner](CONTRIBUTING.md#protected-pdd) with NS-512 in disposable repositories. Keep the mapping that preserves v1 label `AB`; reject an unused cache key. For a valid change with no questions, omit review: block when required, not when optional. Reject a changed plan, CLI, harness or review, a moved base or head and a missing job. A failed or timed-out `confirm` must block even after `check` succeeds.
+
+<a id="ns-514"></a>
+
+### NS-514 · P0 · Supervise a local attempt end to end
+
+At `22c086b` the operator had to carry job identity, process status and completion between two commands. A valid-looking file alone does not prove a successful process exit.
+
+- [x] The owner runs the [supervisor](scripts/supervise.mjs) once with the freeze pin and exact tips. Record a fresh private completion only after a clean check exit and exact response. Never overwrite a completed attempt.
+- [x] Recheck live tips and owner inputs, confirm that job with fresh trials, and expose only the disposition and failing obligation/location. No target execution, retry, branch mutation or merge.
+
+**PDD proof:** Compare against the [manual handoff](CONTRIBUTING.md#protected-pdd) in disposable repositories. Keep the v1 mapping, reject a redundant key, and stop on missing review, changed review, same-tree head movement, malformed success, failed exit or a damaged receipt.
+
+<a id="ns-515"></a>
+
+### NS-515 · P0 · Activate a mandatory exact-revision check
+
+This is a separate [ADR-004](docs/adr/004-protected-pdd-enforcement.md) owner decision, not a consequence of NS-514 passing.
+
+- [ ] Authorize the hosted runner and a dedicated check publisher outside author control. Bind repository, PR, base, head and the owner's current policy, job and reviewer decision. Never expose raw evidence. Prove the publisher on an isolated test branch before enforcing on `main`.
+- [ ] Authorize branch settings separately. Preserve existing verification and independent maintainer review. Establish an eligible independent reviewer, record prior settings and rehearse outage recovery without bypassing proof.
+- [ ] Demonstrate at the actual merge boundary that missing, failed, skipped, wrong-source or stale checks block. A moved base or a withdrawn decision on an unchanged head must invalidate green; a delayed earlier job cannot restore it. Demonstrate a valid reviewed change remains eligible. Do not automate the merge.
 
 ## Delivery and marketing north star
 

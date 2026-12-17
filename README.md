@@ -41,9 +41,13 @@ Have your test process submit measurements with `--proof -` and stop on **any no
 
 [Try the NS-513 runner](CONTRIBUTING.md#protected-pdd) against a disposable repository. Run `scripts/protect.mjs` with Node 24 from a separate, repository-controlled checkout, never the proposed branch.
 
-1. The owner uses `freeze` to pin the plan, base commit and ref, trusted Rust CLI and data-only harness before work starts.
-2. `check` measures the changed Git blobs and smaller variants without executing target code.
-3. Only after `check` exits successfully with the exact passing response does the owner’s scheduler record completion. At merge time, `confirm` requires that private record for the same revision and inputs, then measures again.
+The owner freezes the plan, baseline, CLI and data-only harness **before** implementation. Once the proposal is committed, one invocation runs both measurement and confirmation:
+
+```sh
+node scripts/supervise.mjs "$repo" "$owner" "$pin" "$base" "$head"
+```
+
+Use the owner’s retained pin and current full commit IDs. The supervisor measures the committed blobs and smaller variants without executing target code. It records a job only after a successful check process, then remeasures the same inputs. Require exit 0 and exactly `{"status":"satisfied"}`. A blocked attempt cannot approve a change or merge it.
 
 [ADR-004](docs/adr/004-protected-pdd-enforcement.md) permits local validation only. This does not enable GitHub branch protection or authorize a merge or release.
 

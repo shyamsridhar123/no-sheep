@@ -102,7 +102,7 @@ Other harnesses can repeat the exact gate command with `--proof -` (stdin) or `-
 
 **Who measured it?** `gate` can accept made-up observations if the caller supplies them. For [ADR-004](docs/adr/004-protected-pdd-enforcement.md), a repository-controlled process runs [the controller](scripts/protect.mjs) on each proposed commit, then requires **both** that successful job and an independent remeasurement at the merge boundary. This is a local implementation for disposable repositories. No hosted protection, hooks, model calls or automatic merge. The portable CLI still needs no Node runtime.
 
-To reproduce the [comparison](tests/protect.test.mjs), build `cargo build --locked --release`, then run `node --test tests/protect.test.mjs tests/measure.test.mjs tests/protected-git.test.mjs`. The fixtures use synthetic inputs, not the repository being built.
+To reproduce the [comparison](tests/protect.test.mjs), build `cargo build --locked --release`, then run `node --test tests/protect.test.mjs tests/supervise.test.mjs tests/measure.test.mjs tests/protected-git.test.mjs`. The fixtures use synthetic inputs, not the repository being built.
 
 **1. Set the trust boundary.** Use the same trusted Node 24, Git and No-Sheep installation throughout. Start the controller from its own trusted checkout, outside the subject repository. Never run a copy supplied by the proposed change. The operator must control that installation, the environment, the temporary directory, the full-history Git clone (`$repo`, ordinary `.git` directory), a separate private directory (`$owner`) and the job records. The author can propose commits, not write to any of those locations or choose the scheduler’s inputs. Use separate accounts or equivalent access controls. Path checks and hashes detect mistakes, not authorship or time of creation.
 
@@ -138,37 +138,25 @@ Keep the printed SHA-256 pin **outside** the proposed repository and separately 
 
 **3. Check the proposal.** Select the actual proposal as `HEAD` in the controlled clone. Use the current full base and head IDs from the trusted change controller, not a merge commit or an author’s event file. If review is needed and no decision was supplied, the first in-scope `check` blocks and saves `$owner/<job>.job.packet.json` privately. Have an independent reviewer inspect that packet, not a newly generated diff whose Git settings might differ. The owner places [the exact decision](#return-a-decision--ns-504) in `$owner/review.json`, then starts a **new** job. Never accept a branch-supplied decision. An `ask` or unresolved question stops progress even if `requireReview` is false.
 
-```powershell
-# Local fixture only. An authorized scheduler must get fresh tips from its trusted source.
-function Get-PddTips {
-  $tips = @(git -C $repo rev-parse refs/heads/main HEAD 2>&1)
-  if ($LASTEXITCODE -ne 0 -or $tips.Count -ne 2) { throw 'No current tips' }
-  return $tips
-}
-function Assert-Pdd($action) {
-  $reply = @(node scripts/protect.mjs $action $repo $owner $pin $base $head $job 2>&1)
-  if ($LASTEXITCODE -ne 0 -or $reply.Count -ne 1 -or
-      ![string]::Equals($reply[0], '{"status":"satisfied"}', [StringComparison]::Ordinal)) {
-    throw "Stop: missing or unsuccessful $action"
-  }
-}
-$base, $head = Get-PddTips
-$job = [guid]::NewGuid().ToString('N')  # fresh per attempt; retain alongside the pin
-Assert-Pdd check
-# The scheduler alone observed the successful response AND process exit. Record it
-# by renaming within its private store, without replacing another completion.
-$receipt = Join-Path $owner "$job.job"
-[IO.File]::Move($receipt, "$receipt.completed")
+**Run one supervised attempt (NS-514).** At the local merge boundary, run the [supervisor](scripts/supervise.mjs) from the trusted installation. It creates a random job ID, runs `check` and observes its exit and exact response. Only then does it record completion and run `confirm` in a separate process on the same inputs. The supervisor is part of the freeze: after upgrading, use a new owner directory and pin before new work. Do not refresh a pin to rescue an existing patch.
 
-# At the merge boundary, use the original job and pin, not a replacement.
-$nowBase, $nowHead = Get-PddTips
-if ($nowBase -cne $base -or $nowHead -cne $head) { throw 'Stop: revisions changed' }
-Assert-Pdd confirm
+```powershell
+# Disposable fixture only. A hosted scheduler would need its own authoritative tips.
+$tips = @(git -C $repo rev-parse refs/heads/main HEAD 2>&1)
+if ($LASTEXITCODE -ne 0 -or $tips.Count -ne 2) { throw 'No current tips' }
+$base, $head = $tips
+$reply = @(node scripts/supervise.mjs $repo $owner $pin $base $head 2>&1)
+if ($LASTEXITCODE -ne 0 -or $reply.Count -ne 1 -or
+    ![string]::Equals($reply[0], '{"status":"satisfied"}', [StringComparison]::Ordinal)) {
+  throw 'Stop: no confirmed proof. Inspect $reply privately.'
+}
 ```
 
-**4. Fail closed.** Require exit 0 **and** `{"status":"satisfied"}` for both calls, for the current job only. Only after observing both for `check` may the trusted scheduler rename the private, digest-only `<job>.job` to `<job>.job.completed`. Never promote a leftover file after an interrupted run. `confirm` requires that completion and repeats the measurements. A cached green, absent job, skipped step or partial response cannot pass. Exit 3 reports one blocking obligation with a zero-based check or probe index and location when available. `route: author` asks for a smaller patch or repaired behavior. `route: owner` stops unattended work; resolve missing evidence, contradictions or questions before a new attempt. Keep the plan, review, job IDs and measurements private.
+**4. Fail closed.** Require exit 0 **and** `{"status":"satisfied"}` on this invocation. Never promote a leftover receipt after interruption. Exit 3 reports one blocking obligation with a zero-based check or probe index and location when available. `route: author` asks for a smaller patch or repaired behavior. `route: owner` stops unattended work; resolve missing evidence, contradictions or questions before a fresh attempt. Keep the plan, review, job IDs and measurements private.
 
-**Limits and isolation.** The [Git view](scripts/protected-git.mjs) reads loose/packed refs (≤2 MiB per file) and borrows objects, not checkout files, config or hooks. Use a standalone full clone without alternates or linked worktrees and a qualified `refs/heads/…` or `refs/remotes/…` base. The [worker](scripts/measure.mjs) gets a fresh process per trial with no inherited account environment, imports, network globals or string code generation. Each trial has 5 seconds and 128 MiB V8 old space, not an OS memory quota. The whole operation has a 90-second deadline. In addition to NS-512 limits: CLI ≤32 MiB, harness and each observation object ≤1 MiB, each blob or alternative ≤2 MiB, both snapshots together ≤8 MiB, each encoded trial request ≤8 MiB including framing. Narrow unsupported changes rather than skipping probes. The controller refuses CI and GitHub Actions environments; only synthetic tests run as part of verification.
+For separate proposal and confirmation times, the original lower-level commands are `node scripts/protect.mjs check REPO OWNER PIN BASE HEAD JOB` and `node scripts/protect.mjs confirm REPO OWNER PIN BASE HEAD JOB`. Only the trusted scheduler may choose `JOB` (32 fresh lowercase hex digits) and move `<job>.job` to `<job>.job.completed` without replacement after observing a clean exit, empty stderr and the exact single success line from `check`. Refresh both tips and the owner policy independently at the merge boundary, reject any change, and require the same success contract from `confirm`. The built-in supervisor uses hard links in the private directory for no-replace completion; unsupported filesystems stop the run.
+
+**Limits and isolation.** The [Git view](scripts/protected-git.mjs) reads loose/packed refs (≤2 MiB per file) and borrows objects, not checkout files, config or hooks. Use a standalone full clone without alternates or linked worktrees and a qualified `refs/heads/…` or `refs/remotes/…` base. The [worker](scripts/measure.mjs) gets a fresh process per trial with no inherited account environment, imports, network globals or string code generation. Each trial has 5 seconds and 128 MiB V8 old space, not an OS memory quota. Each controller operation has a 90-second deadline; the supervisor limits each child to 95 seconds including startup and checks a 190-second budget across both phases. In addition to NS-512 limits: CLI ≤32 MiB, harness and each observation object ≤1 MiB, each blob or alternative ≤2 MiB, both snapshots together ≤8 MiB, each encoded trial request ≤8 MiB including framing. Narrow unsupported changes rather than skipping probes. The controller refuses CI and GitHub Actions environments; only synthetic tests run as part of verification.
 
 The runner checks local tips and requires the frozen base to be an ancestor of the head. It cannot know a remote moved or atomically lock a merge. An authorized integration must refresh both tips, require the named controller’s exact-revision success on the protected branch and refuse stale input at the actual merge. Keep independent maintainer review. **Hosted execution and branch settings require separate authorization.** To roll back locally, pause automation and return to explicit review; missing results never count as passes.
 

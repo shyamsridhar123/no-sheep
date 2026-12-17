@@ -4,6 +4,7 @@
 
 Target: **v0.1.0**. Development build only; no tag or published bundle.
 
+- Added a [local supervisor](CONTRIBUTING.md#protected-pdd) for one complete owner-controlled `check` and `confirm` attempt (NS-514). Existing freezes must be replaced before new work because the supervisor is now pinned too. No remote settings or hosted enforcement enabled.
 - Added the [protected PDD runner](CONTRIBUTING.md#protected-pdd) (NS-513). [ADR-004](docs/adr/004-protected-pdd-enforcement.md) permits local validation of `check` and merge-time `confirm` in disposable repositories only. No hosted enforcement or changes to GitHub branch protection, approvals or release gates.
 - Fixed two false passes in NS-512: the gate now probes keys in new JSON objects and stops when ambiguous JS/TS context would hide a question. Terminal reports filter control characters without changing JSON evidence.
 - Added [local `plan` and `gate`](CONTRIBUTING.md#pdd-gate) (NS-512) with a caller-owned measurement example. Gate exit 3 blocks incomplete or insufficient proof. `review` remains advisory. The portable brief now covers projects using the gate; follow the [manual upgrade](CONTRIBUTING.md#client-setup-and-proof--ns-505) for older installations. No pilot result carries over to changed guidance.
