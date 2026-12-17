@@ -9,19 +9,20 @@ const expired = () => Object.assign(Error('PDD proof timed out'), { code: 'ETIME
 
 // Killing just the Rust CLI can leave its Git process running. Stop the tree
 // and wait for close before the view is removed.
-export function runCli(cli, args, { cwd, env, input, timeout, maxBuffer }) {
+export function runCli(cli, args, { cwd, env, input, timeout, maxBuffer, killSignal = 'SIGKILL' }) {
   if (timeout === undefined) return spawnSync(cli, args, { cwd, env, input, maxBuffer, windowsHide: true });
   const win = process.platform === 'win32';
   if (win && !isAbsolute(process.env.SystemRoot ?? '')) throw Error('Expected a trusted Windows system directory');
+  let cancel;
   return new Promise((resolve, reject) => {
     const end = performance.now() + timeout;
+    // Install before spawning: a supervised POSIX gate has its own group, so
+    // the controller must relay the watchdog signal even during startup.
+    cancel = () => stop(expired());
+    if (!win && process.env.NO_SHEEP_SUPERVISOR_END_MS) process.once('SIGTERM', cancel);
     const child = spawn(cli, args, { cwd, env, windowsHide: true, detached: !win });
     let failure;
-    const cancel = () => stop(expired());
     const timer = setTimeout(cancel, Math.max(1, Math.ceil(end - performance.now())));
-    // If the supervisor's POSIX watchdog wins the race, unwind through the
-    // same group cleanup instead of exiting with the detached gate still alive.
-    if (!win && process.env.NO_SHEEP_SUPERVISOR_END_MS) process.once('SIGTERM', cancel);
     function stop(error) {
       if (failure) return;
       failure = error;
@@ -31,7 +32,7 @@ export function runCli(cli, args, { cwd, env, input, timeout, maxBuffer }) {
       if (!child.pid) return;
       if (!win) {
         // Git can keep the detached group and output pipes alive after the CLI exits.
-        try { process.kill(-child.pid, 'SIGKILL'); return; } catch { /* group may be gone */ }
+        try { process.kill(-child.pid, killSignal); return; } catch { /* group may be gone */ }
       }
       if (child.exitCode !== null || child.signalCode !== null) return;
       if (win) {
@@ -55,12 +56,11 @@ export function runCli(cli, args, { cwd, env, input, timeout, maxBuffer }) {
     const out = collect(child.stdout), err = collect(child.stderr);
     child.once('close', (status, signal) => {
       clearTimeout(timer);
-      process.off('SIGTERM', cancel);
       if (failure) reject(failure);
       else resolve({ status, signal, stdout: Buffer.concat(out), stderr: Buffer.concat(err) });
     });
     child.stdin?.on('error', stop).end(input);
-  });
+  }).finally(() => process.off('SIGTERM', cancel));
 }
 
 function validProbe(task, files) {

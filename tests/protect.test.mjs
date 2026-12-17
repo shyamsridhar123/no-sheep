@@ -592,15 +592,15 @@ function phases(expected, afterExit = '', phase = 'check') {
     import assert from 'node:assert/strict';
     import fs, { appendFileSync, writeFileSync } from 'node:fs';
     import { syncBuiltinESMExports } from 'node:module';
-    const spawn = cp.spawnSync, seen = [], jobs = new Set();
-    cp.spawnSync = (exe, args, opts) => {
-      const result = spawn(exe, args, opts);
-      if (exe === process.execPath && args[0] === ${JSON.stringify(script)}) {
+    const spawn = cp.spawn, seen = [], jobs = new Set();
+    cp.spawn = (exe, args, opts) => {
+      const child = spawn(exe, args, opts);
+      if (exe === process.execPath && args[0] === ${JSON.stringify(script)}) child.once('close', status => {
         jobs.add(args.at(-1));
-        seen.push([args[1], result.status]);
+        seen.push([args[1], status]);
         if (args[1] === ${JSON.stringify(phase)}) { ${afterExit} }
-      }
-      return result;
+      });
+      return child;
     };
     syncBuiltinESMExports();
     process.on('exit', () => {
@@ -624,21 +624,24 @@ test('NS-514: each compatible run confirms its own completed job; surplus config
   assert.equal(completions().length, 2);
 });
 
-test('NS-514: a shortened outer budget stops an active confirmation gate and removes its view', async t => {
+test('NS-514: the shared deadline and the outer watchdog stop children and remove only their views', async t => {
   const { dir, env, supervise, completions } = fixture(t);
   const scratch = join(dir, 'scratch');
   mkdirSync(scratch);
+  mkdirSync(join(scratch, 'no-sheep-protected-sibling'));
   Object.assign(env, { TMPDIR: scratch, TMP: scratch, TEMP: scratch });
   const git = process.platform === 'win32' ? 'git.exe' : 'git';
   const path = Object.keys(env).find(k => k.toUpperCase() === 'PATH');
   const real = env[path].split(delimiter).filter(isAbsolute).map(p => join(p, git)).find(existsSync);
-  // Only Git inside the last gate stalls. It records if it outlives the supervisor.
+  // The stand-in runs as Git or, with no arguments, as a measurement worker.
   execFileSync('rustc', ['-', '-o', git], { cwd: dir, env: { ...env, REAL_GIT: real }, input: `
     use std::{env, fs, path::Path, process::{exit, Command}, thread, time::Duration};
     fn main() {
       let exe = env::current_exe().unwrap();
       let dir = exe.parent().unwrap();
-      if dir.join("armed").exists() && Path::new("plan.json").exists() {
+      let stage = if env::args_os().len() == 1 { "trial" }
+        else if Path::new("plan.json").exists() { "gate" } else { "selection" };
+      if fs::read_to_string(dir.join("armed")).as_deref().ok() == Some(stage) {
         fs::write(dir.join("started"), b"1").unwrap();
         for _ in 0..600 {
           if dir.join("returned").exists() { break; }
@@ -651,35 +654,47 @@ test('NS-514: a shortened outer budget stops an active confirmation gate and rem
       exit(status.code().unwrap_or(1));
     }` });
   env[path] = dir + delimiter + env[path];
-  const arm = `writeFileSync(${JSON.stringify(join(dir, 'armed'))}, '1');`;
-  async function stall(flags) {
+  const arm = stage => `writeFileSync(${JSON.stringify(join(dir, 'armed'))}, '${stage}');`;
+  async function stall(flags, completedChecks) {
     const count = completions().length;
     const result = supervise('owner', flags);
     const left = readdirSync(scratch);
     writeFileSync(join(dir, 'returned'), '1');
     await wait(300);
     assert.deepEqual(result, { code: 'timeout' });
-    assert.equal(completions().length, count + 1);
-    assert.ok(existsSync(join(dir, 'started')), 'the gate must be active');
-    assert.ok(!existsSync(join(dir, 'survived')), 'Git continued after the supervisor returned');
-    assert.deepEqual(left, []);
+    assert.equal(completions().length, count + completedChecks);
+    assert.ok(existsSync(join(dir, 'started')), 'the worker must be active');
+    assert.ok(!existsSync(join(dir, 'survived')), 'worker continued after the supervisor returned');
+    assert.deepEqual(left, ['no-sheep-protected-sibling']);
     for (const file of ['armed', 'started', 'returned']) rmSync(join(dir, file));
   }
   // Leave about nine seconds across both processes. The controller must exit
   // with its own timeout, not just disappear when the outer timer fires.
-  await stall(phases([['check', 0], ['confirm', 3]], `${arm} performance.now = () => 181_000;`));
-  if (process.platform !== 'win32') {
-    // Fire the POSIX watchdog first, independently of the controller clock.
+  await stall(phases([['check', 0], ['confirm', 3]], `${arm('gate')} performance.now = () => 181_000;`), 1);
+  // Trigger the watchdog once the worker is ready, without shortening the controller clock.
+  const trial = duringTrial(`return spawn(${JSON.stringify(join(dir, git))}, [], opts);`);
+  for (const [action, stage] of [['confirm', 'gate'], ['check', 'selection'], ['check', 'trial']]) {
     await stall(preload(`
       import cp from 'node:child_process';
-      import { writeFileSync } from 'node:fs';
+      import { existsSync, writeFileSync } from 'node:fs';
       import { syncBuiltinESMExports } from 'node:module';
-      const spawn = cp.spawnSync;
-      cp.spawnSync = (exe, args, opts) => {
-        if (exe === process.execPath && args[1] === 'confirm') { ${arm} opts.timeout = 2000; }
+      const spawn = cp.spawn, timer = setTimeout;
+      cp.spawn = (exe, args, opts) => {
+        if (exe === process.execPath && args[1] === '${action}') {
+          ${arm(stage)}
+          args.unshift(...${JSON.stringify(stage === 'trial' ? trial : [])});
+          globalThis.setTimeout = (cancel, ms) => {
+            const ready = setInterval(() => {
+              if (!existsSync(${JSON.stringify(join(dir, 'started'))})) return;
+              clearInterval(ready);
+              cancel();
+            }, 20).unref();
+            return timer(cancel, ms);
+          };
+        }
         return spawn(exe, args, opts);
       };
-      syncBuiltinESMExports();`));
+      syncBuiltinESMExports();`), action === 'check' ? 0 : 1);
   }
 });
 
@@ -727,7 +742,7 @@ test('NS-514: a delayed confirmation cannot overtake a newer registration on the
   // Let a second real check finish before the first supervisor receives its confirmation.
   const newer = randomBytes(16).toString('hex');
   const delayed = phases([['check', 0], ['confirm', 0]], `
-    const next = spawn(exe, [args[0], 'check', ...args.slice(2, -1), '${newer}'], opts);
+    const next = cp.spawnSync(exe, [args[0], 'check', ...args.slice(2, -1), '${newer}'], opts);
     assert.equal(next.status, 0);`, 'confirm');
   assert.equal(supervise('owner', delayed).code, 'superseded_job');
   assert.equal(completions().length, 1); // past evidence, not a current pass
@@ -746,7 +761,7 @@ test('NS-514: a newer check supersedes an author obligation before delivery', t 
   commit({ ...compatible, PRIVATE_cache: false });
   const newer = randomBytes(16).toString('hex');
   const delayed = phases([['check', 3]], `
-    const next = spawn(exe, [...args.slice(0, -1), '${newer}'], opts);
+    const next = cp.spawnSync(exe, [...args.slice(0, -1), '${newer}'], opts);
     assert.equal(next.status, 3);`);
   assert.deepEqual(supervise('owner', delayed), { code: 'superseded_job' });
   assert.ok(existsSync(join(owner, `${newer}.job`)));

@@ -1,5 +1,4 @@
 // One owner invocation, one attempt. The checking child cannot attest to its own exit.
-import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { linkSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
@@ -7,7 +6,7 @@ import { isMain } from './entry.mjs';
 import {
   blocked, execute, frozenInputs, hostMs, installation, isObligation, read, receiptSize, remaining, verifyAttempt,
 } from './protect.mjs';
-import { selection } from './protected-git.mjs';
+import { scratch, selection } from './protected-git.mjs';
 
 const controller = join(import.meta.dirname, 'protect.mjs');
 const success = Buffer.from('{"status":"satisfied"}\n');
@@ -50,32 +49,38 @@ export function completed(file) {
   return original;
 }
 
-function supervise([dir, store, pin, base, head, ...extra]) {
+async function supervise([dir, store, pin, base, head, ...extra]) {
   if ('CI' in process.env || 'GITHUB_ACTIONS' in process.env) return blocked('local_only');
   if (!dir || !store || !head || extra.length || !/^[a-f0-9]{64}$/.test(pin)) return blocked('usage');
   const deadline = performance.now() + 190_000;
   const installed = installation(dir, store);
   const { repo, owner } = installed;
   const frozen = frozenInputs(installed, pin, base);
+  const { runCli } = await import('../examples/pdd.mjs');
   const job = randomBytes(16).toString('hex');
   const file = join(owner, `${job}.job`);
-  const env = { NODE_V8_COVERAGE: '' };
-  for (const name of ['PATH', 'SystemRoot', 'TEMP', 'TMP', 'TMPDIR']) {
-    if (process.env[name]) env[name] = process.env[name];
-  }
   // Keep a read-only tip verifier independent of the two controller processes.
   const view = selection(repo, frozen.baseRef, base, head, remaining(deadline));
   view.close();
-  function phase(action, saved) {
-    // Keep the cleanup window even when the overall budget shortens confirm.
-    // The adapter must stop its own process tree before the controller closes the view.
-    const timeout = Math.min(95_000, remaining(deadline));
-    if (timeout <= cleanupMs) return blocked('timeout');
-    env.NO_SHEEP_SUPERVISOR_END_MS = String(hostMs() + timeout - cleanupMs);
-    const result = outcome(spawnSync(process.execPath, [controller, action, repo, owner, pin, base, head, job], {
-      cwd: import.meta.dirname, env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true,
-      maxBuffer: 8192, timeout, killSignal: 'SIGTERM',
-    }));
+  async function phase(action, saved) {
+    // A forced stop skips the controller's cleanup. Own the parent directory
+    // until its Git view and trial workers have closed.
+    const { root, close } = scratch(repo);
+    let child;
+    try {
+      const timeout = Math.min(95_000, remaining(deadline));
+      if (timeout <= cleanupMs) return blocked('timeout');
+      const env = {
+        PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, NODE_V8_COVERAGE: '',
+        TMP: root, TEMP: root, TMPDIR: root, NO_SHEEP_SUPERVISOR_END_MS: String(hostMs() + timeout - cleanupMs),
+      };
+      // Signal synchronous workers too. SIGTERM lets the POSIX controller
+      // relay cancellation to a detached gate in a separate process group.
+      child = await runCli(process.execPath, [controller, action, repo, owner, pin, base, head, job], {
+        cwd: import.meta.dirname, env, maxBuffer: 8192, timeout, killSignal: 'SIGTERM',
+      });
+    } finally { close(); }
+    const result = outcome(child);
     const failed = result.status === 'blocked';
     if (failed && !isObligation(result)) return result;
     const path = saved ? `${file}.completed` : file;
@@ -87,7 +92,7 @@ function supervise([dir, store, pin, base, head, ...extra]) {
     remaining(deadline);
     return result;
   }
-  const first = phase('check');
+  const first = await phase('check');
   if (first.status !== 'satisfied') return first;
   return phase('confirm', completed(file));
 }
