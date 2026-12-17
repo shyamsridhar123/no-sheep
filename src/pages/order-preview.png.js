@@ -10,7 +10,7 @@ export async function GET() {
     <text x="52" y="254" font-size="55" font-weight="bold">Would you keep</text>
     <text x="50" y="355" font-size="108" font-weight="bold" fill="#76f1b4">line ${firstLine + 1}?</text>
     <rect x="554" y="65" rx="20" width="594" height="427" fill="#151f27" stroke="#2e3c45"/>
-    <text x="580" y="117" font-size="22" font-family="monospace" fill="#76f1b4">${text(rule.id)} · ${text(rule.family)}</text>
+    <text x="580" y="117" font-size="22" font-family="monospace" fill="#76f1b4">Candidate ${text(rule.id)} · ${text(rule.family)}</text>
     <text x="580" y="163" font-size="21">${text(display.request)}</text>
     ${lines.map((line,i) => `
       <rect x="555" y="${190+54*i}" width="592" height="54" fill="${['#271f26','#14332e','#39272f'][i]}"/>

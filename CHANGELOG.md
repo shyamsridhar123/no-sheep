@@ -4,6 +4,7 @@
 
 Target: **v0.1.0**. Development build only; no tag or published bundle.
 
+- Drafted a [local walkthrough announcement](CONTRIBUTING.md#launch-draft--ns-604) and updated the README and link preview to show why the history write can be necessary (NS-604). Reader testing and publication are still pending.
 - On December 17, 2026 the maintainer approved [ADR-001](BACKLOG.md#adr-001--tooling-and-documentation) for contributor implementation and reaffirmed [ADR-002](docs/adr/002-developer-tool.md) (developer tool), [ADR-003](docs/adr/003-experimental-agent-review.md) (one experimental comparison) and [ADR-004](docs/adr/004-protected-pdd-enforcement.md) (local validation) as written. Pilot results, [hosted activation](CONTRIBUTING.md#ns-515), merge and release remain separate decisions.
 - Both local PDD processes now reject review withdrawal or policy drift observed during their final Git tip check (NS-513–514). This is a sampled check, not an atomic merge guard.
 - Browser verification requires a single passing check in the expected spec file for each obligation. A passing namesake can no longer hide a skipped keyboard check (#17).

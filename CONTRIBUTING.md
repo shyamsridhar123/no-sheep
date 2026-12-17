@@ -233,6 +233,14 @@ Use the production preview at `http://127.0.0.1:4387/` (stop with Ctrl+C). Playw
 
 The [order example](src/order.js) checks the guide hunk against the catalog during the build. Sharp, already in Astro’s dependency tree, renders that example into a local link image without a browser or hosted service. The interactive example uses native radio buttons; step links, the playbooks and the Markdown brief work without JavaScript. The pilot view excludes the evaluator key.
 
+### Launch draft · NS-604
+
+For the local walkthrough only. Use the [homepage title and description](src/content/docs/index.mdx) with its [annotated order diff](src/pages/order-preview.png.js). Do not post.
+
+> Your agent formatted an order total and added a history write. Would you keep that line? Change the request in No-Sheep’s worked example and see why the same write belongs on open, not on every render. Choose **Try it on a change** to review your own diff locally, or **Present** to ask your team before revealing the caller check.
+
+Show a new reader the preview without coaching. Record starts, first useful decisions with a caller check, elapsed time and blockers, not private diffs. Keep this separate from the pilot. Remove claims about savings or effectiveness unless they cite [reviewed decisions](BACKLOG.md#ns-302), denominators and limitations. Agent timings are not human time saved.
+
 ### GitHub Pages · NS-605
 
 Rehearse the project path in a separate PowerShell session. This builds into `dist-pages/` and tests locally, without touching the root preview or contacting a published site.

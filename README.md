@@ -1,14 +1,16 @@
 # No-Sheep
 
-A local Git review tool in development. Check a change against a pinned Proof-Driven Development (PDD) plan, or use the language-agnostic brief on its own.
+No-Sheep is a local Git review tool in development. Check an AI-generated change against a pinned Proof-Driven Development (PDD) plan, or use the [review brief](no-sheep-agent.md) without installing anything.
+
+**Should formatting an order total update history?** In this [worked example](anti-slop-field-guide.md#review), a display-only request needs the formatter and zero writes. If the app must remember the last order opened, keep `saveRecentOrder` in the open handler. Open once and render twice: expect exactly one write.
+
+[Try it on a change](#try-it-on-your-next-change) in your own repo, or use [Present](CONTRIBUTING.md#documentation--ns-406) to walk a team through the same diff under different requirements.
 
 **[Draft vision · #13](https://github.com/shyamsridhar123/no-sheep/issues/13)**
 
 > Help developers use AI to make the smallest sufficient change that delivers their intent, fits the codebase, and preserves the behavior people rely on.
 
 **What could we remove from this change and still meet the requirement?**
-
-Code can work and still add unnecessary maintenance. No-Sheep helps authors and reviewers spot changes that obscure intent, duplicate policy, or add behavior without a current requirement, a supported contract, or a concrete operational need.
 
 ## Try the local CLI
 
@@ -127,6 +129,8 @@ No-Sheep requires [Proof-Driven Development (PDD) · #14](https://github.com/shy
 For example, a request to trim a customer name might yield a new normalization service, a factory, and a second copy of the trimming policy. If the existing customer parser already owns normalization, change it there. Keep the adapter if it also translates an external format that callers rely on.
 
 ## Rules
+
+These are candidate review prompts. A match is a reason to check the caller, not a reason to delete code.
 
 | ID | Review prompt |
 | --- | --- |

@@ -553,8 +553,9 @@ Checks here record local implementation, not sign-off. See [how to rehearse the 
 
 ### NS-604 · P2 · Draft and test the launch message
 
-- [ ] Draft a README introduction, social link preview (title, description and annotated diff) and short announcement. Point authors to **Try it on a change** and team leads to **Present**. Explain why keeping code can be the right outcome.
-- [ ] Label worked examples and candidate rules as such. Require reviewed [pilot decisions](#ns-302), denominators and limitations for any claim about savings or effectiveness.
+- [x] Draft a [README introduction](README.md), social link preview (title, description and annotated diff) and [short announcement](CONTRIBUTING.md#launch-draft--ns-604). Point authors to **Try it on a change** and team leads to **Present**. Explain why keeping code can be the right outcome.
+- [x] Label worked examples and candidate rules as such. Require reviewed [pilot decisions](#ns-302), denominators and limitations for any claim about savings or effectiveness.
+- [ ] Complete the uncoached local walkthrough below. Browser checks do not measure a reader's decision.
 
 **Required PDD acceptance** ([NS-104](#ns-104)) — Remove unsupported claims from a draft even when CI passes or simulated reviewers agree. Keep the example and its check useful without a performance claim.
 
