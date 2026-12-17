@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { linkSync, realpathSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
-import { blocked, execute, frozenInputs, jobBinding, locations, read, receiptSize, remaining, requireCurrent } from './protect.mjs';
+import { blocked, execute, frozenInputs, locations, read, receiptSize, remaining, verifyAttempt } from './protect.mjs';
 import { selection } from './protected-git.mjs';
 
 const controller = join(import.meta.dirname, 'protect.mjs');
@@ -72,9 +72,8 @@ function supervise([dir, store, pin, base, head, ...extra]) {
     if (realpathSync.native(dir) !== repo || realpathSync.native(store) !== owner) return blocked('changed_input');
     frozenInputs(repo, owner, pin, base);
     // Compare against the actual decision read by the child after registration.
-    if (!receipt.toString().startsWith(jobBinding(owner, job, pin, base, head) + ':')) return blocked('changed_input');
-    view.verify();
-    requireCurrent(owner, pin, job);
+    const [binding] = receipt.toString().split(':');
+    verifyAttempt({ owner, job, pin, base, head, binding }, view.verify);
     remaining(deadline);
     return result;
   }

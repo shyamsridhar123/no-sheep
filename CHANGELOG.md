@@ -4,6 +4,7 @@
 
 Target: **v0.1.0**. Development build only; no tag or published bundle.
 
+- Both local PDD processes now reject review withdrawal or policy drift observed during their final Git tip check (NS-513–514). This is a sampled check, not an atomic merge guard.
 - Browser verification requires a single passing check in the expected spec file for each obligation. A passing namesake can no longer hide a skipped keyboard check (#17).
 - File reviews now read the supplied decision before collecting Git evidence. Packet collection rechecks the selected tips, PR identity and staged index after hashing, without repeating the diff (NS-504, NS-507).
 - A newly registered PDD check now supersedes earlier receipts in the same owner directory. Restoring old review bytes after a blocked attempt no longer revives a stale job (NS-514).

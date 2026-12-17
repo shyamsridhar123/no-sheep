@@ -292,7 +292,7 @@ test('NS-513: confirmation rejects missing, swapped, incomplete and altered pass
 });
 
 test('NS-513: required review is absent, accepted, replaced by another valid decision, or removed', async t => {
-  const { owner, local, job, git } = fixture(t, { requireReview: true });
+  const { repo, owner, local, job, git } = fixture(t, { requireReview: true });
   git('config', 'core.abbrev', '12');
   const request = await local();
   assert.equal(request.blockers[0].code, 'missing_review');
@@ -329,7 +329,10 @@ test('NS-513: required review is absent, accepted, replaced by another valid dec
   changed.confirm('owner');
   const removed = job();
   removed.check();
-  rmSync(review);
+  const withdraw = duringHeadRead(repo, `fs.unlinkSync(${JSON.stringify(review)});`);
+  const delayed = duringReceiptRead(`if (++count === 2) { ${withdraw} }`);
+  assert.deepEqual(removed.confirm('owner', delayed), { code: 'changed_input' });
+  assert.ok(!existsSync(review));
   removed.confirm('owner');
 });
 
@@ -582,8 +585,8 @@ test('NS-514: each compatible run confirms its own completed job; surplus config
   assert.equal(completions().length, 2);
 });
 
-test('NS-514: mandatory review stops at check until an independent decision matches the packet', t => {
-  const { owner, supervise, completions } = fixture(t, { requireReview: true });
+test('NS-514: mandatory review must match through the final confirmation sample', t => {
+  const { repo, owner, supervise, completions } = fixture(t, { requireReview: true });
   assert.deepEqual(supervise('owner', phases([['check', 3]])), { code: 'missing_review' });
   assert.equal(completions().length, 0);
   const packet = readdirSync(owner).find(name => name.endsWith('.job.packet.json'));
@@ -599,6 +602,11 @@ test('NS-514: mandatory review stops at check until an independent decision matc
   assert.equal(completions().length, 0);
   supervise();
   assert.equal(completions().length, 1);
+  const withdraw = duringHeadRead(repo, `fs.unlinkSync(${JSON.stringify(review)});`);
+  const delayed = phases([['check', 0], ['confirm', 0]], withdraw, 'confirm');
+  assert.deepEqual(supervise('owner', delayed), { code: 'changed_input' });
+  assert.ok(!existsSync(review));
+  assert.equal(completions().length, 2); // successful checks, not two successful confirmations
 });
 
 test('NS-514: a new head with the same tree after check stops the owner before completion', t => {
@@ -629,20 +637,33 @@ test('NS-514: a delayed confirmation cannot overtake a newer registration on the
   assert.ok(!existsSync(marker));
 });
 
+function duringHeadRead(repo, fault) {
+  return `
+    const readHead = fs.readFileSync;
+    fs.readFileSync = (path, ...args) => {
+      const bytes = readHead(path, ...args);
+      if (path === ${JSON.stringify(join(realpathSync.native(repo), '.git/HEAD'))}) {
+        ${fault}
+      }
+      return bytes;
+    };
+    syncBuiltinESMExports();`;
+}
+
 test('NS-514: registration during the final tip sample supersedes a delayed pass', t => {
   const { repo, owner, pin, supervise } = fixture(t);
   const marker = join(owner, 'active-attempt');
   const next = `${pin}:${randomBytes(16).toString('hex')}\n`;
-  const delayed = phases([['check', 0], ['confirm', 0]], `
-    const read = fs.readFileSync;
-    fs.readFileSync = (path, ...args) => {
-      const bytes = read(path, ...args);
-      if (path === ${JSON.stringify(join(realpathSync.native(repo), '.git/HEAD'))}) {
-        writeFileSync(${JSON.stringify(marker)}, ${JSON.stringify(next)});
-      }
-      return bytes;
-    };
-    syncBuiltinESMExports();`, 'confirm');
+  const register = duringHeadRead(repo, `writeFileSync(${JSON.stringify(marker)}, ${JSON.stringify(next)});`);
+  const delayed = phases([['check', 0], ['confirm', 0]], register, 'confirm');
   assert.equal(supervise('owner', delayed).code, 'superseded_job');
   assert.equal(readFileSync(marker, 'utf8'), next);
+});
+
+test('NS-514: the policy pin still applies after the final tip sample', t => {
+  const { repo, owner, supervise } = fixture(t);
+  const policy = join(owner, 'policy.json');
+  const change = duringHeadRead(repo, `appendFileSync(${JSON.stringify(policy)}, '\\n');`);
+  const delayed = phases([['check', 0], ['confirm', 0]], change, 'confirm');
+  assert.deepEqual(supervise('owner', delayed), { code: 'changed_input' });
 });

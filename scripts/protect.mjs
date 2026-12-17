@@ -165,7 +165,7 @@ function activeAttempt(owner, pin) {
   return match[2];
 }
 
-export function requireCurrent(owner, pin, job) {
+function requireCurrent(owner, pin, job) {
   requireThat(activeAttempt(owner, pin) === job, 'superseded_job');
 }
 
@@ -178,8 +178,19 @@ export function frozenInputs(repo, owner, pin, base, bundle = inputs(repo, owner
   return frozen;
 }
 
-export function jobBinding(owner, job, pin, base, head, review = readReview(owner)) {
+function jobBinding(job, pin, base, head, review) {
   return digest([job, pin, base, head, review && hash(review)]);
+}
+
+// A decision can be withdrawn while the live refs are being read. Bracket that
+// sample in both processes, then check for a newer registration last.
+export function verifyAttempt({ owner, job, pin, base, head, binding }, verifyTips) {
+  const checkInputs = () => requireThat(hash(read(join(owner, 'policy.json'))) === pin &&
+    jobBinding(job, pin, base, head, readReview(owner)) === binding, 'changed_input');
+  checkInputs();
+  verifyTips();
+  checkInputs();
+  requireCurrent(owner, pin, job);
 }
 
 async function main([op, dir, store, refOrPin, base, head, job, ...extra]) {
@@ -224,7 +235,7 @@ async function main([op, dir, store, refOrPin, base, head, job, ...extra]) {
 
   // Even an unreadable decision must supersede a previous successful attempt.
   const review = readReview(owner);
-  const binding = jobBinding(owner, job, refOrPin, base, head, review);
+  const binding = jobBinding(job, refOrPin, base, head, review);
   let previous;
   if (op === 'confirm') {
     const record = read(completed, receiptSize, true);
@@ -236,10 +247,8 @@ async function main([op, dir, store, refOrPin, base, head, job, ...extra]) {
 
   const result = await evaluate(repo, frozen, head, bundle, review);
   function verify() {
-    requireThat(jobBinding(owner, job, refOrPin, base, head) === binding && hash(read(manifest)) === refOrPin, 'changed_input');
     unchanged();
-    result.verify(); // sample both live refs, not just the private Git view
-    requireCurrent(owner, refOrPin, job); // another check may register during that sample
+    verifyAttempt({ owner, job, pin: refOrPin, base, head, binding }, result.verify);
     remaining();
   }
   if (result.failure) {
