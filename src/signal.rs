@@ -45,7 +45,7 @@ pub fn questions(
         .zip(sections)
         .filter(|(path, _)| path.ends_with(".js") || path.ends_with(".ts"))
     {
-        match in_file(path, section, &mut remaining, &active) {
+        match in_file(path, section, &mut remaining, &active, gated) {
             Some(found) => questions.extend(found),
             None if gated => {
                 return Err(format!(
@@ -110,6 +110,7 @@ fn in_file(
     section: &str,
     remaining: &mut usize,
     active: &Active,
+    gated: bool,
 ) -> Option<Vec<Value>> {
     let mut result = Vec::new();
     let mut budget = *remaining;
@@ -120,17 +121,19 @@ fn in_file(
             if !lines[i].starts_with('+') {
                 continue;
             }
-            // Don't mistake a continued expression for a declaration or statement.
+            // Recognize the shape before applying the continuation guard. Review
+            // skips uncertain matches; a gate must not count them as absent.
             let previous = lines[..i].last().map_or("", |s| s[1..].trim());
-            if !previous.is_empty() && !previous.ends_with([';', ')', '}', '{']) {
-                continue;
-            }
+            let boundary = previous.is_empty() || previous.ends_with([';', ')', '}', '{']);
             if budget > 0
-                && !previous.starts_with("//")
                 && let Some(q) = around_call(path, start + i, &lines[i..], active)
             {
-                result.push(q);
-                budget -= 1;
+                if boundary && !previous.starts_with("//") {
+                    result.push(q);
+                    budget -= 1;
+                } else if gated {
+                    return None;
+                }
                 continue;
             }
             let Some(rule) = active.forwarder else {
@@ -148,6 +151,12 @@ fn in_file(
             else {
                 continue;
             };
+            if !boundary {
+                if gated {
+                    return None;
+                }
+                continue;
+            }
             result.push(json!({
                 "rule": rule, "path": path, "line": start + i,
                 "precedent": format!("{path}:{} {call}", start + j),
@@ -481,7 +490,7 @@ mod tests {
         let mut remaining = 1;
         let invalid = "header\n@@ -1 +1,2 @@\n+// save(item);\n save(item);\n@@ -20 +21,2 @@\n bad";
         let active = Active::from_catalog(&json!({"framework":{"rules":[{"id":"NS09"}]}}));
-        assert!(in_file("a.js", invalid, &mut remaining, &active).is_none());
+        assert!(in_file("a.js", invalid, &mut remaining, &active, false).is_none());
         assert_eq!(remaining, 1);
     }
 
@@ -494,6 +503,21 @@ mod tests {
         for text in ["", &partial, &partial.repeat(2)] {
             assert!(questions(&files, text, &catalog, false).unwrap().is_empty());
             assert!(questions(&files, text, &catalog, true).is_err());
+        }
+    }
+
+    #[test]
+    fn uncertain_boundaries_do_not_hide_active_wrapper_or_rethrow_matches() {
+        let catalog = json!({"framework":{"rules":[{"id":"NS04"},{"id":"NS07"}]}});
+        let files = ["a.js".into()];
+        for hunk in [
+            format!("@@ -1 +1,3 @@\n {DIRECT}\n+const digits = 2\n+{WRAPPER}"),
+            "@@ -1 +1,4 @@\n+const digits = 2\n+try {\n save(item);\n+} catch (e) { throw e; }"
+                .into(),
+        ] {
+            let diff = patch("a.js", &hunk);
+            assert!(scan_patch(&files, &diff).is_empty());
+            assert!(questions(&files, &diff, &catalog, true).is_err());
         }
     }
 

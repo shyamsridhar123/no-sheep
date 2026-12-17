@@ -158,6 +158,9 @@ fn gate_refuses_to_silently_discard_a_question_in_ambiguous_context() {
     let export = "export const digits = 2;\n";
     let comment = "// showTotal(order);\n";
     for text in [
+        format!("export const digits = 2\n{comment}{direct}"),
+        format!("const label = `Total`\n{comment}{direct}"),
+        format!("const digits = 2\n{comment}{direct}"),
         format!("{export}{comment}{direct}"),
         format!("{comment}{direct}const label = `Total`;\n"),
     ] {
