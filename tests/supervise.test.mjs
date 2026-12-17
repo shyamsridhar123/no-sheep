@@ -52,11 +52,27 @@ test('NS-514: completion never replaces an existing job or accepts malformed or 
   assert.equal(readFileSync(saved, 'utf8'), bytes);
 });
 
-test('NS-514: distinguish commands from imports even without import.meta.main', () => {
+test('NS-514: distinguish commands from imports even without import.meta.main', t => {
   const { filename } = import.meta;
   assert.equal(isMain({ filename }), true);
   assert.equal(isMain({ filename: join(import.meta.dirname, '../scripts/protect.mjs') }), false);
   assert.equal(isMain({ filename, main: false }), false);
+
+  // The first argument to an expression can be the exact path being imported.
+  const original = process.execArgv;
+  t.after(() => { process.execArgv = original; });
+  const expr = 'import(process.argv[1])';
+  for (const flags of [['-e', expr], ['--eval', expr], ['--eval=' + expr], ['-pe', expr],
+    ['-p', expr], ['--print', expr], ['--print=true', expr]]) {
+    process.execArgv = ['--no-warnings', ...flags];
+    assert.equal(isMain({ filename }), false, flags[0]);
+    assert.equal(isMain({ filename, main: true }), true);
+  }
+  // Both `node -p -- file.mjs` and a flag-looking option value can launch a file.
+  for (const flags of [['-p'], ['--print', '--no-warnings'], ['--title=--eval']]) {
+    process.execArgv = flags;
+    assert.equal(isMain({ filename }), true, flags.join(' '));
+  }
 });
 
 test('NS-514: CI markers and extra arguments cannot start a local scheduler', () => {
