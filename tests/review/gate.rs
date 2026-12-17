@@ -159,6 +159,10 @@ fn gate_refuses_to_silently_discard_a_question_in_ambiguous_context() {
     let comment = "// showTotal(order);\n";
     for text in [
         direct.replace(
+            "showTotal(order);",
+            "try {\nshowTotal(order);\n\n} catch (e) { throw e; }",
+        ),
+        direct.replace(
             "showTotal(order)\n",
             "export const digits = 2;\n// showTotal(order)\nshowTotal(order)\n",
         ),

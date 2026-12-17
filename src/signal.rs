@@ -189,17 +189,27 @@ enum CallMatch {
 }
 
 fn around_call(path: &str, line: usize, lines: &[&str], active: &Active) -> Option<CallMatch> {
-    let [first, context, rest @ ..] = lines else {
-        return None;
-    };
+    let (first, rest) = lines.split_first()?;
     let added = first.strip_prefix('+')?.trim();
-    let text = context.strip_prefix(' ')?.trim();
     let is_try = added == "try {";
     let rule = if is_try {
         active.rethrow
     } else {
         active.comment
     }?;
+    // Look through gaps only to recognize a possible rethrow. Never cite a
+    // line number from a filtered sequence or change NS09 adjacency.
+    let mut gapped = false;
+    let mut lines = rest.iter().copied().filter(|line| {
+        if !is_try {
+            return true;
+        }
+        let text = line[1..].trim();
+        let skip = text.is_empty() || text.starts_with("//");
+        gapped |= skip;
+        !skip
+    });
+    let text = lines.next()?.strip_prefix(' ')?.trim();
     if !is_try && added.strip_prefix("// ") != Some(text) {
         return None;
     }
@@ -213,8 +223,8 @@ fn around_call(path: &str, line: usize, lines: &[&str], active: &Active) -> Opti
         return None;
     }
     if is_try {
-        let (binding, end) = rethrow(rest)?;
-        if let Some(next) = rest.get(end) {
+        let binding = rethrow(&mut lines)?;
+        if let Some(next) = lines.next() {
             let next = next[1..].trim();
             // Visible cleanup is a real exception. A gap can hide cleanup.
             if next
@@ -223,11 +233,11 @@ fn around_call(path: &str, line: usize, lines: &[&str], active: &Active) -> Opti
             {
                 return None;
             }
-            if next.is_empty() || next.starts_with("//") || next.starts_with("finally") {
+            if next.starts_with("finally") {
                 return Some(CallMatch::Uncertain);
             }
         }
-        if text.len() > MAX_QUOTED_BYTES || binding.len() > MAX_QUOTED_BYTES {
+        if gapped || text.len() > MAX_QUOTED_BYTES || binding.len() > MAX_QUOTED_BYTES {
             return Some(CallMatch::Uncertain);
         }
         return Some(CallMatch::Question(json!({
@@ -242,7 +252,7 @@ fn around_call(path: &str, line: usize, lines: &[&str], active: &Active) -> Opti
     }
     // A following line could continue a semicolonless expression.
     if text.len() > MAX_QUOTED_BYTES
-        || (!text.ends_with(';') && rest.first().is_some_and(|s| s[1..].trim() != "}"))
+        || (!text.ends_with(';') && lines.next().is_some_and(|s| s[1..].trim() != "}"))
     {
         return Some(CallMatch::Uncertain);
     }
@@ -258,22 +268,23 @@ fn around_call(path: &str, line: usize, lines: &[&str], active: &Active) -> Opti
 }
 
 // Recognize the complete body before judging the following line.
-fn rethrow<'a>(lines: &[&'a str]) -> Option<(&'a str, usize)> {
-    let added = |i: usize| Some(lines.get(i)?.strip_prefix('+')?.trim());
-    let (binding, body) = added(0)?.strip_prefix("} catch (")?.split_once(") {")?;
+fn rethrow<'a>(lines: &mut impl Iterator<Item = &'a str>) -> Option<&'a str> {
+    let mut added = || Some(lines.next()?.strip_prefix('+')?.trim());
+    let (binding, body) = added()?.strip_prefix("} catch (")?.split_once(") {")?;
     if !identifier(binding) {
         return None;
     }
-    let (body, end) = if body.is_empty() {
-        if added(2)? != "}" {
+    let body = if body.is_empty() {
+        let statement = added()?;
+        if added()? != "}" {
             return None;
         }
-        (added(1)?, 3)
+        statement
     } else {
-        (body.strip_suffix('}')?.trim(), 1)
+        body.strip_suffix('}')?.trim()
     };
     let thrown = body.strip_prefix("throw ")?;
-    (thrown.strip_suffix(';').unwrap_or(thrown) == binding).then_some((binding, end))
+    (thrown.strip_suffix(';').unwrap_or(thrown) == binding).then_some(binding)
 }
 
 fn identifier(s: &str) -> bool {
@@ -548,6 +559,39 @@ mod tests {
                 uncertain,
                 "{hunk}"
             );
+        }
+    }
+
+    #[test]
+    fn a_gap_anywhere_in_a_simple_rethrow_does_not_make_it_disappear() {
+        let files = ["a.js".into()];
+        let catalog = json!({"framework":{"rules":[{"id":"NS07"}]}});
+        let body = [
+            "+try {",
+            " save(item);",
+            "+} catch (e) {",
+            "+throw e;",
+            "+}",
+        ];
+        for (gap, count) in [("+", 1), (" // rationale", 1), ("+// note", 4096)] {
+            for index in 1..body.len() {
+                let mut lines = body.to_vec();
+                lines.splice(index..index, std::iter::repeat_n(gap, count));
+                let old = if gap.starts_with(' ') { count + 1 } else { 1 };
+                let hunk = format!("@@ -1,{old} +1,{} @@\n{}", lines.len(), lines.join("\n"));
+                let diff = patch("a.js", &hunk);
+                assert!(scan_patch(&files, &diff).is_empty());
+                assert!(
+                    questions(&files, &diff, &catalog, true).is_err(),
+                    "{gap:?} at {index}"
+                );
+                let translated = diff.replace("throw e;", "throw other;");
+                assert!(
+                    questions(&files, &translated, &catalog, true)
+                        .unwrap()
+                        .is_empty()
+                );
+            }
         }
     }
 
