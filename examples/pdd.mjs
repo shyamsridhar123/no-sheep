@@ -8,7 +8,7 @@ const MiB = 1024 * 1024;
 const expired = () => Object.assign(Error('PDD proof timed out'), { code: 'ETIMEDOUT' });
 
 // Killing just the Rust CLI can leave its Git process running. Stop the tree
-// while we still own a live child, and wait for close before the view is removed.
+// and wait for close before the view is removed.
 export function runCli(cli, args, { cwd, env, input, timeout, maxBuffer }) {
   if (timeout === undefined) return spawnSync(cli, args, { cwd, env, input, maxBuffer, windowsHide: true });
   const win = process.platform === 'win32';
@@ -23,15 +23,17 @@ export function runCli(cli, args, { cwd, env, input, timeout, maxBuffer }) {
       child.stdin?.destroy();
       child.stdout?.destroy();
       child.stderr?.destroy();
-      if (!child.pid || child.exitCode !== null || child.signalCode !== null) return;
+      if (!child.pid) return;
+      if (!win) {
+        // Git can keep the detached group and output pipes alive after the CLI exits.
+        try { process.kill(-child.pid, 'SIGKILL'); return; } catch { /* group may be gone */ }
+      }
+      if (child.exitCode !== null || child.signalCode !== null) return;
       if (win) {
         const taskkill = join(process.env.SystemRoot, 'System32', 'taskkill.exe');
         if (spawnSync(taskkill, ['/PID', String(child.pid), '/T', '/F'], {
           windowsHide: true, stdio: 'ignore', timeout: 2000,
         }).status === 0) return;
-      } else {
-        // detached made this child the leader of its own process group.
-        try { process.kill(-child.pid, 'SIGKILL'); return; } catch { /* child may have exited */ }
       }
       child.kill('SIGKILL');
     }

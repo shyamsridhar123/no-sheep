@@ -390,16 +390,21 @@ test('NS-513: timed-out plan and gate commands stop the Git processes they start
     files: [{ path: 'a', why: 'Title' }], checks: [
       { id: 'title', before: 'A', expected: 'B' }, { id: 'length', before: '1', expected: '1' },
     ] }));
-  const env = { PATH: tools, SystemRoot: process.env.SystemRoot, PHASE: 'gate' };
+  const env = phase => ({ PATH: tools, SystemRoot: process.env.SystemRoot, PHASE: phase });
   const pin = '0'.repeat(40);
-  await Promise.all([
-    assert.rejects(prove({ cli, cwd, env, plan, pin, scope: ['--base', pin], timeoutMs: 1000 },
-      () => assert.fail('timed-out selection must not measure')), { code: 'ETIMEDOUT' }),
-    assert.rejects(runCli(cli, ['plan', plan], { cwd, env: { ...env, PHASE: 'plan' },
-      maxBuffer: 1024, timeout: 1000 }), { code: 'ETIMEDOUT' }),
-  ]);
+  const runs = {
+    gate: prove({ cli, cwd, env: env('gate'), plan, pin, scope: ['--base', pin], timeoutMs: 1000 },
+      () => assert.fail('timed-out selection must not measure')),
+    plan: runCli(cli, ['plan', plan], { cwd, env: env('plan'), maxBuffer: 1024, timeout: 1000 }),
+  };
+  if (process.platform !== 'win32') {
+    // The leader exits immediately. Only Git keeps its stdout pipe open.
+    const exit = `require('node:child_process').spawn('git', [], { stdio: ['ignore', 'inherit', 'ignore'] }).unref();`;
+    runs.exited = runCli(process.execPath, ['-e', exit], { cwd, env: env('exited'), maxBuffer: 1024, timeout: 1000 });
+  }
+  await Promise.all(Object.values(runs).map(run => assert.rejects(run, { code: 'ETIMEDOUT' })));
   await wait(2200);
-  for (const phase of ['gate', 'plan']) {
+  for (const phase of Object.keys(runs)) {
     assert.ok(existsSync(join(tools, `${phase}.started`)), phase);
     assert.ok(!existsSync(join(tools, `${phase}.survived`)), `${phase}: Git continued after timeout`);
   }
