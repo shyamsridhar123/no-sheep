@@ -165,7 +165,7 @@ At `22c086b` the operator had to carry job identity, process status and completi
 
 ### NS-515 · P0 · Activate a mandatory exact-revision check
 
-This is a separate [ADR-004](docs/adr/004-protected-pdd-enforcement.md) owner decision, not a consequence of NS-514 passing.
+This is a separate [ADR-004](docs/adr/004-protected-pdd-enforcement.md) owner decision, not a consequence of NS-514 passing. Use the [activation checks](CONTRIBUTING.md#ns-515) before making a hosted check mandatory.
 
 - [ ] Authorize the hosted runner and a dedicated check publisher outside author control. Bind repository, PR, base, head and the owner's current policy, job and reviewer decision. Never expose raw evidence. Prove the publisher on an isolated test branch before enforcing on `main`.
 - [ ] Authorize branch settings separately. Preserve existing verification and independent maintainer review. Establish an eligible independent reviewer, record prior settings and rehearse outage recovery without bypassing proof.
@@ -206,7 +206,7 @@ The manual P0 work alone does not deliver the executable product. P1 extends cov
 
 ## ADR-001 · Tooling and documentation
 
-[Decision in #13](https://github.com/shyamsridhar123/no-sheep/issues/13) · Accepted for planning. Rust and Node are for contributors building tools, not for people using the brief or opening the offline explorer.
+[Decision in #13](https://github.com/shyamsridhar123/no-sheep/issues/13) · Originally accepted for planning. **Approved for contributor implementation on December 17, 2026.** Rust and Node are for contributors building tools, not for people using the brief or opening the offline explorer.
 
 - Author rules, structured examples and references once in the [JSON catalog](anti-slop-catalog.json). Use stable IDs across the Rust CLI, static site and standalone HTML.
 - Build static Astro and Starlight pages with MDX, reusing the Markdown guide and portable instructions. Limit Astro Islands to interactive controls.

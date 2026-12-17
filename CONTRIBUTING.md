@@ -162,7 +162,24 @@ For separate proposal and confirmation times, the original lower-level commands 
 
 **Limits and isolation.** The [Git view](scripts/protected-git.mjs) reads loose/packed refs (≤2 MiB per file) and borrows objects, not checkout files, config or hooks. Use a standalone full clone without alternates or linked worktrees and a qualified `refs/heads/…` or `refs/remotes/…` base. The [worker](scripts/measure.mjs) gets a fresh process per trial with no inherited account environment, imports, network globals or string code generation. Each trial has 5 seconds and 128 MiB V8 old space, not an OS memory quota. Each controller operation has a 90-second deadline; the supervisor limits each child to 95 seconds including startup and checks a 190-second budget across both phases. In addition to NS-512 limits: CLI ≤32 MiB, harness and each observation object ≤1 MiB, each blob or alternative ≤2 MiB, both snapshots together ≤8 MiB, each encoded trial request ≤8 MiB including framing. Narrow unsupported changes rather than skipping probes. The controller refuses CI and GitHub Actions environments; only synthetic tests run as part of verification.
 
-The runner checks local tips and requires the frozen base to be an ancestor of the head. It cannot know a remote moved or atomically lock a merge. An authorized integration must refresh both tips, require the named controller’s exact-revision success on the protected branch and refuse stale input at the actual merge. Keep independent maintainer review. **Hosted execution and branch settings require separate authorization.** To roll back locally, pause automation and return to explicit review; missing results never count as passes.
+The runner requires the frozen base to be an ancestor of the local head. It cannot know a remote moved or atomically lock a merge. To roll back locally, pause automation and return to explicit review; missing results never count as passes.
+
+<a id="ns-515"></a>
+
+### Before requiring proof on `main` · NS-515
+
+**Not active.** [ADR-004](docs/adr/004-protected-pdd-enforcement.md) approves the design and local rehearsal only. The repository owner must separately authorize hosted execution and any branch settings changes. The existing advisory PR job is not a proof publisher.
+
+First identify the independent reviewer and the owner-controlled runner and publisher. Record prior settings and a rollback owner privately. After authorization, demonstrate the following on an isolated test branch, checking actual merge eligibility without merging. Keep raw evidence private.
+
+| Change one input at a time | Required result |
+| --- | --- |
+| Current repository, PR, base, head, policy, job and review all match the named publisher's success | Eligible only if normal verification and independent review also pass. |
+| Omit, fail, skip or time out the job, or report the same check name from a different source | Block. No fallback to an earlier success or a local receipt. |
+| Advance either tip, even without a tree change, or change policy or withdraw review on the same head | Block immediately. Deliver the old success late and verify it stays blocked. |
+| Interrupt the publisher, then restore it | Keep changes paused until fresh proof and review match the current inputs. |
+
+If the integration cannot enforce those outcomes at the merge boundary, leave [NS-515](BACKLOG.md#ns-515) open. Preserve existing checks and review requirements. Restore prior settings only with owner authorization.
 
 ### Client setup and proof · NS-505
 
