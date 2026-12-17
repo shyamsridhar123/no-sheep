@@ -2,6 +2,7 @@
 use serde_json::{Value, json};
 
 const MAX_QUOTED_BYTES: usize = 160;
+pub const ADDITIONAL_LIMIT: usize = 32;
 
 struct Active {
     forwarder: Option<&'static str>,
@@ -32,7 +33,7 @@ pub fn questions(files: &[String], patch: &str, catalog: &Value) -> Vec<Value> {
     }
     let active = Active::from_catalog(catalog);
     // A small patch can repeat many tiny calls. Don't displace existing NS04 questions.
-    let mut remaining = 32;
+    let mut remaining = ADDITIONAL_LIMIT;
     files
         .iter()
         .zip(sections)

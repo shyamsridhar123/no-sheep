@@ -6,6 +6,9 @@ use std::{
     sync::atomic::{AtomicUsize, Ordering},
 };
 
+#[path = "review/gate.rs"]
+mod gate;
+
 const CLI: &str = env!("CARGO_BIN_EXE_no-sheep");
 struct Repo(PathBuf);
 
@@ -54,7 +57,7 @@ impl Repo {
             .output()
             .unwrap();
         assert_eq!(out.status.code(), Some(code), "{args:?}: {out:?}");
-        if code != 0 && program == CLI {
+        if matches!(code, 1 | 2) && program == CLI {
             assert!(
                 !out.stderr.is_empty() && out.stdout.is_empty(),
                 "expected only a diagnostic for {args:?}"

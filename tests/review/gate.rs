@@ -1,0 +1,463 @@
+use super::{CLI, FORMAT, Repo, decision, history_finding};
+use serde_json::{Value, json};
+use std::fs;
+
+const FILE: &str = "ui/order.ts";
+const PLAN: &str = ".git/plan.json";
+const PROOF: &str = ".git/proof.json";
+const WITH_PROOF: &[&str] = &["--staged", "--proof", PROOF];
+const FORMATTED: &str = "function show(order) {\nshowTotal(formatMoney(order.total))\n}\n";
+
+fn spec() -> Value {
+    json!({"version":1, "intent":FORMAT, "precedent":"ui/summary.ts",
+        "files":[{"path":FILE,"why":"Owns order display"}],
+        "checks":[{"id":"total","before":"3.5","expected":"$3.50"},
+                  {"id":"history","before":"[42]","expected":"[42]"}]})
+}
+
+fn baseline() -> Repo {
+    let repo = Repo::new();
+    repo.write("ui/summary.ts", "showTotal(formatMoney(order.total))\n");
+    repo.write(FILE, "function show(order) {\nshowTotal(order)\n}\n");
+    repo.commit();
+    repo.write(PLAN, &spec().to_string());
+    repo
+}
+
+fn stage(repo: &Repo, text: &str) {
+    repo.write(FILE, text);
+    repo.git(&["add", FILE]);
+}
+
+fn gate(repo: &Repo, pin: &str, args: &[&str], code: i32) -> Value {
+    let args = [&["gate", "--json", "--plan", PLAN, "--pin", pin][..], args].concat();
+    let out = repo.run("", CLI, &args, code);
+    if code == 1 || code == 2 {
+        return Value::Null;
+    }
+    let report: Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(
+        report["status"],
+        if code == 0 { "satisfied" } else { "blocked" }
+    );
+    assert_eq!(report["planId"], pin);
+    report
+}
+
+fn proof(report: &Value) -> Value {
+    json!({"version":1, "planId":report["planId"], "evidenceId":report["evidenceId"],
+        "observations":[{"id":"history","before":"[42]","after":"[42]"},
+                        {"id":"total","before":"3.5","after":"$3.50"}],
+        "reductions":[]})
+}
+
+fn blocked(report: &Value, code: &str) {
+    assert!(
+        report["blockers"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|b| b["code"] == code),
+        "{report}"
+    );
+}
+
+#[test]
+fn requires_proof_of_the_actual_change_and_protected_behavior() {
+    let repo = baseline();
+    let pin = repo.run("", CLI, &["plan", PLAN], 0);
+    blocked(&gate(&repo, &pin, &["--staged"], 3), "no_changes");
+    stage(&repo, FORMATTED);
+    repo.write(FILE, "unselected\n");
+    let index = fs::read(repo.0.join(".git/index")).unwrap();
+    let report = gate(&repo, &pin, &["--staged"], 3);
+    blocked(&report, "missing_proof");
+    assert!(report.get("patch").is_none());
+    assert_eq!(
+        report["evidenceId"],
+        repo.packet("", &super::STAGED)["evidenceId"]
+    );
+    let valid = proof(&report);
+    repo.write(PROOF, &valid.to_string());
+    let ok = gate(&repo, &pin, WITH_PROOF, 0);
+    assert_eq!(ok["reviewStatus"], "pending_review");
+    assert_eq!(ok["blockers"], json!([]));
+    for (index, key, value, code) in [
+        (0, "after", "[]", "regression"),
+        (1, "before", "$3.50", "wrong_baseline"),
+        (1, "after", "$3.5", "unmet_check"),
+    ] {
+        let mut wrong = valid.clone();
+        wrong["observations"][index][key] = json!(value);
+        repo.write(PROOF, &wrong.to_string());
+        blocked(&gate(&repo, &pin, WITH_PROOF, 3), code);
+    }
+    assert_eq!(fs::read(repo.0.join(".git/index")).unwrap(), index);
+    assert_eq!(
+        fs::read_to_string(repo.0.join(FILE)).unwrap(),
+        "unselected\n"
+    );
+    repo.write(PROOF, &valid.to_string());
+    stage(&repo, "a different patch\n");
+    gate(&repo, &pin, WITH_PROOF, 1);
+}
+
+#[test]
+fn a_clean_summary_cannot_override_a_surplus_edit_or_an_unanswered_question() {
+    let repo = baseline();
+    let pin = repo.run("", CLI, &["plan", PLAN], 0);
+    stage(&repo, &format!("{FORMATTED}\n// caching for later\n"));
+    let report = gate(&repo, &pin, &["--staged"], 3);
+    let mut data = proof(&report);
+    assert_eq!(
+        report["probes"],
+        json!([
+        {"kind":"omit","file":0,"old":{"start":1,"end":2},"new":{"start":1,"end":2}},
+        {"kind":"omit","file":0,"old":{"start":3,"end":3},"new":{"start":3,"end":5}}])
+    );
+    data["reductions"] = json!([{"probe":0,"check":"total","actual":"3.5"},
+                                    {"probe":0,"check":"history","actual":"[42]"}]);
+    repo.write(PROOF, &data.to_string());
+    blocked(&gate(&repo, &pin, WITH_PROOF, 3), "missing_reduction");
+    data["reductions"].as_array_mut().unwrap().extend([
+        json!({"probe":1,"check":"total","actual":"$3.50"}),
+        json!({"probe":1,"check":"history","actual":"[42]"}),
+    ]);
+    repo.write(PROOF, &data.to_string());
+    blocked(&gate(&repo, &pin, WITH_PROOF, 3), "unjustified");
+
+    stage(
+        &repo,
+        "function show(order) {\n// showTotal(order)\nshowTotal(order)\n}\n",
+    );
+    let report = gate(&repo, &pin, &["--staged"], 3);
+    assert_eq!(report["probes"][0]["rule"], "NS09");
+    assert_eq!(report["probes"][0]["line"], 2);
+    let mut data = proof(&report);
+    data["reductions"] = json!([{"probe":0,"check":"total","actual":"3.5"},
+                                    {"probe":0,"check":"history","actual":"[42]"}]);
+    repo.write(PROOF, &data.to_string());
+    let flags = &["--staged", "--proof", PROOF, "--result", "response.json"];
+    for outcome in [
+        json!({"outcome":"no_findings","reviewedScope":"Display"}),
+        json!({"outcome":"ask","question":"Required example?"}),
+    ] {
+        repo.write("response.json", &decision(&report, outcome).to_string());
+        gate(&repo, &pin, flags, 3);
+    }
+}
+
+#[test]
+fn scope_and_explicit_findings_block_even_with_matching_measurements() {
+    let repo = baseline();
+    let pin = repo.run("", CLI, &["plan", PLAN], 0);
+    repo.write("ui/summary.ts", "changed the precedent instead\n");
+    repo.git(&["add", "ui/summary.ts"]);
+    let report = gate(&repo, &pin, &["--staged"], 3);
+    repo.write(PROOF, &proof(&report).to_string());
+    blocked(&gate(&repo, &pin, WITH_PROOF, 3), "out_of_scope");
+    repo.git(&["restore", "--staged", "ui/summary.ts"]);
+    stage(
+        &repo,
+        "function show(order) {\nshowTotal(formatMoney(order.total))\nsaveRecentOrder(order.id)\n}\n",
+    );
+    let report = gate(&repo, &pin, &["--staged"], 3);
+    repo.write(PROOF, &proof(&report).to_string());
+    let body = json!({"outcome":"findings", "findings":[history_finding()]});
+    repo.write("response.json", &decision(&report, body).to_string());
+    let flags = &["--staged", "--proof", PROOF, "--result", "response.json"];
+    blocked(&gate(&repo, &pin, flags, 3), "open_review");
+    stage(&repo, FORMATTED);
+    gate(&repo, &pin, &["--staged", "--result", "response.json"], 1);
+}
+
+#[test]
+fn plans_are_pinned_before_staging_and_not_interchangeable() {
+    let repo = baseline();
+    for (field, value) in [
+        ("intent", json!(" \t")),
+        ("precedent", json!("ui")),
+        ("precedent", json!("../order.ts")),
+        ("precedent", json!("absent")),
+        ("checks", json!([spec()["checks"][0]])),
+        ("checks", json!([spec()["checks"][1]])),
+        (
+            "checks",
+            json!([
+                spec()["checks"][0],
+                spec()["checks"][0],
+                spec()["checks"][1]
+            ]),
+        ),
+        ("files", json!([{"path":FILE,"why":"  "}])),
+        ("files", json!([[FILE, "looks plausible"]])),
+        ("files", json!([spec()["files"][0], spec()["files"][0]])),
+        ("version", json!(2)),
+        ("approve", json!(true)),
+    ] {
+        let mut invalid = spec();
+        invalid[field] = value;
+        repo.write(PLAN, &invalid.to_string());
+        repo.run("", CLI, &["plan", PLAN], 1);
+    }
+    repo.write(PLAN, &spec().to_string());
+    let pin = repo.run("", CLI, &["plan", PLAN], 0);
+    let mut revised = spec();
+    revised["files"][0]["why"] = json!("a different justification");
+    repo.write(PLAN, &revised.to_string());
+    let other = repo.run("", CLI, &["plan", PLAN], 0);
+    assert_ne!(pin, other);
+    stage(&repo, FORMATTED);
+    repo.run("", CLI, &["plan", PLAN], 1);
+    gate(&repo, &pin, &["--staged"], 1);
+    let report = gate(&repo, &other, &["--staged"], 3);
+    repo.write(PROOF, &proof(&report).to_string());
+    repo.write(PLAN, &spec().to_string());
+    gate(&repo, &pin, WITH_PROOF, 1);
+    repo.git(&["commit", "-m", "another baseline"]);
+    gate(&repo, &pin, &["--staged"], 1);
+}
+
+#[test]
+fn requires_measurements_not_just_a_pass_flag() {
+    let repo = baseline();
+    let pin = repo.run("", CLI, &["plan", PLAN], 0);
+    stage(&repo, FORMATTED);
+    let report = gate(&repo, &pin, &["--staged"], 3);
+    let valid = proof(&report);
+    let mut incomplete = valid.clone();
+    incomplete["observations"].as_array_mut().unwrap().pop();
+    repo.write(PROOF, &incomplete.to_string());
+    blocked(&gate(&repo, &pin, WITH_PROOF, 3), "missing_check");
+    let obs = &valid["observations"][0];
+    for (key, value) in [
+        ("version", json!(0)),
+        ("passed", json!(true)),
+        ("observations", json!([obs, obs])),
+        (
+            "observations",
+            json!([{"id":"not-planned","before":"","after":""}]),
+        ),
+        ("observations", json!([{"id":"history","passed":true}])),
+        (
+            "reductions",
+            json!([{"probe":0,"check":"total","actual":"3.5"}]),
+        ),
+    ] {
+        let mut invalid = valid.clone();
+        invalid[key] = value;
+        repo.write(PROOF, &invalid.to_string());
+        gate(&repo, &pin, WITH_PROOF, 1);
+    }
+    let duplicate = valid
+        .to_string()
+        .replace(r#""version":1"#, r#""version":2,"version":1"#);
+    repo.write(PROOF, &duplicate);
+    gate(&repo, &pin, WITH_PROOF, 1);
+    for len in [1024 * 1024, 1024 * 1024 + 1, 2 * 1024 * 1024] {
+        let body = valid.to_string();
+        repo.write(PROOF, &(body.clone() + &" ".repeat(len - body.len())));
+        gate(&repo, &pin, WITH_PROOF, i32::from(len > 1024 * 1024));
+    }
+}
+
+#[test]
+fn base_and_event_share_the_pinned_selection_but_not_a_changed_base_tip() {
+    let repo = baseline();
+    let pin = repo.run("", CLI, &["plan", PLAN], 0);
+    let base = repo.git(&["rev-parse", "HEAD"]);
+    repo.git(&["switch", "-c", "feature"]);
+    stage(&repo, FORMATTED);
+    let head = repo.commit();
+    let report = gate(&repo, &pin, &["--base", "main"], 3);
+    let event = json!({"number":1, "pull_request":{"base":{"sha":base},"head":{"sha":head}}});
+    repo.write("event.json", &event.to_string());
+    repo.write(PROOF, &proof(&report).to_string());
+    let flags = &["--pr-event", "event.json", "--proof", PROOF];
+    gate(&repo, &pin, flags, 0);
+    repo.git(&["switch", "main"]);
+    gate(&repo, &pin, flags, 1);
+    repo.write("unrelated", "new base tip");
+    repo.git(&["add", "unrelated"]);
+    repo.git(&["commit", "-m", "advance main"]);
+    repo.git(&["switch", "feature"]);
+    gate(&repo, &pin, &["--base", "main", "--proof", PROOF], 1);
+}
+
+#[test]
+fn gate_requires_one_plan_pin_and_scope_and_never_starts_a_client() {
+    let repo = Repo::empty();
+    for args in [
+        &["gate", "--staged"][..],
+        &["review", "--staged", "--plan", PLAN],
+        &["review", "--base", "main", "--proof", PROOF],
+        &["gate", "--staged", "--plan", PLAN],
+        &["gate", "--staged", "--pin", "1"],
+    ] {
+        repo.run("", CLI, args, 2);
+    }
+    for flags in [
+        &[][..],
+        &["--staged", "--base", "main"],
+        &["--staged", "--pin", "2"],
+        &["--staged", "--proof", PROOF, "--proof", PROOF],
+        &["--staged", "--intent", "swapped"],
+        &[
+            "--staged",
+            "--reviewer",
+            "codex",
+            "--allow-disclosure",
+            "current",
+        ],
+    ] {
+        gate(&repo, "1", flags, 2);
+    }
+}
+
+#[test]
+fn preservation_can_justify_an_edit_but_only_for_a_planned_failure() {
+    let repo = baseline();
+    let mut plan = spec();
+    plan["checks"][1]["counterexample"] = json!("[42]");
+    repo.write(PLAN, &plan.to_string());
+    repo.run("", CLI, &["plan", PLAN], 1);
+    plan["checks"][1]["counterexample"] = json!("[]");
+    repo.write(PLAN, &plan.to_string());
+    let pin = repo.run("", CLI, &["plan", PLAN], 0);
+    stage(&repo, &format!("{FORMATTED}restoreHistory(order)\n"));
+    let report = gate(&repo, &pin, &["--staged"], 3);
+    let mut data = proof(&report);
+    data["reductions"] = json!([
+        {"probe":0,"check":"total","actual":"3.5"},
+        {"probe":0,"check":"history","actual":"[42]"},
+        {"probe":1,"check":"total","actual":"$3.50"},
+        {"probe":1,"check":"history","actual":"[]"}
+    ]);
+    repo.write(PROOF, &data.to_string());
+    gate(&repo, &pin, WITH_PROOF, 0);
+    data["reductions"][3]["actual"] = json!("crash");
+    repo.write(PROOF, &data.to_string());
+    blocked(&gate(&repo, &pin, WITH_PROOF, 3), "unexpected_reduction");
+    data["reductions"][3]["check"] = json!("total");
+    repo.write(PROOF, &data.to_string());
+    gate(&repo, &pin, WITH_PROOF, 1);
+}
+
+#[test]
+fn gate_bounds_work_without_silent_truncation() {
+    let repo = baseline();
+    let calls = |n: usize| {
+        (0..100)
+            .map(|i| {
+                let call = format!("call{i}(x);\n");
+                if i < n {
+                    format!("// {call}{call}")
+                } else {
+                    call
+                }
+            })
+            .collect::<String>()
+    };
+    repo.write(FILE, &calls(0));
+    repo.git(&["add", FILE]);
+    repo.git(&["commit", "-m", "Existing calls"]);
+    let pin = repo.run("", CLI, &["plan", PLAN], 0);
+    for n in [1, 32, 33, 100] {
+        stage(&repo, &calls(n));
+        if n > 32 {
+            gate(&repo, &pin, &["--staged"], 1);
+            continue;
+        }
+        let report = gate(&repo, &pin, &["--staged"], 3);
+        let probes = report["probes"].as_array().unwrap();
+        assert_eq!(probes.len(), if n == 1 { 1 } else { 2 * n });
+        assert_eq!(probes.last().unwrap()["line"], 2 * n - 1);
+    }
+}
+
+#[test]
+fn newly_added_and_deleted_files_are_not_empty_blobs() {
+    let repo = baseline();
+    let mut plan = spec();
+    plan["files"] = json!([spec()["files"][0],{"path":"ui/display.ts","why":"New display entry"}]);
+    repo.write(PLAN, &plan.to_string());
+    let pin = repo.run("", CLI, &["plan", PLAN], 0);
+    repo.git(&["mv", FILE, "ui/display.ts"]);
+    let report = gate(&repo, &pin, &["--staged"], 3);
+    assert_eq!(report["files"], json!(["ui/display.ts", FILE]));
+    let old = repo.git(&["rev-parse", "HEAD:ui/order.ts"]);
+    assert_eq!(
+        report["blobs"],
+        json!([{"before":null,"after":old},{"before":old,"after":null}])
+    );
+    assert_eq!(report["probes"][0]["old"], json!({"start":0,"end":0}));
+    assert_eq!(report["probes"][1]["new"], json!({"start":0,"end":0}));
+    repo.write("ui/display.ts", "");
+    repo.git(&["add", "ui/display.ts"]);
+    gate(&repo, &pin, &["--staged"], 1);
+}
+
+#[test]
+fn a_pinned_review_requirement_cannot_be_downgraded_by_omitting_the_result() {
+    let repo = baseline();
+    let mut plan = spec();
+    plan["requireReview"] = json!(true);
+    repo.write(PLAN, &plan.to_string());
+    let pin = repo.run("", CLI, &["plan", PLAN], 0);
+    stage(&repo, FORMATTED);
+    let report = gate(&repo, &pin, &["--staged"], 3);
+    repo.write(PROOF, &proof(&report).to_string());
+    blocked(&gate(&repo, &pin, WITH_PROOF, 3), "missing_review");
+    let clean = decision(
+        &report,
+        json!({"outcome":"no_findings", "reviewedScope":"Order display and history"}),
+    );
+    repo.write("response.json", &clean.to_string());
+    gate(
+        &repo,
+        &pin,
+        &["--staged", "--result", "response.json", "--proof", PROOF],
+        0,
+    );
+    let text = repo.run(
+        "",
+        CLI,
+        &["gate", "--staged", "--plan", PLAN, "--pin", &pin],
+        3,
+    );
+    assert!(text.contains("--proof") && text.contains("--result") && !text.contains("showTotal"));
+}
+
+#[test]
+fn a_new_json_setting_is_probed_or_rejected_never_silently_dropped() {
+    let repo = baseline();
+    let config = "display.json";
+    repo.write(config, r#"{"current":1}"#);
+    repo.git(&["add", config]);
+    repo.git(&["commit", "-m", "Existing settings"]);
+    let mut plan = spec();
+    plan["files"][0]["path"] = json!(config);
+    repo.write(PLAN, &plan.to_string());
+    let pin = repo.run("", CLI, &["plan", PLAN], 0);
+    let probe = |raw: &str, code| {
+        repo.write(config, raw);
+        repo.git(&["add", config]);
+        gate(&repo, &pin, &["--staged"], code)
+    };
+    for count in [1, 64, 65, 256] {
+        let mut config = json!({"current":2});
+        for n in 0..count {
+            config[n.to_string()] = json!(n);
+        }
+        let report = probe(&config.to_string(), if count > 64 { 1 } else { 3 });
+        if count <= 64 {
+            assert_eq!(report["probes"].as_array().unwrap().len(), count);
+        }
+    }
+    for len in [1024, 1025, 4096] {
+        let raw = json!({("x".repeat(len)):true});
+        probe(&raw.to_string(), if len > 1024 { 1 } else { 3 });
+    }
+    probe("{", 1);
+    probe(r#"{"current":0,"cu\u0072rent":2}"#, 1);
+}

@@ -14,7 +14,10 @@ fn range(raw: &str) -> Result<Range<usize>, String> {
     if start == 0 && count != 0 {
         return Err(INVALID.into());
     }
-    Ok(start..start.checked_add(count).ok_or(INVALID)?)
+    // Nonempty Git ranges are one-based. A zero-length range already names
+    // the insertion offset (the line immediately before the empty span).
+    let offset = usize::from(count != 0);
+    Ok(start - offset..start.checked_add(count).ok_or(INVALID)? - offset)
 }
 
 /// (Index in Git patch order, new side, one-based line) for each addition or deletion.
@@ -23,6 +26,21 @@ pub fn changed_lines(
     patch: &str,
 ) -> Result<HashSet<(usize, bool, usize)>, String> {
     let mut changed = HashSet::new();
+    edits(files, patch, |file, old, new| {
+        changed.extend(old.map(|i| (file, false, i + 1)));
+        changed.extend(new.map(|i| (file, true, i + 1)));
+        Ok(())
+    })?;
+    Ok(changed)
+}
+
+/// Visit contiguous edits, not whole hunks: even one line of context separates
+/// independent omissions. Ranges are zero-based and half-open on each side.
+pub fn edits(
+    files: &[String],
+    patch: &str,
+    mut visit: impl FnMut(usize, Range<usize>, Range<usize>) -> Result<(), String>,
+) -> Result<(), String> {
     let mut lines = patch.lines().peekable();
     // With --no-renames the NUL-delimited paths are already in patch order.
     for file in 0..files.len() {
@@ -49,20 +67,25 @@ pub fn changed_lines(
                 .ok_or(INVALID)?;
             let (mut old, mut new) = (range(old)?, range(new)?);
             while !old.is_empty() || !new.is_empty() {
-                match lines.next().and_then(|s| s.as_bytes().first()) {
-                    Some(b' ') => {
+                if lines.next_if(|line| line.starts_with(' ')).is_some() {
+                    old.next().ok_or(INVALID)?;
+                    new.next().ok_or(INVALID)?;
+                    lines.next_if_eq(&"\\ No newline at end of file");
+                    continue;
+                }
+                let (left, right) = (old.start, new.start);
+                while let Some(line) = lines.next_if(|line| line.starts_with(['+', '-'])) {
+                    if line.starts_with('-') {
                         old.next().ok_or(INVALID)?;
+                    } else {
                         new.next().ok_or(INVALID)?;
                     }
-                    Some(b'-') => {
-                        changed.insert((file, false, old.next().ok_or(INVALID)?));
-                    }
-                    Some(b'+') => {
-                        changed.insert((file, true, new.next().ok_or(INVALID)?));
-                    }
-                    _ => return Err(INVALID.into()),
+                    lines.next_if_eq(&"\\ No newline at end of file");
                 }
-                lines.next_if_eq(&"\\ No newline at end of file");
+                if left == old.start && right == new.start {
+                    return Err(INVALID.into());
+                }
+                visit(file, left..old.start, right..new.start)?;
             }
             complete = true;
         }
@@ -73,7 +96,7 @@ pub fn changed_lines(
     if lines.next().is_some() {
         return Err(INVALID.into());
     }
-    Ok(changed)
+    Ok(())
 }
 
 #[cfg(test)]

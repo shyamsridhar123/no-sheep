@@ -1,6 +1,6 @@
 # No-Sheep
 
-A local Git review tool in development, with a language-agnostic brief for AI-assisted coding.
+A local Git review tool in development. Check a change against a pinned Proof-Driven Development (PDD) plan, or use the language-agnostic brief on its own.
 
 **[Draft vision · #13](https://github.com/shyamsridhar123/no-sheep/issues/13)**
 
@@ -13,6 +13,29 @@ Code can work and still add unnecessary maintenance. No-Sheep helps authors and 
 ## Try the local CLI
 
 The v0.1.0 CLI targets Linux and Windows. Run `cargo build --locked --release` in this checkout. Put `target/release/no-sheep` (`.exe` on Windows) on your PATH. Use a trusted Git installation and worktree. Review works without `init`. Default review runs locally without a model. Only the explicit reviewer mode below sends the selected change to an external client. Neither mode stages changes or applies fixes.
+
+### Enforce a PDD plan locally
+
+**Would the smaller change still work?** `no-sheep gate` checks measurements from your trusted test harness instead of assuming that passing tests justify every edit. To try the [working example](tests/workflow.test.mjs) in this checkout after `cargo build --locked --release`:
+
+```sh
+node --test --test-name-pattern=NS-512 tests/workflow.test.mjs
+```
+
+The example accepts two necessary order-display edits, rejects an unused setting next to a required edit, catches a history regression and keeps a required documentation example. It uses disposable Git repositories, not your working files.
+
+For your own project, [define the plan and harness](CONTRIBUTING.md#pdd-gate). Keep both under trusted control, separate from the proposed change. For example, in PowerShell:
+
+```powershell
+$pin = no-sheep plan ../plan.json    # committed baseline, before staging
+if ($LASTEXITCODE -ne 0) { throw 'Invalid plan' }
+# After staging, inspect the obligations. Exit 3 is expected until measured.
+no-sheep gate --staged --plan ../plan.json --pin $pin --json
+```
+
+Have your test process submit measurements with `--proof -` and stop on **any nonzero exit**. The [optional Node adapter](examples/pdd.mjs) does the selection, in-memory trials and resubmission for a caller-supplied measurement function. The Rust CLI never executes project code or installs hooks. Satisfying the plan is not a review verdict, merge approval or proof of untested behavior.
+
+**This is a local gate.** An author who controls the harness can supply invented results or skip the check. [ADR-004](docs/adr/004-protected-pdd-enforcement.md) defines how to move those controls outside the author’s reach. That protected runner is not enabled.
 
 ### Try one review
 

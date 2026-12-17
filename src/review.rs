@@ -1,4 +1,4 @@
-use crate::{change, decision::Named};
+use crate::{change, decision::Named, gate::Gate};
 use serde_json::{Value, json};
 use std::{
     ffi::OsString,
@@ -21,17 +21,20 @@ fn index_fingerprint(path: &str) -> Result<Option<String>, String> {
 }
 
 // Check file type before opening: a FIFO must not stall evidence collection.
-fn input(path: &Path, kind: &str) -> Result<Vec<u8>, String> {
+pub fn input(path: &Path, kind: &str) -> Result<Vec<u8>, String> {
     let error = |e: io::Error| format!("{}: {e}", path.display());
     if !path.symlink_metadata().map_err(error)?.is_file() {
         return Err(format!("expected a regular {kind} file"));
     }
+    bounded(std::fs::File::open(path).map_err(error)?, kind)
+}
+
+pub fn bounded(input: impl Read, kind: &str) -> Result<Vec<u8>, String> {
     let mut bytes = Vec::new();
-    std::fs::File::open(path)
-        .map_err(error)?
+    input
         .take(1024 * 1024 + 1)
         .read_to_end(&mut bytes)
-        .map_err(error)?;
+        .map_err(|e| format!("cannot read {kind}: {e}"))?;
     if bytes.len() > 1024 * 1024 {
         return Err(format!("{kind} exceeds 1 MiB"));
     }
@@ -77,14 +80,14 @@ impl Event {
 pub struct Review<'a> {
     base: Option<&'a str>,
     intent: Option<&'a str>,
-    json: bool,
-    result: Option<&'a Path>,
+    pub json: bool,
+    pub result: Option<&'a Path>,
     event: Option<&'a Path>,
     reviewer: Option<(&'a str, &'a str)>,
 }
 
 impl<'a> Review<'a> {
-    pub fn parse(args: &'a [OsString]) -> Option<Self> {
+    pub fn parse(args: &'a [OsString], gated: bool) -> Option<(Self, Option<Gate<'a>>)> {
         let mut args = args.iter();
         let mut staged = false;
         let mut event = None;
@@ -94,6 +97,9 @@ impl<'a> Review<'a> {
         let mut result = None;
         let mut reviewer = None;
         let mut consent = None;
+        let mut plan = None;
+        let mut pin = None;
+        let mut proof = None;
         let value = |s: &'a OsString| {
             s.to_str()
                 .filter(|s| !s.starts_with("--") && !s.trim().is_empty())
@@ -103,10 +109,17 @@ impl<'a> Review<'a> {
                 "--staged" if !staged => staged = true,
                 "--pr-event" if event.is_none() => event = Some(Path::new(value(args.next()?)?)),
                 "--base" if base.is_none() => base = Some(value(args.next()?)?),
-                "--intent" if intent.is_none() => intent = Some(value(args.next()?)?),
+                "--plan" if gated && plan.is_none() => plan = Some(Path::new(value(args.next()?)?)),
+                "--pin" if gated && pin.is_none() => pin = Some(value(args.next()?)?),
+                "--proof" if gated && proof.is_none() => {
+                    proof = Some(Path::new(value(args.next()?)?))
+                }
+                "--intent" if !gated && intent.is_none() => intent = Some(value(args.next()?)?),
                 "--result" if result.is_none() => result = Some(Path::new(value(args.next()?)?)),
-                "--allow-disclosure" if consent.is_none() => consent = Some(value(args.next()?)?),
-                "--reviewer" if reviewer.is_none() => {
+                "--allow-disclosure" if !gated && consent.is_none() => {
+                    consent = Some(value(args.next()?)?)
+                }
+                "--reviewer" if !gated && reviewer.is_none() => {
                     reviewer =
                         Some(value(args.next()?).filter(|s| matches!(*s, "codex" | "claude"))?)
                 }
@@ -119,7 +132,19 @@ impl<'a> Review<'a> {
         {
             return None;
         }
-        (u8::from(staged) + u8::from(base.is_some()) + u8::from(event.is_some()) == 1).then_some(
+        if u8::from(staged) + u8::from(base.is_some()) + u8::from(event.is_some()) != 1 {
+            return None;
+        }
+        let gate = if gated {
+            Some(Gate {
+                plan: plan?,
+                pin: pin?,
+                proof,
+            })
+        } else {
+            None
+        };
+        Some((
             Self {
                 reviewer: reviewer.zip(consent),
                 event,
@@ -128,10 +153,14 @@ impl<'a> Review<'a> {
                 json,
                 result,
             },
-        )
+            gate,
+        ))
     }
 
-    fn collect(&self) -> Result<(Value, change::Change, Option<u64>), String> {
+    pub fn collect(
+        &self,
+        plan_intent: Option<&str>,
+    ) -> Result<(Value, change::Change, Option<u64>), String> {
         let event = self.event.map(Event::read).transpose()?;
         let base = self.base.or_else(|| event.as_ref().map(Event::base));
         let index = if base.is_none() {
@@ -144,7 +173,7 @@ impl<'a> Review<'a> {
             None => Ok(None),
         };
         let before = fingerprint()?;
-        let change = change::select(base)?;
+        let change = change::select(base, plan_intent.is_some())?;
         if let Some(e) = &event
             && (change.to != e.head() || change.base_tip.as_deref() != Some(e.base()))
         {
@@ -167,7 +196,7 @@ impl<'a> Review<'a> {
         let questions = crate::signal::questions(&change.files, &change.patch, &crate::catalog()?);
         let mut packet = json!({
             "version":1,"catalogId":crate::blob_id(crate::CATALOG)?,
-            "status":status, "scope":scope, "intent":self.intent,
+            "status":status, "scope":scope, "intent":plan_intent.or(self.intent),
             "baseTip":change.base_tip, "from":change.from, "to":change.to, "files":change.files,
             "indexFingerprint":before, "patch":change.patch, "instructions":instructions,
             "instructionBlobs":blobs,"questions":questions, "handoff":(!empty).then_some(HANDOFF),
@@ -179,7 +208,7 @@ impl<'a> Review<'a> {
     }
 
     pub fn run(self) -> Result<(), String> {
-        let (mut packet, change, pr) = self.collect()?;
+        let (mut packet, change, pr) = self.collect(None)?;
         let empty = change.files.is_empty();
         let response = if let Some(path) = self.result {
             Some(input(path, "review result")?)
@@ -194,7 +223,7 @@ impl<'a> Review<'a> {
             }
             let bytes = crate::reviewer::request(client, &packet)?;
             // The selected refs, instructions, or index can move while a client runs.
-            let (current, _, current_pr) = self.collect()?;
+            let (current, _, current_pr) = self.collect(None)?;
             if current != packet || current_pr != pr {
                 return Err("evidence changed during review; run a new review".into());
             }
