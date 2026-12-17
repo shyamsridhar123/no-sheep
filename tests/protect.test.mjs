@@ -699,10 +699,24 @@ test('NS-514: registration during the final tip sample supersedes a delayed pass
   assert.equal(readFileSync(marker, 'utf8'), next);
 });
 
-test('NS-514: the policy pin still applies after the final tip sample', t => {
-  const { repo, owner, supervise } = fixture(t);
-  const policy = join(owner, 'policy.json');
-  const change = duringHeadRead(repo, `appendFileSync(${JSON.stringify(policy)}, '\\n');`);
-  const delayed = phases([['check', 0], ['confirm', 0]], change, 'confirm');
-  assert.deepEqual(supervise('owner', delayed), { code: 'changed_input' });
+test('NS-513: a plan change during the final tip sample invalidates confirmation', t => {
+  const { repo, plan, job } = fixture(t);
+  const issued = job();
+  issued.check();
+  const change = duringHeadRead(repo, `fs.appendFileSync(${JSON.stringify(plan)}, '\\n');`);
+  const delayed = duringReceiptRead(`if (++count === 2) { ${change} }`);
+  assert.deepEqual(issued.confirm('owner', delayed), { code: 'changed_input' });
+  assert.ok(readFileSync(plan, 'utf8').endsWith('\n'));
 });
+
+for (const name of ['policy.json', 'harness.mjs']) {
+  test(`NS-514: ${name} must still match after the final tip sample`, t => {
+    const { repo, owner, supervise } = fixture(t);
+    const file = join(owner, name);
+    const original = readFileSync(file, 'utf8');
+    const change = duringHeadRead(repo, `appendFileSync(${JSON.stringify(file)}, '\\n');`);
+    const delayed = phases([['check', 0], ['confirm', 0]], change, 'confirm');
+    assert.deepEqual(supervise('owner', delayed), { code: 'changed_input' });
+    assert.equal(readFileSync(file, 'utf8'), original + '\n');
+  });
+}

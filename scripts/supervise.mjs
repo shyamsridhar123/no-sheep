@@ -1,9 +1,9 @@
 // One owner invocation, one attempt. The checking child cannot attest to its own exit.
 import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { linkSync, realpathSync, unlinkSync } from 'node:fs';
+import { linkSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
-import { blocked, execute, frozenInputs, locations, read, receiptSize, remaining, verifyAttempt } from './protect.mjs';
+import { blocked, execute, frozenInputs, installation, read, receiptSize, remaining, verifyAttempt } from './protect.mjs';
 import { selection } from './protected-git.mjs';
 
 const controller = join(import.meta.dirname, 'protect.mjs');
@@ -50,8 +50,9 @@ function supervise([dir, store, pin, base, head, ...extra]) {
   if ('CI' in process.env || 'GITHUB_ACTIONS' in process.env) return blocked('local_only');
   if (!dir || !store || !head || extra.length || !/^[a-f0-9]{64}$/.test(pin)) return blocked('usage');
   const deadline = performance.now() + 190_000;
-  const { repo, owner } = locations(dir, store);
-  const frozen = frozenInputs(repo, owner, pin, base);
+  const installed = installation(dir, store);
+  const { repo, owner } = installed;
+  const frozen = frozenInputs(installed, pin, base);
   const job = randomBytes(16).toString('hex');
   const file = join(owner, `${job}.job`);
   const env = { NODE_V8_COVERAGE: '' };
@@ -69,11 +70,9 @@ function supervise([dir, store, pin, base, head, ...extra]) {
     if (result.status !== 'satisfied') return result;
     const receipt = record(saved ? `${file}.completed` : file);
     if (saved && !receipt.equals(saved)) return blocked('changed_job');
-    if (realpathSync.native(dir) !== repo || realpathSync.native(store) !== owner) return blocked('changed_input');
-    frozenInputs(repo, owner, pin, base);
     // Compare against the actual decision read by the child after registration.
     const [binding] = receipt.toString().split(':');
-    verifyAttempt({ owner, job, pin, base, head, binding }, view.verify);
+    verifyAttempt(installed, { job, pin, base, head, binding }, view.verify);
     remaining(deadline);
     return result;
   }

@@ -145,14 +145,20 @@ async function evaluate(repo, policy, head, bundle, review) {
   } finally { view.close(); }
 }
 
-export function locations(dir, store) {
+export function installation(dir, store) {
   const repo = realpathSync.native(dir), owner = realpathSync.native(store);
   requireThat(lstatSync(store).isDirectory(), 'untrusted_location');
   outside(repo, owner);
   outside(owner, repo);
   outside(repo, process.execPath);
   outside(repo, tmpdir());
-  return { repo, owner };
+  const bundle = inputs(repo, owner);
+  const identity = digest(bundle.identity);
+  function unchanged() {
+    requireThat(realpathSync.native(dir) === repo && realpathSync.native(store) === owner &&
+      digest(inputs(repo, owner).identity) === identity, 'changed_input');
+  }
+  return { repo, owner, bundle, unchanged };
 }
 
 const policyFor = (repo, bundle, baseRef) => ({ version: 1, repository: hash(repo), ...bundle.identity, baseRef });
@@ -171,7 +177,7 @@ function requireCurrent(owner, pin, job) {
   requireThat(activeAttempt(owner, pin) === job, 'superseded_job');
 }
 
-export function frozenInputs(repo, owner, pin, base, bundle = inputs(repo, owner)) {
+export function frozenInputs({ repo, owner, bundle }, pin, base) {
   const bytes = read(join(owner, 'policy.json'));
   requireThat(hash(bytes) === pin, 'changed_policy');
   const { baseRef, planId } = JSON.parse(bytes);
@@ -184,11 +190,14 @@ function jobBinding(job, pin, base, head, review) {
   return digest([job, pin, base, head, review && hash(review)]);
 }
 
-// A decision can be withdrawn while the live refs are being read. Bracket that
-// sample in both processes, then check for a newer registration last.
-export function verifyAttempt({ owner, job, pin, base, head, binding }, verifyTips) {
-  const checkInputs = () => requireThat(hash(read(join(owner, 'policy.json'))) === pin &&
-    jobBinding(job, pin, base, head, readReview(owner)) === binding, 'changed_input');
+// The policy pin covers the original installation, not the current files. Sample
+// both around the live refs in each process, then check registration last.
+export function verifyAttempt({ owner, unchanged }, { job, pin, base, head, binding }, verifyTips) {
+  function checkInputs() {
+    unchanged();
+    requireThat(hash(read(join(owner, 'policy.json'))) === pin &&
+      jobBinding(job, pin, base, head, readReview(owner)) === binding, 'changed_input');
+  }
   checkInputs();
   verifyTips();
   checkInputs();
@@ -201,19 +210,16 @@ async function main([op, dir, store, refOrPin, base, head, job, ...extra]) {
   requireThat(dir && store && refOrPin && (freeze ? base === undefined :
     (op === 'check' || op === 'confirm') && !extra.length && /^[a-f0-9]{64}$/.test(refOrPin) &&
     base && head && /^[a-f0-9]{32}$/.test(job)), 'usage');
-  const { repo, owner } = locations(dir, store);
-  const bundle = inputs(repo, owner);
+  const installed = installation(dir, store);
+  const { repo, owner, bundle } = installed;
   const manifest = join(owner, 'policy.json');
-  const unchanged = () => {
-    requireThat(realpathSync.native(dir) === repo && realpathSync.native(store) === owner &&
-      digest(inputs(repo, owner).identity) === digest(bundle.identity), 'changed_input');
-    remaining();
-  };
   if (freeze) {
     const policy = policyFor(repo, bundle, refOrPin);
     const { bytes, verify } = await evaluate(repo, policy, undefined, bundle);
-    unchanged();
+    installed.unchanged();
     verify();
+    installed.unchanged();
+    remaining();
     const pin = hash(bytes);
     writeFileSync(join(owner, 'active-attempt'), `${pin}:-\n`, create);
     writeFileSync(manifest, bytes, create);
@@ -221,7 +227,7 @@ async function main([op, dir, store, refOrPin, base, head, job, ...extra]) {
     return pin;
   }
 
-  const frozen = frozenInputs(repo, owner, refOrPin, base, bundle);
+  const frozen = frozenInputs(installed, refOrPin, base);
   // Only the supervising process can observe check's final exit and response.
   // An interrupted check may leave a complete digest, never a completed job.
   const provisional = join(owner, `${job}.job`);
@@ -249,8 +255,7 @@ async function main([op, dir, store, refOrPin, base, head, job, ...extra]) {
 
   const result = await evaluate(repo, frozen, head, bundle, review);
   function verify() {
-    unchanged();
-    verifyAttempt({ owner, job, pin: refOrPin, base, head, binding }, result.verify);
+    verifyAttempt(installed, { job, pin: refOrPin, base, head, binding }, result.verify);
     remaining();
   }
   if (result.failure) {
