@@ -22,26 +22,40 @@ impl Active {
     }
 }
 
-pub fn questions(files: &[String], patch: &str, catalog: &Value) -> Vec<Value> {
-    let Some(diff) = patch.strip_prefix("diff --git ") else {
-        return Vec::new();
-    };
+pub fn questions(
+    files: &[String],
+    patch: &str,
+    catalog: &Value,
+    gated: bool,
+) -> Result<Vec<Value>, String> {
     // Git supplies paths separately in patch order; don't tokenize quoted filenames.
-    let sections = diff.split("\ndiff --git ");
-    if sections.clone().count() != files.len() {
-        return Vec::new();
+    let sections = patch.split("\ndiff --git ");
+    if !patch.starts_with("diff --git ") || sections.clone().count() != files.len() {
+        if gated && !(patch.is_empty() && files.is_empty()) {
+            return Err("PDD cannot match patch sections to selected files".into());
+        }
+        return Ok(Vec::new());
     }
     let active = Active::from_catalog(catalog);
     // A small patch can repeat many tiny calls. Don't displace existing NS04 questions.
     let mut remaining = ADDITIONAL_LIMIT;
-    files
+    let mut questions = Vec::new();
+    for (path, section) in files
         .iter()
         .zip(sections)
         .filter(|(path, _)| path.ends_with(".js") || path.ends_with(".ts"))
-        .flat_map(|(path, section)| {
-            in_file(path, section, &mut remaining, &active).unwrap_or_default()
-        })
-        .collect()
+    {
+        match in_file(path, section, &mut remaining, &active) {
+            Some(found) => questions.extend(found),
+            None if gated => {
+                return Err(format!(
+                    "PDD cannot verify all review questions in {path:?}; narrow the change"
+                ));
+            }
+            None => (),
+        }
+    }
+    Ok(questions)
 }
 
 fn range(raw: &str) -> Option<(usize, usize)> {
@@ -52,7 +66,7 @@ fn range(raw: &str) -> Option<(usize, usize)> {
     (start != 0 || count == 0).then_some((start, count))
 }
 
-fn new_side(hunk: &str) -> Option<(usize, Vec<&str>)> {
+fn new_side<'a>(hunk: &'a str, ambiguous: &mut bool) -> Option<(usize, Vec<&'a str>)> {
     let (header, body) = hunk.split_once('\n')?;
     let (old, new) = header
         .strip_prefix('-')?
@@ -66,8 +80,10 @@ fn new_side(hunk: &str) -> Option<(usize, Vec<&str>)> {
     for line in body.lines() {
         match line.as_bytes().first()? {
             // A replaced or moved function isn't necessarily new.
-            b'-' if line.contains("function") => return None,
-            b'-' => old_len += 1,
+            b'-' => {
+                *ambiguous |= line.contains("function");
+                old_len += 1;
+            }
             b' ' | b'+' => {
                 // An export in another hunk can expose this helper. Don't try to
                 // interpret module syntax, block comments or multiline strings.
@@ -77,7 +93,7 @@ fn new_side(hunk: &str) -> Option<(usize, Vec<&str>)> {
                     || line.contains('`')
                     || line.ends_with('\\')
                 {
-                    return None;
+                    *ambiguous = true;
                 }
                 old_len += usize::from(line.starts_with(' '));
                 lines.push(line);
@@ -97,8 +113,9 @@ fn in_file(
 ) -> Option<Vec<Value>> {
     let mut result = Vec::new();
     let mut budget = *remaining;
+    let mut ambiguous = false;
     for hunk in section.split("\n@@ ").skip(1) {
-        let (start, lines) = new_side(hunk)?;
+        let (start, lines) = new_side(hunk, &mut ambiguous)?;
         for i in 0..lines.len() {
             if !lines[i].starts_with('+') {
                 continue;
@@ -140,6 +157,11 @@ fn in_file(
                 "preserve": "Keep supported imports, the receiver, argument, call count, result and error behavior.",
                 "check": format!("Check exports and callers of {name}. For success and failure, verify one call on the same receiver and the same result or error.")
             }));
+        }
+        // An export alone is fine. A discarded match, even in another hunk,
+        // cannot be treated as a complete scan by the gate.
+        if ambiguous && !result.is_empty() {
+            return None;
         }
     }
     // Discarded files don't count against the patch limit.
@@ -299,7 +321,7 @@ mod tests {
 
     fn scan_patch(files: &[String], patch: &str) -> Vec<Value> {
         let catalog = json!({"framework":{"rules":[{"id":"NS04"},{"id":"NS07"},{"id":"NS09"}]}});
-        questions(files, patch, &catalog)
+        questions(files, patch, &catalog, false).unwrap()
     }
 
     #[test]
@@ -320,7 +342,7 @@ mod tests {
                 "a.js",
                 &format!("@@ -1,{n} +1,{} @@\n{}", n * 3, tries.trim_end()),
             ) + &last;
-            let actual = questions(&files, &diff, &catalog);
+            let actual = questions(&files, &diff, &catalog, false).unwrap();
             assert_eq!(actual, expected, "{n} rethrows");
         }
     }
@@ -375,7 +397,10 @@ mod tests {
             }
         }
         let only_rethrow = json!({"framework":{"rules":[{"id":"NS07"}]}});
-        assert_eq!(questions(&[path.into()], &diff, &only_rethrow), qs[2..]);
+        assert_eq!(
+            questions(&[path.into()], &diff, &only_rethrow, false).unwrap(),
+            qs[2..]
+        );
         let padded = diff + "@@ -50,0 +56,4096 @@\n" + &"+other(id);\n".repeat(4096);
         assert_eq!(scan_patch(&[path.into()], &padded), qs);
     }
@@ -458,6 +483,18 @@ mod tests {
         let active = Active::from_catalog(&json!({"framework":{"rules":[{"id":"NS09"}]}}));
         assert!(in_file("a.js", invalid, &mut remaining, &active).is_none());
         assert_eq!(remaining, 1);
+    }
+
+    #[test]
+    fn gated_scans_distinguish_empty_from_missing_or_incomplete_sections() {
+        let catalog = json!({"framework":{"rules":[{"id":"NS09"}]}});
+        let files = ["a.js".into()];
+        let partial = patch("a.js", "@@ -1 +1,3 @@\n+// save(item);\n save(item);");
+        assert!(questions(&[], "", &catalog, true).unwrap().is_empty());
+        for text in ["", &partial, &partial.repeat(2)] {
+            assert!(questions(&files, text, &catalog, false).unwrap().is_empty());
+            assert!(questions(&files, text, &catalog, true).is_err());
+        }
     }
 
     #[test]

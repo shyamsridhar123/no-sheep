@@ -148,6 +148,67 @@ fn a_clean_summary_cannot_override_a_surplus_edit_or_an_unanswered_question() {
 }
 
 #[test]
+fn gate_refuses_to_silently_discard_a_question_in_ambiguous_context() {
+    let repo = baseline();
+    let middle = "next(order);\n".repeat(12);
+    let direct = format!("showTotal(order);\n{middle}");
+    repo.write(FILE, &direct);
+    repo.commit();
+    let pin = repo.run("", CLI, &["plan", PLAN], 0);
+    let export = "export const digits = 2;\n";
+    let comment = "// showTotal(order);\n";
+    for text in [
+        format!("{export}{comment}{direct}"),
+        format!("{comment}{direct}const label = `Total`;\n"),
+    ] {
+        stage(&repo, &text);
+        let packet = repo.packet("", &super::STAGED);
+        assert_eq!(packet["questions"], json!([]));
+        let mut data = proof(&packet);
+        data["planId"] = json!(pin);
+        repo.write(PROOF, &data.to_string());
+        gate(&repo, &pin, WITH_PROOF, 1);
+    }
+    // An export alone does not suppress any recognizable question.
+    stage(&repo, &format!("{export}{direct}"));
+    let report = gate(&repo, &pin, &["--staged"], 3);
+    repo.write(PROOF, &proof(&report).to_string());
+    gate(&repo, &pin, WITH_PROOF, 0);
+}
+
+#[test]
+fn gate_filters_controls_from_display_only() {
+    let repo = baseline();
+    repo.write("display.json", "{}");
+    repo.commit();
+    let mut plan = spec();
+    plan["files"][0]["path"] = json!("display.json");
+    plan["checks"][1]["id"] = json!("history\u{7f}");
+    repo.write(PLAN, &plan.to_string());
+    let pin = repo.run("", CLI, &["plan", PLAN], 0);
+    let key = "cache\u{85}é";
+    repo.write("display.json", &json!({(key):true}).to_string());
+    repo.git(&["add", "display.json"]);
+    let report = gate(&repo, &pin, &["--staged"], 3);
+    let mut data = proof(&report);
+    data["observations"].as_array_mut().unwrap().remove(0);
+    repo.write(PROOF, &data.to_string());
+    let report = gate(&repo, &pin, WITH_PROOF, 3);
+    assert_eq!(report["probes"][0]["key"], key);
+    assert_eq!(report["blockers"][0]["check"], "history\u{7f}");
+    let text = repo.run(
+        "",
+        CLI,
+        &[
+            "gate", "--staged", "--plan", PLAN, "--pin", &pin, "--proof", PROOF,
+        ],
+        3,
+    );
+    assert!(text.contains("history") && text.contains("cacheé"));
+    assert!(!text.contains(['\u{7f}', '\u{85}']));
+}
+
+#[test]
 fn scope_and_explicit_findings_block_even_with_matching_measurements() {
     let repo = baseline();
     let pin = repo.run("", CLI, &["plan", PLAN], 0);

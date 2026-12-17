@@ -172,6 +172,41 @@ test('NS-512: prove both necessary edits, reject surplus work and protect order 
   }), /stale PDD proof/);
 });
 
+for (const base of [null, '[]']) {
+  test(`NS-512: challenge each key when replacing ${base ?? 'an absent file'} with an object`, async t => {
+    const { cwd, env, run, git, write } = fixture(t);
+    const path = 'labels.json', plan = '.git/labels-plan.json';
+    write('defaults.txt', 'Orders');
+    if (base !== null) write(path, base);
+    git('add', '.');
+    git('commit', '-m', 'Title defaults');
+    write(plan, JSON.stringify({
+      version: 1, intent: 'Rename the heading without changing the empty label.',
+      precedent: 'defaults.txt', files: [{ path, why: 'Label overrides' }],
+      checks: [
+        { id: 'heading', before: 'Orders', expected: 'Recent' },
+        { id: 'empty', before: 'None', expected: 'None' },
+      ],
+    }));
+    const pin = run(cli, ['plan', plan]).trim();
+    async function check(config) {
+      write(path, JSON.stringify(config));
+      git('add', path);
+      return prove({ cli, cwd, env, plan, pin, scope: ['--staged'] }, files => {
+        const { heading = 'Orders', empty = 'None' } = JSON.parse(files.get(path) ?? '{}');
+        return { heading, empty };
+      });
+    }
+    const surplus = await check({ heading: 'Recent', futureCache: false });
+    assert.equal(surplus.status, 'blocked');
+    assert.deepEqual(surplus.blockers, [{ code: 'unjustified', probe: 0 }]);
+    assert.equal(surplus.probes[0].key, 'futureCache');
+    const needed = await check({ heading: 'Recent' });
+    assert.equal(needed.status, 'satisfied');
+    assert.deepEqual(needed.probes, [{ kind: 'drop_key', file: 0, key: 'heading' }]);
+  });
+}
+
 test('NS-512: a required documentation example needs both a keep decision and an observed counterexample', async t => {
   const { cwd, env, run, git, write } = fixture(t);
   const path = 'sample.js';
