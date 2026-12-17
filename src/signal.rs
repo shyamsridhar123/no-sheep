@@ -66,25 +66,18 @@ fn range(raw: &str) -> Option<(usize, usize)> {
     (start != 0 || count == 0).then_some((start, count))
 }
 
-// Classify standalone block comments once per hunk, not once per possible try.
-// Preserve the marker and position; a match across the gap can only stop the gate.
-fn block_gap<'a>(line: &'a str, in_block: &mut bool) -> &'a str {
+// Never carry block-comment state across lines: a delimiter inside a template
+// can otherwise erase real code. Accept only self-contained comment lines.
+fn block_gap(line: &str) -> Option<&str> {
     let mut text = line[1..].trim_start();
-    while *in_block || text.starts_with("/*") {
-        if !*in_block {
-            text = &text[2..];
-        }
-        let Some((_, tail)) = text.split_once("*/") else {
-            *in_block = true;
-            return &line[..1];
-        };
-        *in_block = false;
-        text = tail.trim_start();
-        if text.is_empty() || text.starts_with("//") {
-            return &line[..1];
-        }
+    if !text.starts_with("/*") {
+        return Some(line);
     }
-    line
+    while let Some(body) = text.strip_prefix("/*") {
+        text = body.split_once("*/")?.1.trim_start();
+    }
+    // Retain the diff marker and position, but not ambiguous mixed code.
+    (text.is_empty() || text.starts_with("//")).then_some(&line[..1])
 }
 
 fn new_side<'a>(hunk: &'a str, ambiguous: &mut bool) -> Option<(usize, Vec<&'a str>)> {
@@ -98,7 +91,6 @@ fn new_side<'a>(hunk: &'a str, ambiguous: &mut bool) -> Option<(usize, Vec<&'a s
     let (start, count) = range(new)?;
     let mut old_len = 0;
     let mut lines = Vec::new();
-    let mut in_block = false;
     for line in body.lines() {
         match line.as_bytes().first()? {
             // A replaced or moved function isn't necessarily new.
@@ -118,7 +110,7 @@ fn new_side<'a>(hunk: &'a str, ambiguous: &mut bool) -> Option<(usize, Vec<&'a s
                     *ambiguous = true;
                 }
                 old_len += usize::from(line.starts_with(' '));
-                lines.push(block_gap(line, &mut in_block));
+                lines.push(block_gap(line)?);
             }
             b'\\' if line == "\\ No newline at end of file" => (),
             _ => return None,
