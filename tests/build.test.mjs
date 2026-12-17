@@ -1,6 +1,30 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { join } from 'node:path';
 import { steps, hasEvidence } from '../scripts/build-plan.mjs';
+import RequiredChecks, { required } from './required.js';
+
+test('a namesake cannot replace a required browser check', t => {
+  const errors = t.mock.method(console, 'error', () => {});
+  const pass = (file, title) => ({ title, location: { file: join(import.meta.dirname, file) },
+    expectedStatus: 'passed', outcome: () => 'expected' });
+  const tests = Object.entries(required).flatMap(([file, titles]) => titles.map(title => pass(file, title)));
+  const title = 'site keyboard family 320';
+  const others = tests.filter(test => test.title !== title);
+  const keyboard = pass('site.spec.js', title);
+  const unrelated = pass('nested/site.spec.js', title);
+  const run = (...cases) => {
+    const reporter = new RequiredChecks();
+    reporter.onBegin({}, { allTests: () => [...others, ...cases] });
+    return reporter.onEnd();
+  };
+  assert.equal(run(keyboard, unrelated), undefined);
+  for (const cases of [[unrelated], [unrelated, { ...keyboard, outcome: () => 'skipped' }],
+    [{ ...keyboard, expectedStatus: 'failed' }], [keyboard, keyboard]]) {
+    assert.deepEqual(run(...cases), {status:'failed'});
+    assert.equal(errors.mock.calls.at(-1).arguments[0], `Missing or unsuccessful checks: site.spec.js: ${title}`);
+  }
+});
 
 test('advisory reviews require complete passes or an observed failing step', () => {
   const results = steps.map(([name]) => ({name, exit:0}));

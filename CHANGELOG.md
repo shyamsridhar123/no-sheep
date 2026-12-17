@@ -4,6 +4,7 @@
 
 Target: **v0.1.0**. Development build only; no tag or published bundle.
 
+- Browser verification requires a single passing check in the expected spec file for each obligation. A passing namesake can no longer hide a skipped keyboard check (#17).
 - File reviews now read the supplied decision before collecting Git evidence. Packet collection rechecks the selected tips, PR identity and staged index after hashing, without repeating the diff (NS-504, NS-507).
 - A newly registered PDD check now supersedes earlier receipts in the same owner directory. Restoring old review bytes after a blocked attempt no longer revives a stale job (NS-514).
 - Added a [local supervisor](CONTRIBUTING.md#protected-pdd) for one complete owner-controlled `check` and `confirm` attempt (NS-514). Existing freezes must be replaced before new work because the supervisor is now pinned too. No remote settings or hosted enforcement enabled.
