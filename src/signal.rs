@@ -66,6 +66,27 @@ fn range(raw: &str) -> Option<(usize, usize)> {
     (start != 0 || count == 0).then_some((start, count))
 }
 
+// Classify standalone block comments once per hunk, not once per possible try.
+// Preserve the marker and position; a match across the gap can only stop the gate.
+fn block_gap<'a>(line: &'a str, in_block: &mut bool) -> &'a str {
+    let mut text = line[1..].trim_start();
+    while *in_block || text.starts_with("/*") {
+        if !*in_block {
+            text = &text[2..];
+        }
+        let Some((_, tail)) = text.split_once("*/") else {
+            *in_block = true;
+            return &line[..1];
+        };
+        *in_block = false;
+        text = tail.trim_start();
+        if text.is_empty() || text.starts_with("//") {
+            return &line[..1];
+        }
+    }
+    line
+}
+
 fn new_side<'a>(hunk: &'a str, ambiguous: &mut bool) -> Option<(usize, Vec<&'a str>)> {
     let (header, body) = hunk.split_once('\n')?;
     let (old, new) = header
@@ -77,6 +98,7 @@ fn new_side<'a>(hunk: &'a str, ambiguous: &mut bool) -> Option<(usize, Vec<&'a s
     let (start, count) = range(new)?;
     let mut old_len = 0;
     let mut lines = Vec::new();
+    let mut in_block = false;
     for line in body.lines() {
         match line.as_bytes().first()? {
             // A replaced or moved function isn't necessarily new.
@@ -85,8 +107,8 @@ fn new_side<'a>(hunk: &'a str, ambiguous: &mut bool) -> Option<(usize, Vec<&'a s
                 old_len += 1;
             }
             b' ' | b'+' => {
-                // An export in another hunk can expose this helper. Don't try to
-                // interpret module syntax, block comments or multiline strings.
+                // An export in another hunk can expose this helper. Don't issue
+                // questions in ambiguous module, comment or string context.
                 if line.contains("export")
                     || line.contains("/*")
                     || line.contains("*/")
@@ -96,7 +118,7 @@ fn new_side<'a>(hunk: &'a str, ambiguous: &mut bool) -> Option<(usize, Vec<&'a s
                     *ambiguous = true;
                 }
                 old_len += usize::from(line.starts_with(' '));
-                lines.push(line);
+                lines.push(block_gap(line, &mut in_block));
             }
             b'\\' if line == "\\ No newline at end of file" => (),
             _ => return None,
@@ -573,7 +595,14 @@ mod tests {
             "+throw e;",
             "+}",
         ];
-        for (gap, count) in [("+", 1), (" // rationale", 1), ("+// note", 4096)] {
+        for (gap, count) in [
+            ("+/* note */", 1),
+            (" /* note */", 1),
+            ("+/* a */ /* b */ // c", 1),
+            ("+", 1),
+            (" // rationale", 1),
+            ("+// note", 4096),
+        ] {
             for index in 1..body.len() {
                 let mut lines = body.to_vec();
                 lines.splice(index..index, std::iter::repeat_n(gap, count));
@@ -593,6 +622,12 @@ mod tests {
                 );
             }
         }
+        let multiline = patch(
+            "a.js",
+            "@@ -1 +1,6 @@\n+try {\n save(item);\n+/*\n+ note\n+ */\n+} catch (e) { throw e; }",
+        );
+        assert!(questions(&files, &multiline, &catalog, true).is_err());
+        assert!(scan_patch(&files, &multiline).is_empty());
     }
 
     #[test]
