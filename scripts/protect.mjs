@@ -60,14 +60,21 @@ export function blocked(code, location = {}, route = 'owner') {
   return { status: 'blocked', route, blockers: [{ code, ...location }] };
 }
 
+const requests = ['missing_proof', 'missing_review', 'unresolved_questions'];
+
+// Owner refusals such as a timeout or unreadable input aren't gate obligations.
+export function isObligation({ route, blockers: [item] }) {
+  return route === 'author' || item.check !== undefined || item.probe !== undefined ||
+    requests.includes(item.code) || item.code === 'open_review' || item.code === 'no_changes';
+}
+
 // Do not forward plan values, source snippets, JSON keys, review prose or diagnostics.
 // Surface an owner contradiction before asking an agent to change a patch.
 function feedback({ blockers, files, probes }, plan, review) {
   const actionable = b => ['out_of_scope', 'unmet_check', 'regression', 'unjustified'].includes(b.code) ||
     (b.code === 'open_review' && b.outcome === 'findings');
   // The gate withholds probes and review packets until the author fixes scope.
-  const b = blockers.find(item => !['missing_proof', 'missing_review', 'unresolved_questions'].includes(item.code) &&
-    !actionable(item)) ?? blockers[0];
+  const b = blockers.find(item => !requests.includes(item.code) && !actionable(item)) ?? blockers[0];
   const location = {};
   if (b.check !== undefined) location.check = JSON.parse(plan).checks.findIndex(c => c.id === b.check);
   if (b.probe !== undefined) location.probe = b.probe;
@@ -85,7 +92,9 @@ function feedback({ blockers, files, probes }, plan, review) {
     location.line = first.line;
   }
   if (path && path.length <= 1024 && !/\p{C}|\p{Zl}|\p{Zp}/u.test(path)) location.path = path;
-  return blocked(b.code, location, actionable(b) ? 'author' : 'owner');
+  const response = blocked(b.code, location, actionable(b) ? 'author' : 'owner');
+  requireThat(isObligation(response), 'inconclusive');
+  return response;
 }
 
 async function measure(view, paths, bundle, planId, review) {
@@ -263,14 +272,14 @@ async function main([op, dir, store, refOrPin, base, head, job, ...extra]) {
     verifyAttempt(installed, { job, pin: refOrPin, base, head, binding, receipt }, result.verify);
     remaining();
   }
-  if (result.failure) {
+  if (result.failure && op === 'confirm') {
     verify();
-    if (op === 'confirm') return blocked('changed_evidence');
-    if (result.packet) writeFileSync(`${provisional}.packet.json`, JSON.stringify(result.packet), create);
-    return result.failure;
+    return blocked('changed_evidence');
   }
 
-  const bytes = Buffer.from(`${binding}:${result.evidenceId}\n`);
+  // A blocked check binds its feedback to the sampled review, but has no
+  // evidence digest and can never be promoted to a passing receipt.
+  const bytes = Buffer.from(result.failure ? binding : `${binding}:${result.evidenceId}\n`);
   if (op === 'confirm') {
     requireThat(previous.equals(bytes) && read(completed, receiptSize).equals(previous), 'changed_evidence');
     verify({ path: completed, bytes });
@@ -279,11 +288,12 @@ async function main([op, dir, store, refOrPin, base, head, job, ...extra]) {
     writeFileSync(pending, bytes, create);
     requireThat(read(pending, receiptSize).equals(bytes) && !read(provisional).length, 'changed_job');
     verify({ path: pending, bytes });
+    if (result.packet) writeFileSync(`${provisional}.packet.json`, JSON.stringify(result.packet), create);
     renameSync(pending, provisional);
     requireThat(read(provisional, receiptSize).equals(bytes), 'changed_job');
     verify({ path: provisional, bytes });
   }
-  return { status: 'satisfied' };
+  return result.failure ?? { status: 'satisfied' };
 }
 
 // Fail closed, including on child diagnostics and JSON errors which can contain source.

@@ -585,7 +585,7 @@ test('NS-513: a required comment needs a contextual keep and a measured alternat
 });
 
 // Observe real controller exits in the parent, before the supervisor sees the result.
-function phases(expected, afterSuccess = '', phase = 'check') {
+function phases(expected, afterExit = '', phase = 'check') {
   return preload(`
     import cp from 'node:child_process';
     import assert from 'node:assert/strict';
@@ -597,7 +597,7 @@ function phases(expected, afterSuccess = '', phase = 'check') {
       if (exe === process.execPath && args[0] === ${JSON.stringify(script)}) {
         jobs.add(args.at(-1));
         seen.push([args[1], result.status]);
-        if (args[1] === ${JSON.stringify(phase)} && result.status === 0) { ${afterSuccess} }
+        if (args[1] === ${JSON.stringify(phase)}) { ${afterExit} }
       }
       return result;
     };
@@ -673,6 +673,30 @@ test('NS-514: a delayed confirmation cannot overtake a newer registration on the
   rmSync(marker);
   supervise('owner');
   assert.ok(!existsSync(marker));
+});
+
+test('NS-514: a newer check supersedes an author obligation before delivery', t => {
+  const { owner, supervise, commit, completions } = fixture(t);
+  commit({ ...compatible, PRIVATE_cache: false });
+  const newer = randomBytes(16).toString('hex');
+  const delayed = phases([['check', 3]], `
+    const next = spawn(exe, [...args.slice(0, -1), '${newer}'], opts);
+    assert.equal(next.status, 3);`);
+  assert.deepEqual(supervise('owner', delayed), { code: 'superseded_job' });
+  assert.ok(existsSync(join(owner, `${newer}.job`)));
+  assert.equal(completions().length, 0);
+});
+
+test('NS-514: a review arriving after check or during the last tip read invalidates the request', t => {
+  const { repo, owner, supervise, completions } = fixture(t, { requireReview: true });
+  const review = join(owner, 'review.json');
+  const decide = `writeFileSync(${JSON.stringify(review)}, 'PRIVATE decision');`;
+  for (const arrival of [decide, duringHeadRead(repo, decide)]) {
+    assert.deepEqual(supervise('owner', phases([['check', 3]], arrival)), { code: 'changed_input' });
+    assert.ok(existsSync(review));
+    rmSync(review);
+  }
+  assert.equal(completions().length, 0);
 });
 
 function duringHeadRead(repo, fault) {

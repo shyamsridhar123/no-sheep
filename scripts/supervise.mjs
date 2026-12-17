@@ -4,7 +4,9 @@ import { randomBytes } from 'node:crypto';
 import { linkSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { isMain } from './entry.mjs';
-import { blocked, execute, frozenInputs, installation, read, receiptSize, remaining, verifyAttempt } from './protect.mjs';
+import {
+  blocked, execute, frozenInputs, installation, isObligation, read, receiptSize, remaining, verifyAttempt,
+} from './protect.mjs';
 import { selection } from './protected-git.mjs';
 
 const controller = join(import.meta.dirname, 'protect.mjs');
@@ -68,9 +70,10 @@ function supervise([dir, store, pin, base, head, ...extra]) {
       cwd: import.meta.dirname, env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true,
       maxBuffer: 8192, timeout: Math.min(95_000, remaining(deadline)), killSignal: 'SIGKILL',
     }));
-    if (result.status !== 'satisfied') return result;
+    const failed = result.status === 'blocked';
+    if (failed && !isObligation(result)) return result;
     const path = saved ? `${file}.completed` : file;
-    const bytes = record(path);
+    const bytes = failed ? read(path, 64) : record(path);
     if (saved && !bytes.equals(saved)) return blocked('changed_job');
     // Compare against the actual decision read by the child after registration.
     const [binding] = bytes.toString().split(':');

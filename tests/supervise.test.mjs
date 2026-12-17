@@ -35,7 +35,7 @@ test('NS-514: completion never replaces an existing job or accepts malformed or 
   const file = join(dir, 'test.job'), saved = `${file}.completed`;
   const bytes = `${'a'.repeat(64)}:${'b'.repeat(64)}\n`;
   assert.throws(() => completed(file));
-  for (const invalid of ['', bytes.slice(0, -1), 'x'.repeat(130), bytes + 'x', bytes.repeat(64)]) {
+  for (const invalid of ['', bytes.slice(0, 64), bytes.slice(0, -1), 'x'.repeat(130), bytes + 'x', bytes.repeat(64)]) {
     writeFileSync(file, invalid);
     assert.throws(() => completed(file));
     assert.deepEqual(readdirSync(dir), ['test.job']);
