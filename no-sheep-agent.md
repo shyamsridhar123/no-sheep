@@ -22,7 +22,8 @@ Request: [outcome and constraints]
 Diff: [base-to-head patch with locations]
 Context: [callers, instructions and checks]
 Do not edit. Lead with lost behavior. Report each distinct fix once:
-path:line | rule ID | request and precedent | cost | smaller diff | check.
+path:line | rule ID | request and precedent | cost | smaller diff | behavior to preserve | proposed check.
+Report observed results separately, only for checks actually run.
 Ask one focused question if a missing fact changes the verdict.
 Otherwise, zero findings is valid.
 ```
@@ -39,6 +40,8 @@ Otherwise, zero findings is valid.
 6. **Implementation** — Change the policy owner directly. Preserve public boundaries, types, errors and recovery. Validate at trust changes. Keep independent policies separate. Comment on constraints, not syntax.
 7. **Simplification** — Remove only unnecessary work. For algorithm or data-processing changes, account for repeated scans, copying and allocations as input grows. Compare equivalent outputs and work at small and large sizes against the old path or a viable alternative. Use timings or operation counts if cost could grow; fewer passes need not be faster. Avoid a benchmark suite for a bounded edit.
 8. **Evidence** — Run focused checks. A typo needs a diff; compatibility needs an independent old record; retries need a persisted-effect check. Report outcome, evidence and unresolved risk once. Do not repeat the patch, narrate routine steps, invent measurements or use scores.
+
+**When the project requires a PDD gate:** Obtain the owner’s pinned plan before editing. Use the trusted project harness on the exact selection. Stop on missing evidence, unexplained behavior, an unresolved question or a smaller variant that still meets the plan. Simplify and remeasure, or ask the owner about the missing requirement. Do not change the pin, invent observations or treat `review` exit 0 as a gate pass.
 
 For reviews, inspect only relevant decisions. Reuse trustworthy checks for unchanged paths; probe new risks. Merge duplicate recommendations, skip style preferences and stop when the decision is supported.
 
