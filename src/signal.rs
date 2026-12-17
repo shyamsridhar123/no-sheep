@@ -126,9 +126,12 @@ fn in_file(
             let previous = lines[..i].last().map_or("", |s| s[1..].trim());
             let boundary = previous.is_empty() || previous.ends_with([';', ')', '}', '{']);
             if budget > 0
-                && let Some(q) = around_call(path, start + i, &lines[i..], active)
+                && let Some(candidate) = around_call(path, start + i, &lines[i..], active)
             {
-                if boundary && !previous.starts_with("//") {
+                if let CallMatch::Question(q) = candidate
+                    && boundary
+                    && !previous.starts_with("//")
+                {
                     result.push(q);
                     budget -= 1;
                 } else if gated {
@@ -178,8 +181,14 @@ fn in_file(
     Some(result)
 }
 
-// Both shapes start with an addition immediately above a single unchanged call.
-fn around_call(path: &str, line: usize, lines: &[&str], active: &Active) -> Option<Value> {
+// None means no supported shape matched. Don't conflate that with a match
+// whose context or size prevents us from asking a reliable question.
+enum CallMatch {
+    Question(Value),
+    Uncertain,
+}
+
+fn around_call(path: &str, line: usize, lines: &[&str], active: &Active) -> Option<CallMatch> {
     let [first, context, rest @ ..] = lines else {
         return None;
     };
@@ -191,7 +200,7 @@ fn around_call(path: &str, line: usize, lines: &[&str], active: &Active) -> Opti
     } else {
         active.comment
     }?;
-    if text.len() > MAX_QUOTED_BYTES || (!is_try && added.strip_prefix("// ") != Some(text)) {
+    if !is_try && added.strip_prefix("// ") != Some(text) {
         return None;
     }
     let stmt = text.strip_suffix(';').unwrap_or(text);
@@ -204,8 +213,24 @@ fn around_call(path: &str, line: usize, lines: &[&str], active: &Active) -> Opti
         return None;
     }
     if is_try {
-        let binding = rethrow(rest)?;
-        return Some(json!({
+        let (binding, end) = rethrow(rest)?;
+        if let Some(next) = rest.get(end) {
+            let next = next[1..].trim();
+            // Visible cleanup is a real exception. A gap can hide cleanup.
+            if next
+                .strip_prefix("finally")
+                .is_some_and(|tail| tail.is_empty() || tail.trim_start().starts_with('{'))
+            {
+                return None;
+            }
+            if next.is_empty() || next.starts_with("//") || next.starts_with("finally") {
+                return Some(CallMatch::Uncertain);
+            }
+        }
+        if text.len() > MAX_QUOTED_BYTES || binding.len() > MAX_QUOTED_BYTES {
+            return Some(CallMatch::Uncertain);
+        }
+        return Some(CallMatch::Question(json!({
             "rule": rule, "path": path, "line": line + 2,
             "precedent": format!("{path}:{} {text}", line + 1),
             "question": "Does the caller rely on this layer for cleanup, recovery or translation to a specific error type?",
@@ -213,13 +238,15 @@ fn around_call(path: &str, line: usize, lines: &[&str], active: &Active) -> Opti
             "alternative": "If failures should propagate unchanged, keep the original statement without the try/catch.",
             "preserve": "Keep the call count, result, await timing, error identity and any required cleanup or translation.",
             "check": "Exercise success and failure. Verify one call, the same result and the exact error or rejection seen by the caller."
-        }));
+        })));
     }
     // A following line could continue a semicolonless expression.
-    if !text.ends_with(';') && rest.first().is_some_and(|s| s[1..].trim() != "}") {
-        return None;
+    if text.len() > MAX_QUOTED_BYTES
+        || (!text.ends_with(';') && rest.first().is_some_and(|s| s[1..].trim() != "}"))
+    {
+        return Some(CallMatch::Uncertain);
     }
-    Some(json!({
+    Some(CallMatch::Question(json!({
         "rule": rule, "path": path, "line": line,
         "precedent": format!("{path}:{} {text}", line + 1),
         "question": "Is this exact comment a required notice, public example or input to documentation tooling?",
@@ -227,13 +254,14 @@ fn around_call(path: &str, line: usize, lines: &[&str], active: &Active) -> Opti
         "alternative": "If it only repeats the call, omit the comment or explain the constraint instead.",
         "preserve": "Keep the statement, required notices, public contracts and reasons for non-obvious behavior.",
         "check": "Check notice requirements and generated documentation. Verify the executable statement is unchanged."
-    }))
+    })))
 }
 
-fn rethrow<'a>(lines: &[&'a str]) -> Option<&'a str> {
+// Recognize the complete body before judging the following line.
+fn rethrow<'a>(lines: &[&'a str]) -> Option<(&'a str, usize)> {
     let added = |i: usize| Some(lines.get(i)?.strip_prefix('+')?.trim());
     let (binding, body) = added(0)?.strip_prefix("} catch (")?.split_once(") {")?;
-    if binding.len() > MAX_QUOTED_BYTES || !identifier(binding) {
+    if !identifier(binding) {
         return None;
     }
     let (body, end) = if body.is_empty() {
@@ -244,14 +272,8 @@ fn rethrow<'a>(lines: &[&'a str]) -> Option<&'a str> {
     } else {
         (body.strip_suffix('}')?.trim(), 1)
     };
-    if let Some(next) = lines.get(end) {
-        let next = next[1..].trim();
-        if next.is_empty() || next.starts_with("//") || next.starts_with("finally") {
-            return None;
-        }
-    }
     let thrown = body.strip_prefix("throw ")?;
-    (thrown.strip_suffix(';').unwrap_or(thrown) == binding).then_some(binding)
+    (thrown.strip_suffix(';').unwrap_or(thrown) == binding).then_some((binding, end))
 }
 
 fn identifier(s: &str) -> bool {
@@ -482,16 +504,51 @@ mod tests {
 
     #[test]
     fn limits_quoted_calls_and_does_not_charge_discarded_hunks() {
+        let catalog = json!({"framework":{"rules":[{"id":"NS09"}]}});
         for (width, count) in [(160, 1), (161, 0), (4096, 0)] {
             let stmt = format!("f({});", "x".repeat(width - 4));
             let hunk = format!("@@ -1 +1,2 @@\n+// {stmt}\n {stmt}");
             assert_eq!(scan(&hunk).len(), count);
+            let gated = questions(&["a.js".into()], &patch("a.js", &hunk), &catalog, true);
+            assert_eq!(gated.is_ok(), width <= 160);
         }
         let mut remaining = 1;
         let invalid = "header\n@@ -1 +1,2 @@\n+// save(item);\n save(item);\n@@ -20 +21,2 @@\n bad";
-        let active = Active::from_catalog(&json!({"framework":{"rules":[{"id":"NS09"}]}}));
+        let active = Active::from_catalog(&catalog);
         assert!(in_file("a.js", invalid, &mut remaining, &active, false).is_none());
         assert_eq!(remaining, 1);
+    }
+
+    #[test]
+    fn following_context_distinguishes_uncertainty_from_a_real_exception() {
+        let catalog = json!({"framework":{"rules":[{"id":"NS07"},{"id":"NS09"}]}});
+        let files = ["a.js".into()];
+        let start = "+try {\n save(item);\n+} catch (e) { throw e; }";
+        for (hunk, uncertain) in [
+            (
+                "@@ -1,2 +1,3 @@\n+// save(item)\n save(item)\n next(item)".into(),
+                true,
+            ),
+            (format!("@@ -1,2 +1,4 @@\n{start}\n "), true),
+            (format!("@@ -1,2 +1,4 @@\n{start}\n // next"), true),
+            (
+                format!("@@ -1 +1,4 @@\n{start}\n+finally {{ close(); }}"),
+                false,
+            ),
+            (
+                "@@ -1,2 +1,4 @@\n+try {\n save(item);\n+} catch (e) { throw translated; }\n "
+                    .into(),
+                false,
+            ),
+        ] {
+            let diff = patch("a.js", &hunk);
+            assert!(scan_patch(&files, &diff).is_empty());
+            assert_eq!(
+                questions(&files, &diff, &catalog, true).is_err(),
+                uncertain,
+                "{hunk}"
+            );
+        }
     }
 
     #[test]

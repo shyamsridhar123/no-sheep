@@ -151,13 +151,17 @@ fn a_clean_summary_cannot_override_a_surplus_edit_or_an_unanswered_question() {
 fn gate_refuses_to_silently_discard_a_question_in_ambiguous_context() {
     let repo = baseline();
     let middle = "next(order);\n".repeat(12);
-    let direct = format!("showTotal(order);\n{middle}");
+    let direct = format!("showTotal(order);\n{middle}showTotal(order)\nnext(order)\n");
     repo.write(FILE, &direct);
     repo.commit();
     let pin = repo.run("", CLI, &["plan", PLAN], 0);
     let export = "export const digits = 2;\n";
     let comment = "// showTotal(order);\n";
     for text in [
+        direct.replace(
+            "showTotal(order)\n",
+            "export const digits = 2;\n// showTotal(order)\nshowTotal(order)\n",
+        ),
         format!("export const digits = 2\n{comment}{direct}"),
         format!("const label = `Total`\n{comment}{direct}"),
         format!("const digits = 2\n{comment}{direct}"),
