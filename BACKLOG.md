@@ -157,6 +157,7 @@ At `22c086b` the operator had to carry job identity, process status and completi
 
 - [x] The owner runs the [supervisor](scripts/supervise.mjs) once with the freeze pin and exact tips. Record a fresh private completion only after a clean check exit and exact response. Never overwrite a completed attempt.
 - [x] Recheck live tips and owner inputs, confirm that job with fresh trials, and expose only the disposition and failing obligation/location. No target execution, retry, branch mutation or merge.
+- [x] Reject a delayed local confirmation after a newer check registers, including a blocked attempt followed by restoration of the exact prior review. Never use completion order as proof of freshness.
 
 **PDD proof:** Compare against the [manual handoff](CONTRIBUTING.md#protected-pdd) in disposable repositories. Keep the v1 mapping, reject a redundant key, and stop on missing review, changed review, same-tree head movement, malformed success, failed exit or a damaged receipt.
 

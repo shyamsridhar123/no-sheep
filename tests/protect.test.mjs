@@ -333,6 +333,25 @@ test('NS-513: required review is absent, accepted, replaced by another valid dec
   removed.confirm('owner');
 });
 
+test('NS-514: a failed newer attempt supersedes an older job even if review bytes return', async t => {
+  const { owner, local, job } = fixture(t, { requireReview: true });
+  const review = join(owner, 'review.json');
+  const decision = JSON.stringify({ version: 1, evidenceId: (await local()).evidenceId,
+    outcome: 'no_findings', reviewedScope: 'PRIVATE: compatibility' });
+  writeFileSync(review, decision);
+  const previous = job();
+  previous.check();
+  previous.confirm();
+  rmSync(review);
+  assert.equal(job().check('owner').code, 'missing_review');
+  writeFileSync(review, decision);
+  assert.equal(previous.confirm('owner').code, 'superseded_job');
+  const fresh = job();
+  fresh.check();
+  assert.equal(previous.confirm('owner').code, 'superseded_job');
+  fresh.confirm();
+});
+
 // Inject faults from the trusted test process only, never via a runner option.
 const preload = driver => ['--import', 'data:text/javascript,' + encodeURIComponent(driver)];
 function duringTrial(fault, at = 1) {
@@ -521,7 +540,7 @@ test('NS-513: a required comment needs a contextual keep and a measured alternat
 });
 
 // Observe real controller exits in the parent, before the supervisor sees the result.
-function phases(expected, afterCheck = '') {
+function phases(expected, afterSuccess = '', phase = 'check') {
   return preload(`
     import cp from 'node:child_process';
     import assert from 'node:assert/strict';
@@ -533,7 +552,7 @@ function phases(expected, afterCheck = '') {
       if (exe === process.execPath && args[0] === ${JSON.stringify(script)}) {
         jobs.add(args.at(-1));
         seen.push([args[1], result.status]);
-        if (args[1] === 'check' && result.status === 0) { ${afterCheck} }
+        if (args[1] === ${JSON.stringify(phase)} && result.status === 0) { ${afterSuccess} }
       }
       return result;
     };
@@ -585,4 +604,23 @@ test('NS-514: a new head with the same tree after check stops the owner before c
   supervise('owner', phases([['check', 0]], `writeFileSync(${JSON.stringify(ref)}, '${next}\\n');`));
   assert.equal(git('rev-parse', 'HEAD'), next);
   assert.equal(completions().length, 0);
+});
+
+test('NS-514: a delayed confirmation cannot overtake a newer registration on the same head', t => {
+  const { owner, supervise, completions } = fixture(t);
+  // Let a second real check finish before the first supervisor receives its confirmation.
+  const newer = randomBytes(16).toString('hex');
+  const delayed = phases([['check', 0], ['confirm', 0]], `
+    const next = spawn(exe, [args[0], 'check', ...args.slice(2, -1), '${newer}'], opts);
+    assert.equal(next.status, 0);`, 'confirm');
+  assert.equal(supervise('owner', delayed).code, 'superseded_job');
+  assert.equal(completions().length, 1); // past evidence, not a current pass
+  assert.ok(existsSync(join(owner, `${newer}.job`)));
+  const marker = join(owner, 'active-attempt');
+  writeFileSync(marker, 'PRIVATE not a job');
+  assert.equal(supervise('owner').code, 'invalid_job');
+  assert.equal(readFileSync(marker, 'utf8'), 'PRIVATE not a job');
+  rmSync(marker);
+  supervise('owner');
+  assert.ok(!existsSync(marker));
 });

@@ -156,6 +156,19 @@ export function locations(dir, store) {
 const policyFor = (repo, bundle, baseRef) => ({ version: 1, repository: hash(repo), ...bundle.identity, baseRef });
 const readReview = owner => read(join(owner, 'review.json'), 1024 * 1024, true);
 
+// One private owner directory is one decision stream. Order by registration,
+// not by when measurements finish. Older receipts stay private for audit only.
+function activeAttempt(owner, pin) {
+  const bytes = read(join(owner, 'active-attempt'), 64 + 1 + 32 + 1);
+  const match = /^([a-f0-9]{64}):(-|[a-f0-9]{32})\n$/.exec(utf8.decode(bytes));
+  requireThat(match?.[1] === pin, 'invalid_job');
+  return match[2];
+}
+
+export function requireCurrent(owner, pin, job) {
+  requireThat(activeAttempt(owner, pin) === job, 'superseded_job');
+}
+
 export function frozenInputs(repo, owner, pin, base, bundle = inputs(repo, owner)) {
   const bytes = read(join(owner, 'policy.json'));
   requireThat(hash(bytes) === pin, 'changed_policy');
@@ -185,9 +198,11 @@ async function main([op, dir, store, refOrPin, base, head, job, ...extra]) {
     const { bytes, verify } = await evaluate(repo, policy, undefined, bundle);
     unchanged();
     verify();
+    const pin = hash(bytes);
+    writeFileSync(join(owner, 'active-attempt'), `${pin}:-\n`, create);
     writeFileSync(manifest, bytes, create);
     remaining();
-    return hash(bytes);
+    return pin;
   }
 
   const { frozen, review, reviewId } = frozenInputs(repo, owner, refOrPin, base, bundle);
@@ -202,9 +217,14 @@ async function main([op, dir, store, refOrPin, base, head, job, ...extra]) {
     requireThat(record?.length === receiptSize, 'missing_job');
     previous = utf8.decode(record);
     requireThat(previous.startsWith(`${binding}:`), 'stale_job');
+    requireCurrent(owner, refOrPin, job);
   } else {
     requireThat(!lstatSync(completed, { throwIfNoEntry: false }), 'reused_job');
+    activeAttempt(owner, refOrPin); // Never replace an unrecognized or linked file.
     writeFileSync(provisional, '', create);
+    const next = join(owner, `${job}.registering`);
+    writeFileSync(next, `${refOrPin}:${job}\n`, create);
+    renameSync(next, join(owner, 'active-attempt'));
   }
 
   const result = await evaluate(repo, frozen, head, bundle, review);
@@ -212,6 +232,7 @@ async function main([op, dir, store, refOrPin, base, head, job, ...extra]) {
     const current = readReview(owner);
     requireThat((current && hash(current)) === reviewId && hash(read(manifest)) === refOrPin, 'changed_input');
     unchanged();
+    requireCurrent(owner, refOrPin, job);
     result.verify(); // sample both live refs last, not just the private Git view
   }
   if (result.failure) {

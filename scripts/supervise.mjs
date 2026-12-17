@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { linkSync, realpathSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
-import { blocked, execute, frozenInputs, locations, read, receiptSize } from './protect.mjs';
+import { blocked, execute, frozenInputs, locations, read, receiptSize, requireCurrent } from './protect.mjs';
 import { selection } from './protected-git.mjs';
 
 const controller = join(import.meta.dirname, 'protect.mjs');
@@ -68,6 +68,7 @@ function supervise([dir, store, pin, base, head, ...extra]) {
     if (saved && !record(`${file}.completed`).equals(saved)) return blocked('changed_job');
     if (realpathSync.native(dir) !== repo || realpathSync.native(store) !== owner ||
         frozenInputs(repo, owner, pin, base).reviewId !== reviewId) return blocked('changed_input');
+    if (result.status === 'satisfied') requireCurrent(owner, pin, job);
     view.verify();
     return result;
   }
