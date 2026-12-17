@@ -544,7 +544,7 @@ function phases(expected, afterSuccess = '', phase = 'check') {
   return preload(`
     import cp from 'node:child_process';
     import assert from 'node:assert/strict';
-    import { appendFileSync, writeFileSync } from 'node:fs';
+    import fs, { appendFileSync, writeFileSync } from 'node:fs';
     import { syncBuiltinESMExports } from 'node:module';
     const spawn = cp.spawnSync, seen = [], jobs = new Set();
     cp.spawnSync = (exe, args, opts) => {
@@ -623,4 +623,22 @@ test('NS-514: a delayed confirmation cannot overtake a newer registration on the
   rmSync(marker);
   supervise('owner');
   assert.ok(!existsSync(marker));
+});
+
+test('NS-514: registration during the final tip sample supersedes a delayed pass', t => {
+  const { repo, owner, pin, supervise } = fixture(t);
+  const marker = join(owner, 'active-attempt');
+  const next = `${pin}:${randomBytes(16).toString('hex')}\n`;
+  const delayed = phases([['check', 0], ['confirm', 0]], `
+    const read = fs.readFileSync;
+    fs.readFileSync = (path, ...args) => {
+      const bytes = read(path, ...args);
+      if (path === ${JSON.stringify(join(realpathSync.native(repo), '.git/HEAD'))}) {
+        writeFileSync(${JSON.stringify(marker)}, ${JSON.stringify(next)});
+      }
+      return bytes;
+    };
+    syncBuiltinESMExports();`, 'confirm');
+  assert.equal(supervise('owner', delayed).code, 'superseded_job');
+  assert.equal(readFileSync(marker, 'utf8'), next);
 });

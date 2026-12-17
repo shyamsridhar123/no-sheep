@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { linkSync, realpathSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
-import { blocked, execute, frozenInputs, locations, read, receiptSize, requireCurrent } from './protect.mjs';
+import { blocked, execute, frozenInputs, locations, read, receiptSize, remaining, requireCurrent } from './protect.mjs';
 import { selection } from './protected-git.mjs';
 
 const controller = join(import.meta.dirname, 'protect.mjs');
@@ -49,6 +49,7 @@ export function completed(file) {
 function supervise([dir, store, pin, base, head, ...extra]) {
   if ('CI' in process.env || 'GITHUB_ACTIONS' in process.env) return blocked('local_only');
   if (!dir || !store || !head || extra.length || !/^[a-f0-9]{64}$/.test(pin)) return blocked('usage');
+  const deadline = performance.now() + 190_000;
   const { repo, owner } = locations(dir, store);
   const { frozen, reviewId } = frozenInputs(repo, owner, pin, base);
   const job = randomBytes(16).toString('hex');
@@ -58,18 +59,19 @@ function supervise([dir, store, pin, base, head, ...extra]) {
     if (process.env[name]) env[name] = process.env[name];
   }
   // Keep a read-only tip verifier independent of the two controller processes.
-  const view = selection(repo, frozen.baseRef, base, head, 190_000);
+  const view = selection(repo, frozen.baseRef, base, head, remaining(deadline));
   view.close();
   function phase(action, saved) {
     const result = outcome(spawnSync(process.execPath, [controller, action, repo, owner, pin, base, head, job], {
       cwd: import.meta.dirname, env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true,
-      maxBuffer: 8192, timeout: 95_000, killSignal: 'SIGKILL',
+      maxBuffer: 8192, timeout: Math.min(95_000, remaining(deadline)), killSignal: 'SIGKILL',
     }));
     if (saved && !record(`${file}.completed`).equals(saved)) return blocked('changed_job');
     if (realpathSync.native(dir) !== repo || realpathSync.native(store) !== owner ||
         frozenInputs(repo, owner, pin, base).reviewId !== reviewId) return blocked('changed_input');
-    if (result.status === 'satisfied') requireCurrent(owner, pin, job);
     view.verify();
+    if (result.status === 'satisfied') requireCurrent(owner, pin, job);
+    remaining(deadline);
     return result;
   }
   const first = phase('check');

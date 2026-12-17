@@ -18,8 +18,8 @@ class Refusal extends Error {}
 function requireThat(ok, code) {
   if (!ok) throw new Refusal(code);
 }
-function remaining() {
-  const ms = Math.floor(deadline - performance.now());
+export function remaining(end = deadline) {
+  const ms = Math.floor(end - performance.now());
   requireThat(ms > 0, 'timeout');
   return ms;
 }
@@ -232,8 +232,9 @@ async function main([op, dir, store, refOrPin, base, head, job, ...extra]) {
     const current = readReview(owner);
     requireThat((current && hash(current)) === reviewId && hash(read(manifest)) === refOrPin, 'changed_input');
     unchanged();
-    requireCurrent(owner, refOrPin, job);
-    result.verify(); // sample both live refs last, not just the private Git view
+    result.verify(); // sample both live refs, not just the private Git view
+    requireCurrent(owner, refOrPin, job); // another check may register during that sample
+    remaining();
   }
   if (result.failure) {
     verify();
