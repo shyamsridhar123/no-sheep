@@ -389,6 +389,16 @@ fn gate_requires_one_plan_pin_and_scope_and_never_starts_a_client() {
         &["review", "--base", "main", "--proof", PROOF],
         &["gate", "--staged", "--plan", PLAN],
         &["gate", "--staged", "--pin", "1"],
+        &["review", "--staged", "--json", "--review-packet"],
+        &[
+            "gate",
+            "--staged",
+            "--plan",
+            PLAN,
+            "--pin",
+            "1",
+            "--review-packet",
+        ],
     ] {
         repo.run("", CLI, args, 2);
     }
@@ -397,6 +407,9 @@ fn gate_requires_one_plan_pin_and_scope_and_never_starts_a_client() {
         &["--staged", "--base", "main"],
         &["--staged", "--pin", "2"],
         &["--staged", "--proof", PROOF, "--proof", PROOF],
+        &["--staged", "--review-packet", "--review-packet"],
+        &["--staged", "--review-packet", "--proof", PROOF],
+        &["--staged", "--review-packet", "--result", "decision.json"],
         &["--staged", "--intent", "swapped"],
         &[
             "--staged",
@@ -491,6 +504,38 @@ fn newly_added_and_deleted_files_are_not_empty_blobs() {
     repo.write("ui/display.ts", "");
     repo.git(&["add", "ui/display.ts"]);
     gate(&repo, &pin, &["--staged"], 1);
+}
+
+#[test]
+fn only_an_explicit_pending_gate_handoff_returns_the_private_patch() {
+    let repo = baseline();
+    let flags = &["--staged", "--review-packet"];
+    let optional = repo.run("", CLI, &["plan", PLAN], 0);
+    let mut plan = spec();
+    plan["requireReview"] = json!(true);
+    repo.write(PLAN, &plan.to_string());
+    let pin = repo.run("", CLI, &["plan", PLAN], 0);
+    stage(&repo, FORMATTED);
+    let normal = gate(&repo, &pin, &["--staged"], 3);
+    assert!(normal.get("reviewPacket").is_none());
+    let mut handoff = gate(&repo, &pin, flags, 3);
+    let packet = handoff
+        .as_object_mut()
+        .unwrap()
+        .remove("reviewPacket")
+        .unwrap();
+    assert_eq!(packet, repo.packet("", &super::STAGED));
+    assert_eq!(handoff, normal);
+    repo.write(PLAN, &spec().to_string());
+    assert!(
+        gate(&repo, &optional, flags, 3)
+            .get("reviewPacket")
+            .is_none()
+    );
+    repo.write(PLAN, &plan.to_string());
+    repo.write("unplanned", "private\n");
+    repo.git(&["add", "unplanned"]);
+    assert!(gate(&repo, &pin, flags, 3).get("reviewPacket").is_none());
 }
 
 #[test]

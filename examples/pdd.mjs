@@ -41,7 +41,7 @@ function omissions(before, after) {
 }
 
 export async function prove({
-  cli = 'no-sheep', cwd, env = process.env, plan, pin, scope, result, timeoutMs, onRequest, onProof,
+  cli = 'no-sheep', cwd, env = process.env, plan, pin, scope, result, timeoutMs, onRequest, onProof, reviewPacket,
 }, measure, alternative) {
   const timed = timeoutMs !== undefined;
   if (timed && (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 2 ** 31 - 1)) {
@@ -86,7 +86,8 @@ export async function prove({
   if (result !== undefined) args.push('--result', result);
   const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
   function gate(input, request) {
-    const run = spawnSync(cli, input ? [...args, '--proof', '-'] : args, {
+    const extra = input ? ['--proof', '-'] : reviewPacket === true && result === undefined ? ['--review-packet'] : [];
+    const run = spawnSync(cli, [...args, ...extra], {
       cwd, env, input, maxBuffer: 8 * MiB, timeout: remaining(), killSignal: 'SIGKILL',
     });
     if (run.error) throw run.error;
@@ -169,7 +170,7 @@ export async function prove({
     rows.push(row);
   }
   for (const id of ids) append(proof.observations, { id, before: before[id], after: after[id] });
-  const normalized = new Set();
+  const normalized = new Map();
   const omit = new Map();
   for (const [probe, task] of probes.entries()) {
     const smaller = new Map(candidate);
@@ -178,16 +179,19 @@ export async function prove({
       if (!omit.has(path)) omit.set(path, omissions(baseline.get(path), candidate.get(path)));
       smaller.set(path, omit.get(path)(task));
     } else if (task.kind === 'drop_key') {
-      // Probe semantic JSON only. If serialization changes observed behavior, stop.
+      // Keep numeric tokens exact: a redundant alias can mask rounding on the
+      // control trial, making it look necessary only after the alias is removed.
       const path = files[task.file];
-      const config = JSON.parse(candidate.get(path));
-      if (!Object.hasOwn(config, task.key)) throw Error('Missing selected JSON key');
       if (!normalized.has(path)) {
+        const config = JSON.parse(candidate.get(path), (_, value, context) =>
+          typeof value === 'number' ? JSON.rawJSON(context.source) : value);
         smaller.set(path, JSON.stringify(config));
         const control = await observe(new Map(smaller));
         if (ids.some(id => control[id] !== after[id])) throw Error('JSON normalization affected behavior');
-        normalized.add(path);
+        normalized.set(path, config);
       }
+      const config = { ...normalized.get(path) };
+      if (!Object.hasOwn(config, task.key)) throw Error('Missing selected JSON key');
       delete config[task.key];
       smaller.set(path, JSON.stringify(config));
     } else {
