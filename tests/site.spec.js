@@ -279,6 +279,10 @@ test('present an order review', async ({page,baseURL}) => {
 test('homepage references and preview', async ({page,baseURL}) => {
   const root = new URL(baseURL).pathname;
   await page.goto('./');
+  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('content', /order total.*history/i);
+  await expect(page.locator('meta[property="og:description"]')).toHaveAttribute('content',
+    /worked example.*candidate rule NS01.*on render.*once per open/i);
+  await expect(page.locator('meta[property="og:image:alt"]')).toHaveAttribute('content', /display-only.*history write/i);
   const image = await page.locator('meta[property="og:image"]').getAttribute('content');
   const published = process.env.NO_SHEEP_PAGES_URL?.replace(/\/$/, '') ?? '';
   expect(image).toBe(published + '/order-preview.png');

@@ -1,25 +1,29 @@
 // Repository controller, installed OUTSIDE the proposed repository. The scheduler, not
 // the author, supplies the owner pin, current tips and fresh job ID. See CONTRIBUTING.
-import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { lstatSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { isAbsolute, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isMain } from './entry.mjs';
 
 const binary = process.platform === 'win32' ? 'no-sheep.exe' : 'no-sheep';
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const digest = value => hash(JSON.stringify(value));
 const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 const create = { flag: 'wx', mode: 0o600 };
-const receiptSize = 64 + 1 + 64 + 1; // input digest : evidence digest LF
-const deadline = performance.now() + 90_000;
+export const receiptSize = 64 + 1 + 64 + 1; // input digest : evidence digest LF
+// The two processes have different performance.now() origins. Account for
+// startup on the host's monotonic clock and never extend a controller's limit.
+export const hostMs = () => Number(process.hrtime.bigint() / 1_000_000n);
+const cutoff = Number(process.env.NO_SHEEP_SUPERVISOR_END_MS ?? Infinity);
+const deadline = performance.now() + Math.min(90_000, cutoff - hostMs());
 class Refusal extends Error {}
 function requireThat(ok, code) {
   if (!ok) throw new Refusal(code);
 }
-function remaining() {
-  const ms = Math.floor(deadline - performance.now());
+export function remaining(end = deadline) {
+  const ms = Math.floor(end - performance.now());
   requireThat(ms > 0, 'timeout');
   return ms;
 }
@@ -29,7 +33,7 @@ function outside(root, path) {
   requireThat(isAbsolute(rel) || rel === '..' || rel.startsWith(`..${sep}`), 'untrusted_location');
 }
 
-function read(file, limit = 1024 * 1024, optional = false) {
+export function read(file, limit = 1024 * 1024, optional = false) {
   const stat = lstatSync(file, { throwIfNoEntry: false });
   if (!stat && optional) return null;
   requireThat(stat?.isFile() && stat.nlink === 1 && stat.size <= limit, 'invalid_input');
@@ -41,7 +45,9 @@ function read(file, limit = 1024 * 1024, optional = false) {
 // Retain the original policy pin separately. Hash the whole installed controller,
 // not just the harness or the catalog embedded in the CLI. Never load a branch copy.
 function inputs(repo, owner) {
-  const tools = ['./protect.mjs', './protected-git.mjs', './measure.mjs', '../examples/pdd.mjs'].map(name => {
+  const tools = [
+    './protect.mjs', './protected-git.mjs', './measure.mjs', '../examples/pdd.mjs', './supervise.mjs', './entry.mjs',
+  ].map(name => {
     const path = fileURLToPath(new URL(name, import.meta.url));
     outside(repo, path);
     return hash(read(path));
@@ -54,8 +60,16 @@ function inputs(repo, owner) {
   return { cli, plan, source: utf8.decode(harness), identity };
 }
 
-function blocked(code, location = {}, route = 'owner') {
+export function blocked(code, location = {}, route = 'owner') {
   return { status: 'blocked', route, blockers: [{ code, ...location }] };
+}
+
+const requests = ['missing_proof', 'missing_review', 'unresolved_questions'];
+
+// Owner refusals such as a timeout or unreadable input aren't gate obligations.
+export function isObligation({ route, blockers: [item] }) {
+  return route === 'author' || item.check !== undefined || item.probe !== undefined ||
+    requests.includes(item.code) || item.code === 'open_review' || item.code === 'no_changes';
 }
 
 // Do not forward plan values, source snippets, JSON keys, review prose or diagnostics.
@@ -63,8 +77,8 @@ function blocked(code, location = {}, route = 'owner') {
 function feedback({ blockers, files, probes }, plan, review) {
   const actionable = b => ['out_of_scope', 'unmet_check', 'regression', 'unjustified'].includes(b.code) ||
     (b.code === 'open_review' && b.outcome === 'findings');
-  const b = blockers.find(item => !['missing_proof', 'missing_review'].includes(item.code) &&
-    !actionable(item)) ?? blockers[0];
+  // The gate withholds probes and review packets until the author fixes scope.
+  const b = blockers.find(item => !requests.includes(item.code) && !actionable(item)) ?? blockers[0];
   const location = {};
   if (b.check !== undefined) location.check = JSON.parse(plan).checks.findIndex(c => c.id === b.check);
   if (b.probe !== undefined) location.probe = b.probe;
@@ -82,7 +96,9 @@ function feedback({ blockers, files, probes }, plan, review) {
     location.line = first.line;
   }
   if (path && path.length <= 1024 && !/\p{C}|\p{Zl}|\p{Zp}/u.test(path)) location.path = path;
-  return blocked(b.code, location, actionable(b) ? 'author' : 'owner');
+  const response = blocked(b.code, location, actionable(b) ? 'author' : 'owner');
+  requireThat(isObligation(response), 'inconclusive');
+  return response;
 }
 
 async function measure(view, paths, bundle, planId, review) {
@@ -128,8 +144,10 @@ async function evaluate(repo, policy, head, bundle, review) {
     writeFileSync(cli, bundle.cli, { ...create, mode: 0o700 });
     writeFileSync(plan, bundle.plan, create);
     if (head === undefined) {
-      const planId = execFileSync(cli, ['plan', plan], { cwd: view.cwd, env: view.env, stdio: 'pipe',
-        windowsHide: true, maxBuffer: 1024, timeout: remaining(), killSignal: 'SIGKILL', encoding: 'utf8' }).trim();
+      const { runCli } = await import('../examples/pdd.mjs');
+      const run = await runCli(cli, ['plan', plan], { cwd: view.cwd, env: view.env, maxBuffer: 1024, timeout: remaining() });
+      requireThat(run.status === 0 && !run.signal && !run.stderr.length, 'invalid_plan');
+      const planId = utf8.decode(run.stdout).trim();
       requireThat(/^[a-f0-9]+$/.test(planId) && planId.length === view.base.length, 'invalid_plan');
       return { bytes: JSON.stringify({ ...policy, base: view.base, planId }) + '\n', verify: view.verify };
     }
@@ -143,97 +161,156 @@ async function evaluate(repo, policy, head, bundle, review) {
   } finally { view.close(); }
 }
 
-async function main([op, dir, store, refOrPin, base, head, job, ...extra]) {
-  const freeze = op === 'freeze';
-  requireThat(!('CI' in process.env || 'GITHUB_ACTIONS' in process.env), 'local_only');
-  requireThat(dir && store && refOrPin && (freeze ? base === undefined :
-    (op === 'check' || op === 'confirm') && !extra.length && /^[a-f0-9]{64}$/.test(refOrPin) &&
-    base && head && /^[a-f0-9]{32}$/.test(job)), 'usage');
+export function installation(dir, store) {
   const repo = realpathSync.native(dir), owner = realpathSync.native(store);
   requireThat(lstatSync(store).isDirectory(), 'untrusted_location');
   outside(repo, owner);
   outside(owner, repo);
   outside(repo, process.execPath);
   outside(repo, tmpdir());
-
   const bundle = inputs(repo, owner);
-  const manifest = join(owner, 'policy.json');
-  const policy = { version: 1, repository: hash(repo), ...bundle.identity };
-  const unchanged = () => {
+  const identity = digest(bundle.identity);
+  function unchanged() {
     requireThat(realpathSync.native(dir) === repo && realpathSync.native(store) === owner &&
-      digest(inputs(repo, owner).identity) === digest(bundle.identity), 'changed_input');
-    remaining();
-  };
-  if (freeze) {
-    const { bytes, verify } = await evaluate(repo, { ...policy, baseRef: refOrPin }, undefined, bundle);
+      digest(inputs(repo, owner).identity) === identity, 'changed_input');
+  }
+  return { repo, owner, bundle, unchanged };
+}
+
+const policyFor = (repo, bundle, baseRef) => ({ version: 1, repository: hash(repo), ...bundle.identity, baseRef });
+const readReview = owner => read(join(owner, 'review.json'), 1024 * 1024, true);
+
+// One private owner directory is one decision stream. Order by registration,
+// not by when measurements finish. Older receipts stay private for audit only.
+function activeAttempt(owner, pin) {
+  const bytes = read(join(owner, 'active-attempt'), 64 + 1 + 32 + 1);
+  const match = /^([a-f0-9]{64}):(-|[a-f0-9]{32})\n$/.exec(utf8.decode(bytes));
+  requireThat(match?.[1] === pin, 'invalid_job');
+  return match[2];
+}
+
+function requireCurrent(owner, pin, job) {
+  requireThat(activeAttempt(owner, pin) === job, 'superseded_job');
+}
+
+export function frozenInputs({ repo, owner, bundle }, pin, base) {
+  const bytes = read(join(owner, 'policy.json'));
+  requireThat(hash(bytes) === pin, 'changed_policy');
+  const { baseRef, planId } = JSON.parse(bytes);
+  const frozen = { ...policyFor(repo, bundle, baseRef), base, planId };
+  requireThat(bytes.equals(Buffer.from(JSON.stringify(frozen) + '\n')), 'changed_policy');
+  return frozen;
+}
+
+function jobBinding(job, pin, base, head, review) {
+  return digest([job, pin, base, head, review && hash(review)]);
+}
+
+// The policy pin covers the original installation, not the current files. Sample
+// both around the live refs in each process, then check registration last.
+export function verifyAttempt({ owner, unchanged }, { job, pin, base, head, binding, receipt }, verifyTips) {
+  function checkInputs() {
     unchanged();
+    requireThat(hash(read(join(owner, 'policy.json'))) === pin &&
+      jobBinding(job, pin, base, head, readReview(owner)) === binding, 'changed_input');
+  }
+  checkInputs();
+  verifyTips();
+  checkInputs();
+  // A blocked measurement has no passing receipt. A success needs the same bytes
+  // we read before sampling, not just an active registration for that job.
+  if (receipt) requireThat(read(receipt.path, receiptSize, true)?.equals(receipt.bytes), 'changed_job');
+  requireCurrent(owner, pin, job);
+}
+
+async function main([op, dir, store, refOrPin, base, head, job, ...extra]) {
+  const freeze = op === 'freeze';
+  requireThat(!('CI' in process.env || 'GITHUB_ACTIONS' in process.env), 'local_only');
+  requireThat(dir && store && refOrPin && (freeze ? base === undefined :
+    (op === 'check' || op === 'confirm') && !extra.length && /^[a-f0-9]{64}$/.test(refOrPin) &&
+    base && head && /^[a-f0-9]{32}$/.test(job)), 'usage');
+  remaining();
+  const installed = installation(dir, store);
+  const { repo, owner, bundle } = installed;
+  const manifest = join(owner, 'policy.json');
+  if (freeze) {
+    const policy = policyFor(repo, bundle, refOrPin);
+    const { bytes, verify } = await evaluate(repo, policy, undefined, bundle);
+    installed.unchanged();
     verify();
+    installed.unchanged();
+    remaining();
+    const pin = hash(bytes);
+    writeFileSync(join(owner, 'active-attempt'), `${pin}:-\n`, create);
     writeFileSync(manifest, bytes, create);
     remaining();
-    return hash(bytes);
+    return pin;
   }
 
-  const bytes = read(manifest);
-  requireThat(hash(bytes) === refOrPin, 'changed_policy');
-  const { baseRef, planId } = JSON.parse(bytes);
-  const frozen = { ...policy, baseRef, base, planId };
-  requireThat(bytes.equals(Buffer.from(JSON.stringify(frozen) + '\n')), 'changed_policy');
-  const readReview = () => read(join(owner, 'review.json'), 1024 * 1024, true);
-  const review = readReview();
-  const reviewId = review && hash(review);
-  const binding = digest([job, refOrPin, base, head, reviewId]);
+  const frozen = frozenInputs(installed, refOrPin, base);
   // Only the supervising process can observe check's final exit and response.
   // An interrupted check may leave a complete digest, never a completed job.
   const provisional = join(owner, `${job}.job`);
   const completed = `${provisional}.completed`;
+  if (op === 'check') {
+    requireThat(!lstatSync(completed, { throwIfNoEntry: false }), 'reused_job');
+    activeAttempt(owner, refOrPin); // Never replace an unrecognized or linked file.
+    writeFileSync(provisional, '', create);
+    const next = join(owner, `${job}.registering`);
+    writeFileSync(next, `${refOrPin}:${job}\n`, create);
+    renameSync(next, join(owner, 'active-attempt'));
+  }
+
+  // Even an unreadable decision must supersede a previous successful attempt.
+  const review = readReview(owner);
+  const binding = jobBinding(job, refOrPin, base, head, review);
   let previous;
   if (op === 'confirm') {
-    const record = read(completed, receiptSize, true);
-    requireThat(record?.length === receiptSize, 'missing_job');
-    previous = utf8.decode(record);
-    requireThat(previous.startsWith(`${binding}:`), 'stale_job');
-  } else {
-    requireThat(!lstatSync(completed, { throwIfNoEntry: false }), 'reused_job');
-    writeFileSync(provisional, '', create);
+    previous = read(completed, receiptSize, true);
+    requireThat(previous?.length === receiptSize, 'missing_job');
+    requireThat(utf8.decode(previous).startsWith(`${binding}:`), 'stale_job');
+    requireCurrent(owner, refOrPin, job);
   }
 
   const result = await evaluate(repo, frozen, head, bundle, review);
-  function verify() {
-    const current = readReview();
-    requireThat((current && hash(current)) === reviewId && hash(read(manifest)) === refOrPin, 'changed_input');
-    unchanged();
-    result.verify(); // sample both live refs last, not just the private Git view
+  function verify(receipt) {
+    verifyAttempt(installed, { job, pin: refOrPin, base, head, binding, receipt }, result.verify);
+    remaining();
   }
-  if (result.failure) {
+  if (result.failure && op === 'confirm') {
     verify();
-    if (op === 'confirm') return blocked('changed_evidence');
-    if (result.packet) writeFileSync(`${provisional}.packet.json`, JSON.stringify(result.packet), create);
-    return result.failure;
+    return blocked('changed_evidence');
   }
 
-  const evidence = `${binding}:${result.evidenceId}\n`;
+  // A blocked check binds its feedback to the sampled review, but has no
+  // evidence digest and can never be promoted to a passing receipt.
+  const bytes = Buffer.from(result.failure ? binding : `${binding}:${result.evidenceId}\n`);
   if (op === 'confirm') {
-    requireThat(previous === evidence && utf8.decode(read(completed, receiptSize)) === previous, 'changed_evidence');
-    verify();
+    requireThat(previous.equals(bytes) && read(completed, receiptSize).equals(previous), 'changed_evidence');
+    verify({ path: completed, bytes });
   } else {
     const pending = `${provisional}.pending`;
-    writeFileSync(pending, evidence, create);
-    requireThat(utf8.decode(read(pending, receiptSize)) === evidence && !read(provisional).length, 'changed_job');
-    verify();
+    writeFileSync(pending, bytes, create);
+    requireThat(read(pending, receiptSize).equals(bytes) && !read(provisional).length, 'changed_job');
+    verify({ path: pending, bytes });
+    if (result.packet) writeFileSync(`${provisional}.packet.json`, JSON.stringify(result.packet), create);
     renameSync(pending, provisional);
-    requireThat(utf8.decode(read(provisional, receiptSize)) === evidence, 'changed_job');
-    verify();
+    requireThat(read(provisional, receiptSize).equals(bytes), 'changed_job');
+    verify({ path: provisional, bytes });
   }
-  return { status: 'satisfied' };
+  return result.failure ?? { status: 'satisfied' };
 }
 
 // Fail closed, including on child diagnostics and JSON errors which can contain source.
-try {
-  const result = await main(process.argv.slice(2));
-  console.log(typeof result === 'string' ? result : JSON.stringify(result));
+export async function execute(command) {
+  let result;
+  try { result = await command(process.argv.slice(2)); }
+  catch (error) {
+    result = blocked(error instanceof Refusal ? error.message :
+      error?.code === 'ETIMEDOUT' ? 'timeout' : error?.code === 'measurement_failed' ? 'measurement_failed' : 'inconclusive');
+  }
   if (result.status === 'blocked') process.exitCode = 3;
-} catch (error) {
-  console.log(JSON.stringify(blocked(error instanceof Refusal ? error.message :
-    error?.code === 'ETIMEDOUT' ? 'timeout' : error?.code === 'measurement_failed' ? 'measurement_failed' : 'inconclusive')));
-  process.exitCode = 3;
+  console.log(typeof result === 'string' ? result : JSON.stringify(result));
 }
+
+if (isMain(import.meta)) await execute(main);

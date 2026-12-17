@@ -1,9 +1,67 @@
 // Optional adapter for a trusted test process, not code to load from a proposed change.
 // No-Sheep selects the blobs and decides the gate. Only the caller knows how to measure them.
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { isAbsolute, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 
 const MiB = 1024 * 1024;
+const expired = () => Object.assign(Error('PDD proof timed out'), { code: 'ETIMEDOUT' });
+
+// Killing just the Rust CLI can leave its Git process running. Stop the tree
+// and wait for close before the view is removed.
+export function runCli(cli, args, { cwd, env, input, timeout, maxBuffer, killSignal = 'SIGKILL' }) {
+  if (timeout === undefined) return spawnSync(cli, args, { cwd, env, input, maxBuffer, windowsHide: true });
+  const win = process.platform === 'win32';
+  if (win && !isAbsolute(process.env.SystemRoot ?? '')) throw Error('Expected a trusted Windows system directory');
+  let cancel;
+  return new Promise((resolve, reject) => {
+    const end = performance.now() + timeout;
+    // Install before spawning: a supervised POSIX gate has its own group, so
+    // the controller must relay the watchdog signal even during startup.
+    cancel = () => stop(expired());
+    if (!win && process.env.NO_SHEEP_SUPERVISOR_END_MS) process.once('SIGTERM', cancel);
+    const child = spawn(cli, args, { cwd, env, windowsHide: true, detached: !win });
+    let failure;
+    const timer = setTimeout(cancel, Math.max(1, Math.ceil(end - performance.now())));
+    function stop(error) {
+      if (failure) return;
+      failure = error;
+      child.stdin?.destroy();
+      child.stdout?.destroy();
+      child.stderr?.destroy();
+      if (!child.pid) return;
+      if (!win) {
+        // Git can keep the detached group and output pipes alive after the CLI exits.
+        try { process.kill(-child.pid, killSignal); return; } catch { /* group may be gone */ }
+      }
+      if (child.exitCode !== null || child.signalCode !== null) return;
+      if (win) {
+        const taskkill = join(process.env.SystemRoot, 'System32', 'taskkill.exe');
+        if (spawnSync(taskkill, ['/PID', String(child.pid), '/T', '/F'], {
+          windowsHide: true, stdio: 'ignore', timeout: 2000,
+        }).status === 0) return;
+      }
+      child.kill('SIGKILL');
+    }
+    function collect(stream) {
+      const chunks = [];
+      let size = 0;
+      stream?.on('error', stop).on('data', chunk => {
+        if ((size += chunk.length) > maxBuffer) stop(Error('PDD CLI output exceeded its limit'));
+        else chunks.push(chunk);
+      });
+      return chunks;
+    }
+    child.once('error', stop);
+    const out = collect(child.stdout), err = collect(child.stderr);
+    child.once('close', (status, signal) => {
+      clearTimeout(timer);
+      if (failure) reject(failure);
+      else resolve({ status, signal, stdout: Buffer.concat(out), stderr: Buffer.concat(err) });
+    });
+    child.stdin?.on('error', stop).end(input);
+  }).finally(() => process.off('SIGTERM', cancel));
+}
 
 function validProbe(task, files) {
   if (task.kind === 'alternative') {
@@ -40,6 +98,41 @@ function omissions(before, after) {
     before.slice(left(old.start), left(old.end)) + after.slice(right(next.end));
 }
 
+// Rust already checked JSON syntax and unique top-level names. Locate only the
+// requested members; reserializing the rest can change a first-key-wins reader.
+function keyOmissions(text, wanted) {
+  const cuts = new Map();
+  let depth = 0, comma, start, key;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (c === '"') {
+      const open = i;
+      while (++i < text.length && text[i] !== '"') {
+        if (text[i] === '\\') i++;
+      }
+      if (depth === 1 && key === undefined) {
+        start = open;
+        key = JSON.parse(text.slice(open, i + 1));
+      }
+    } else if (c === '{' || c === '[') depth++;
+    else if (depth === 1 && (c === ',' || c === '}')) {
+      if (wanted.has(key)) {
+        // Drop the preceding comma, or the following separator for a first member.
+        const end = comma === undefined && c === ',' ? text.indexOf('"', i + 1) : i;
+        cuts.set(key, [comma ?? start, end]);
+      }
+      if (c === '}') break;
+      comma = i;
+      key = undefined;
+    } else if (c === '}' || c === ']') depth--;
+  }
+  return name => {
+    const cut = cuts.get(name);
+    if (!cut) throw Error('Missing selected JSON key');
+    return text.slice(0, cut[0]) + text.slice(cut[1]);
+  };
+}
+
 export async function prove({
   cli = 'no-sheep', cwd, env = process.env, plan, pin, scope, result, timeoutMs, onRequest, onProof, reviewPacket,
 }, measure, alternative) {
@@ -48,7 +141,6 @@ export async function prove({
     throw new RangeError('timeoutMs must be an integer from 1 to 2147483647');
   }
   const deadline = timed ? performance.now() + timeoutMs : Infinity;
-  const expired = () => Object.assign(Error('PDD proof timed out'), { code: 'ETIMEDOUT' });
   function remaining() {
     if (!timed) return;
     const ms = Math.ceil(deadline - performance.now());
@@ -85,10 +177,10 @@ export async function prove({
   const args = ['gate', ...scope, '--plan', plan, '--pin', pin, '--json'];
   if (result !== undefined) args.push('--result', result);
   const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
-  function gate(input, request) {
+  async function gate(input, request) {
     const extra = input ? ['--proof', '-'] : reviewPacket === true && result === undefined ? ['--review-packet'] : [];
-    const run = spawnSync(cli, [...args, ...extra], {
-      cwd, env, input, maxBuffer: 8 * MiB, timeout: remaining(), killSignal: 'SIGKILL',
+    const run = await runCli(cli, [...args, ...extra], {
+      cwd, env, input, maxBuffer: 8 * MiB, timeout: remaining(),
     });
     if (run.error) throw run.error;
     if (run.signal || ![0, 3].includes(run.status)) throw Error(run.stderr?.toString() || 'Gate failed');
@@ -108,7 +200,7 @@ export async function prove({
     remaining();
     return report;
   }
-  const request = gate();
+  const request = await gate();
   const { files, blobs, probes, planId, evidenceId, from, to, baseTip, reviewStatus } = request;
   const staged = scope.includes('--staged');
   const oid = id => typeof id === 'string' && id.length === pin.length && /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(id);
@@ -170,7 +262,7 @@ export async function prove({
     rows.push(row);
   }
   for (const id of ids) append(proof.observations, { id, before: before[id], after: after[id] });
-  const normalized = new Map();
+  const drop = new Map();
   const omit = new Map();
   for (const [probe, task] of probes.entries()) {
     const smaller = new Map(candidate);
@@ -179,21 +271,12 @@ export async function prove({
       if (!omit.has(path)) omit.set(path, omissions(baseline.get(path), candidate.get(path)));
       smaller.set(path, omit.get(path)(task));
     } else if (task.kind === 'drop_key') {
-      // Keep numeric tokens exact: a redundant alias can mask rounding on the
-      // control trial, making it look necessary only after the alias is removed.
       const path = files[task.file];
-      if (!normalized.has(path)) {
-        const config = JSON.parse(candidate.get(path), (_, value, context) =>
-          typeof value === 'number' ? JSON.rawJSON(context.source) : value);
-        smaller.set(path, JSON.stringify(config));
-        const control = await observe(new Map(smaller));
-        if (ids.some(id => control[id] !== after[id])) throw Error('JSON normalization affected behavior');
-        normalized.set(path, config);
+      if (!drop.has(path)) {
+        const keys = probes.filter(p => p.kind === 'drop_key' && p.file === task.file).map(p => p.key);
+        drop.set(path, keyOmissions(candidate.get(path), new Set(keys)));
       }
-      const config = { ...normalized.get(path) };
-      if (!Object.hasOwn(config, task.key)) throw Error('Missing selected JSON key');
-      delete config[task.key];
-      smaller.set(path, JSON.stringify(config));
+      smaller.set(path, drop.get(path)(task.key));
     } else {
       if (!alternative) continue; // missing reduction stays blocked
       // Only a trusted callback can supply the specific smaller variant. Never eval a suggestion.

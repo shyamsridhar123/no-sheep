@@ -12,7 +12,7 @@ Apply the four questions in [the vision issue](https://github.com/shyamsridhar12
 
 ## Developer tool
 
-[ADR-002](docs/adr/002-developer-tool.md) was **accepted on December 16, 2026**. NS-501–513 are local issue IDs, not GitHub numbers. Build and verify the P0 slices in this order. In this local queue a check means development evidence, not release or GitHub sign-off. See the [checkpoint proof](CHANGELOG.md#developer-workflow-checkpoint). [NS-104](#ns-104) applies throughout.
+[ADR-002](docs/adr/002-developer-tool.md) was **accepted on December 16, 2026**. NS-501–515 are local issue IDs, not GitHub numbers. Build and verify the P0 slices in this order. In this local queue a check means development evidence, not release or GitHub sign-off. See the [checkpoint proof](CHANGELOG.md#developer-workflow-checkpoint). [NS-104](#ns-104) applies throughout.
 
 | Priority | Developer outcome | Depends on | Local work |
 | --- | --- | --- | --- |
@@ -28,6 +28,8 @@ Apply the four questions in [the vision issue](https://github.com/shyamsridhar12
 | P1 | Verify portable development archives and upgrades | NS-505, NS-507 | [NS-510](#ns-510) |
 | P0 local | Enforce proof on a selected change | NS-502–504, NS-508, NS-104 | [NS-512](#ns-512) |
 | P0 local | Rehearse a repository-controlled PDD check | NS-512, [ADR-004](docs/adr/004-protected-pdd-enforcement.md) | [NS-513](#ns-513) |
+| P0 local | Supervise the complete PDD attempt | NS-513 | [NS-514](#ns-514) |
+| P0 activation | Require fresh evidence on `main` | NS-514, owner authorization | [NS-515](#ns-515) |
 | P0 release | Reconcile release evidence | NS-506, NS-509, NS-510, #7–9, #12 | [NS-511](#ns-511) |
 
 <a id="ns-501"></a>
@@ -147,6 +149,28 @@ For unattended changes, a repository owner needs fresh measurements, not an auth
 
 **PDD proof:** [Compare the runner](CONTRIBUTING.md#protected-pdd) with NS-512 in disposable repositories. Keep the mapping that preserves v1 label `AB`; reject an unused cache key. For a valid change with no questions, omit review: block when required, not when optional. Reject a changed plan, CLI, harness or review, a moved base or head and a missing job. A failed or timed-out `confirm` must block even after `check` succeeds.
 
+<a id="ns-514"></a>
+
+### NS-514 · P0 · Supervise a local attempt end to end
+
+At `22c086b` the operator had to carry job identity, process status and completion between two commands. A valid-looking file alone does not prove a successful process exit.
+
+- [x] The owner runs the [supervisor](scripts/supervise.mjs) once with the freeze pin and exact tips. Record a fresh private completion only after a clean check exit and exact response. Never overwrite a completed attempt.
+- [x] Recheck live tips and owner inputs, confirm that job with fresh trials, and expose only the disposition and failing obligation/location. No target execution, retry, branch mutation or merge.
+- [x] Reject a delayed local confirmation after a newer check registers, including a blocked attempt followed by restoration of the exact prior review. Never use completion order as proof of freshness.
+
+**PDD proof:** Compare against the [manual handoff](CONTRIBUTING.md#protected-pdd) in disposable repositories. Keep the v1 mapping, reject a redundant key, and stop on missing review, changed review, same-tree head movement, malformed success, failed exit or a damaged receipt.
+
+<a id="ns-515"></a>
+
+### NS-515 · P0 · Activate a mandatory exact-revision check
+
+This is a separate [ADR-004](docs/adr/004-protected-pdd-enforcement.md) owner decision, not a consequence of NS-514 passing. Use the [activation checks](CONTRIBUTING.md#ns-515) before making a hosted check mandatory.
+
+- [ ] Authorize the hosted runner and a dedicated check publisher outside author control. Bind repository, PR, base, head and the owner's current policy, job and reviewer decision. Never expose raw evidence. Prove the publisher on an isolated test branch before enforcing on `main`.
+- [ ] Authorize branch settings separately. Preserve existing verification and independent maintainer review. Establish an eligible independent reviewer, record prior settings and rehearse outage recovery without bypassing proof.
+- [ ] Demonstrate at the actual merge boundary that missing, failed, skipped, wrong-source or stale checks block. A moved base or a withdrawn decision on an unchanged head must invalidate green; a delayed earlier job cannot restore it. Demonstrate a valid reviewed change remains eligible. Do not automate the merge.
+
 ## Delivery and marketing north star
 
 [Bright Factory Framework (BFF)](https://aiappsgbb.github.io/bff/) gives a visitor something to try before asking them to read the framework. A rule index alone cannot show why the same line is waste in one change and necessary in another. Borrow the path from example to action, not the autonomy levels.
@@ -182,7 +206,7 @@ The manual P0 work alone does not deliver the executable product. P1 extends cov
 
 ## ADR-001 · Tooling and documentation
 
-[Decision in #13](https://github.com/shyamsridhar123/no-sheep/issues/13) · Accepted for planning. Rust and Node are for contributors building tools, not for people using the brief or opening the offline explorer.
+[Decision in #13](https://github.com/shyamsridhar123/no-sheep/issues/13) · Originally accepted for planning. **Approved for contributor implementation on December 17, 2026.** Rust and Node are for contributors building tools, not for people using the brief or opening the offline explorer.
 
 - Author rules, structured examples and references once in the [JSON catalog](anti-slop-catalog.json). Use stable IDs across the Rust CLI, static site and standalone HTML.
 - Build static Astro and Starlight pages with MDX, reusing the Markdown guide and portable instructions. Limit Astro Islands to interactive controls.
@@ -529,8 +553,9 @@ Checks here record local implementation, not sign-off. See [how to rehearse the 
 
 ### NS-604 · P2 · Draft and test the launch message
 
-- [ ] Draft a README introduction, social link preview (title, description and annotated diff) and short announcement. Point authors to **Try it on a change** and team leads to **Present**. Explain why keeping code can be the right outcome.
-- [ ] Label worked examples and candidate rules as such. Require reviewed [pilot decisions](#ns-302), denominators and limitations for any claim about savings or effectiveness.
+- [x] Draft a [README introduction](README.md), social link preview (title, description and annotated diff) and [short announcement](CONTRIBUTING.md#launch-draft--ns-604). Point authors to **Try it on a change** and team leads to **Present**. Explain why keeping code can be the right outcome.
+- [x] Label worked examples and candidate rules as such. Require reviewed [pilot decisions](#ns-302), denominators and limitations for any claim about savings or effectiveness.
+- [ ] Complete the uncoached local walkthrough below. Browser checks do not measure a reader's decision.
 
 **Required PDD acceptance** ([NS-104](#ns-104)) — Remove unsupported claims from a draft even when CI passes or simulated reviewers agree. Keep the example and its check useful without a performance claim.
 

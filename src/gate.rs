@@ -156,7 +156,7 @@ fn pin(plan: &[u8], precedent: &str, from: &str) -> Result<String, String> {
 pub fn plan(path: &Path) -> Result<(), String> {
     let bytes = review::input(path, "PDD plan")?;
     let spec = read_plan(&bytes)?;
-    let baseline = change::select(None, false)?;
+    let baseline = change::select(&change::tips(None)?, false)?;
     if baseline.from == "empty" || !baseline.files.is_empty() {
         return Err("plan against a committed HEAD before staging changes".into());
     }
@@ -334,13 +334,10 @@ impl Gate<'_> {
             Some(path) => Some(review::input(path, "proof")?),
             None => None,
         };
-        let response = selection
-            .result
-            .map(|path| review::input(path, "review result"))
-            .transpose()?;
+        let response = selection.read_result()?;
         let bytes = review::input(self.plan, "PDD plan")?;
         let spec = read_plan(&bytes)?;
-        let (packet, change, _) = selection.collect(Some(&spec.intent))?;
+        let (packet, change, selected) = selection.collect(Some(&spec.intent))?;
         if pin(&bytes, &spec.precedent, &change.from)? != self.pin {
             return Err("plan pin does not match the selected baseline, catalog or plan".into());
         }
@@ -388,6 +385,9 @@ impl Gate<'_> {
         } else if !change.files.is_empty() {
             blockers.push(json!({"code":"missing_proof"}));
         }
+        // Precedent and probe lookups follow collection. Blockers and review
+        // packets must refer to the same selection just as a pass must.
+        selection.recheck(&selected)?;
         let satisfied = blockers.is_empty();
         let status = if satisfied { "satisfied" } else { "blocked" };
         if selection.json {

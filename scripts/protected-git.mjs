@@ -68,6 +68,28 @@ function tips(dir, baseRef, checkRef) {
   return { base, head };
 }
 
+// The supervisor can reclaim a stopped controller's views and trial directories
+// using the same ownership check as a single Git selection.
+export function scratch(repo) {
+  const temp = realpathSync.native(tmpdir());
+  if (!outside(repo, temp) || /[\r\n]/.test(repo)) {
+    throw Error('Expected a separate temporary directory and literal Git path');
+  }
+  const root = mkdtempSync(join(temp, 'no-sheep-protected-'));
+  const owned = lstatSync(root);
+  let closed = false;
+  function close() {
+    if (closed) return;
+    const current = lstatSync(root);
+    if (relative(root, realpathSync.native(root)) || current.dev !== owned.dev || current.ino !== owned.ino) {
+      throw Error('Refusing to remove a replaced temporary directory');
+    }
+    rmSync(root, { recursive: true, force: true, maxRetries: 3 });
+    closed = true;
+  }
+  return { root, close, get closed() { return closed; } };
+}
+
 export function selection(repo, baseRef, base, head, timeoutMs) {
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 2 ** 31 - 1) {
     throw new RangeError('timeoutMs must be an integer from 1 to 2147483647');
@@ -84,24 +106,10 @@ export function selection(repo, baseRef, base, head, timeoutMs) {
     throw Error('Expected an absolute worktree root');
   }
   repo = realpathSync.native(repo);
-  const temp = realpathSync.native(tmpdir());
-  if (!outside(repo, temp) || /[\r\n]/.test(repo)) {
-    throw Error('Expected a separate temporary directory and literal Git path');
-  }
   const exe = trustedGit(repo);
-  const root = mkdtempSync(join(temp, 'no-sheep-protected-'));
+  const work = scratch(repo);
+  const { root, close } = work;
   const cwd = join(root, 'view'), tmp = join(root, 'tmp');
-  const owned = lstatSync(root);
-  let closed = false;
-  function close() {
-    if (closed) return;
-    const current = lstatSync(root);
-    if (relative(root, realpathSync.native(root)) || current.dev !== owned.dev || current.ino !== owned.ino) {
-      throw Error('Refusing to remove a replaced temporary directory');
-    }
-    rmSync(root, { recursive: true, force: true, maxRetries: 3 });
-    closed = true;
-  }
   try {
     // The staged diff used by plan needs scratch space outside the worktree.
     mkdirSync(cwd, { mode: 0o700 });
@@ -127,7 +135,7 @@ export function selection(repo, baseRef, base, head, timeoutMs) {
       if (checked.has(name)) return;
       // The controller samples tips again after cleanup. Never launch a command
       // then; an unfamiliar symbolic HEAD requires a new selection.
-      if (closed) throw Error('Git HEAD ref changed');
+      if (work.closed) throw Error('Git HEAD ref changed');
       if (typeof name !== 'string' || !/^refs\/(heads|remotes)\//.test(name)) {
         throw Error('Expected a qualified base or HEAD ref');
       }

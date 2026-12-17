@@ -1,4 +1,5 @@
 import { checkoutRoot, clean } from './checkout.mjs';
+import { isMain } from './entry.mjs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
@@ -133,7 +134,7 @@ function main() {
   }
 }
 
-if (import.meta.main) {
+if (isMain(import.meta)) {
   try { main(); }
   catch (error) {
     console.error(error.message);

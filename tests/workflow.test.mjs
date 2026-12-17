@@ -1,10 +1,11 @@
 import test from 'node:test';
-import { prove } from '../examples/pdd.mjs';
+import { prove, runCli } from '../examples/pdd.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { setTimeout as wait } from 'node:timers/promises';
 
 // Verification pins Cargo's host even when build.target is configured. Standalone tests use a normal release build.
 const target = process.env.NO_SHEEP_VERIFY === '1'
@@ -207,6 +208,33 @@ for (const base of [null, '[]']) {
   });
 }
 
+test('NS-512: first, middle and last JSON probes preserve the other members verbatim', async t => {
+  const { cwd, env, run, git, write } = fixture(t);
+  const path = 'options.json', plan = '.git/options-plan.json';
+  const kept = String.raw`"rows" : [{"id":9007199254740993,"id":3e4},"},\"[,\\"], "2":-0`;
+  const members = [String.raw`"\u0061": {"a":[1,2]}`, kept, '"":false', '"title":"New"', '"__proto__":null'];
+  const source = list => ` {${list.join(',\n  ')}}\n`;
+  write(path, source([kept, '"title":"Old"']));
+  git('add', path);
+  git('commit', '-qm', 'Display options');
+  write(plan, JSON.stringify({ version: 1, precedent: path, intent: 'Retitle the rows.',
+    files: [{ path, why: 'Display options' }], checks: [
+      { id: 'title', before: 'Old', expected: 'New' }, { id: 'rows', before: '2', expected: '2' },
+    ] }));
+  const pin = run(cli, ['plan', plan]).trim();
+  write(path, source(members));
+  git('add', path);
+  const seen = [];
+  const report = await prove({ cli, cwd, env, plan, pin, scope: ['--staged'] }, files => {
+    const raw = files.get(path);
+    seen.push(raw);
+    const { title, rows } = JSON.parse(raw);
+    return { title, rows: String(rows.length) };
+  });
+  assert.deepEqual(report.probes.map(p => p.key), ['', '__proto__', 'a']);
+  assert.deepEqual(seen.slice(2), [2, 4, 0].map(i => source(members.toSpliced(i, 1))));
+});
+
 test('NS-512: a required documentation example needs both a keep decision and an observed counterexample', async t => {
   const { cwd, env, run, git, write } = fixture(t);
   const path = 'sample.js';
@@ -337,6 +365,61 @@ test('NS-513: inspect the exact request before measuring and the generated proof
     elapsed += options.timeoutMs - 1;
     return new Promise(() => {});
   }), { code: 'ETIMEDOUT' });
+});
+
+test('NS-513: timed-out plan and gate commands stop the Git processes they started', async t => {
+  const { cwd, write } = fixture(t);
+  const tools = realpathSync.native(mkdtempSync(join(tmpdir(), 'no-sheep-slow-git-')));
+  t.after(() => {
+    assert.equal(realpathSync.native(tools), tools);
+    rmSync(tools, { recursive: true, force: true, maxRetries: 3 });
+  });
+  // A trusted stand-in outside the fixture records whether it outlived the CLI.
+  const git = join(tools, process.platform === 'win32' ? 'git.exe' : 'git');
+  execFileSync('rustc', ['-', '-o', git], { cwd: tools, input: `
+    fn main() {
+      let exe = std::env::current_exe().unwrap();
+      let dir = exe.parent().unwrap();
+      let phase = std::env::var("PHASE").unwrap();
+      std::fs::write(dir.join(format!("{phase}.started")), b"1").unwrap();
+      std::thread::sleep(std::time::Duration::from_millis(2000));
+      std::fs::write(dir.join(format!("{phase}.survived")), b"1").unwrap();
+    }` });
+  const plan = '.git/plan.json';
+  write(plan, JSON.stringify({ version: 1, intent: 'Display a new title.', precedent: 'a',
+    files: [{ path: 'a', why: 'Title' }], checks: [
+      { id: 'title', before: 'A', expected: 'B' }, { id: 'length', before: '1', expected: '1' },
+    ] }));
+  const env = phase => ({ PATH: tools, SystemRoot: process.env.SystemRoot, PHASE: phase });
+  const pin = '0'.repeat(40);
+  const runs = {
+    gate: prove({ cli, cwd, env: env('gate'), plan, pin, scope: ['--base', pin], timeoutMs: 1000 },
+      () => assert.fail('timed-out selection must not measure')),
+    plan: runCli(cli, ['plan', plan], { cwd, env: env('plan'), maxBuffer: 1024, timeout: 1000 }),
+  };
+  if (process.platform !== 'win32') {
+    // The leader exits immediately. Only Git keeps its stdout pipe open.
+    const exit = `require('node:child_process').spawn('git', [], { stdio: ['ignore', 'inherit', 'ignore'] }).unref();`;
+    runs.exited = runCli(process.execPath, ['-e', exit], { cwd, env: env('exited'), maxBuffer: 1024, timeout: 1000 });
+  }
+  await Promise.all(Object.values(runs).map(run => assert.rejects(run, { code: 'ETIMEDOUT' })));
+  await wait(2200);
+  for (const phase of Object.keys(runs)) {
+    assert.ok(existsSync(join(tools, `${phase}.started`)), phase);
+    assert.ok(!existsSync(join(tools, `${phase}.survived`)), `${phase}: Git continued after timeout`);
+  }
+});
+
+test('NS-513: timed CLI capture never accepts truncated output', async t => {
+  const { cwd, env } = fixture(t);
+  const run = (pipe, size) => runCli(process.execPath,
+    ['-e', `process.${pipe}.write(Buffer.alloc(${size}))`], { cwd, env, timeout: 5000, maxBuffer: 1024 });
+  for (const pipe of ['stdout', 'stderr']) {
+    const exact = await run(pipe, 1024);
+    assert.equal(exact.status, 0);
+    assert.deepEqual(exact[pipe], Buffer.alloc(1024));
+    for (const size of [1025, 65536]) await assert.rejects(run(pipe, size), /output exceeded/);
+  }
 });
 
 test('NS-513: timed trials bound both snapshots and stop before accumulating oversized reductions', async t => {
