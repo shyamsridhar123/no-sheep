@@ -104,6 +104,12 @@ for (const fail of ['', 'verification']) {
       assert.ok(call.input.includes(snapshot));
       assert.match(call.input, /ADR-003 is accepted only for experimental v0.1.0 pilot evidence/);
       assert.doesNotMatch(call.input, /ADR-003 only as a proposal/);
+      assert.match(call.input, /^Assess NS-501 through NS-512:/m);
+      assert.match(call.input, /^ADR-004 is accepted as a design, not an active protected check\./m);
+      assert.ok(call.input.includes('docs/adr/004-protected-pdd-enforcement.md:1 Source'));
+      for (const path of ['examples/pdd.mjs', 'tests/review/gate.rs']) {
+        assert.equal(call.input.includes(`${path}:1 Source`), role !== 'release');
+      }
       assert.ok(call.input.includes('README.md:1 Committed text\nREADME.md:2 [embedded data omitted]'));
       assert.equal(call.input.includes('src/lib.rs:1 Source'), role !== 'release');
       assert.equal(call.input.includes('docs/adr/003-experimental-agent-review.md:1 Source'), role !== 'verification');

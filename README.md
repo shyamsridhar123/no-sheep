@@ -35,6 +35,8 @@ no-sheep gate --staged --plan ../plan.json --pin $pin --json
 
 Have your test process submit measurements with `--proof -` and stop on **any nonzero exit**. The [optional Node adapter](examples/pdd.mjs) does the selection, in-memory trials and resubmission for a caller-supplied measurement function. The Rust CLI never executes project code or installs hooks. Satisfying the plan is not a review verdict, merge approval or proof of untested behavior.
 
+**This is a local gate.** An author who controls the harness can supply invented results or skip the check. [ADR-004](docs/adr/004-protected-pdd-enforcement.md) defines how to move those controls outside the author’s reach. That protected runner is not enabled.
+
 ### Try one review
 
 Use `--staged` to review the index against HEAD. For committed changes since the common ancestor with local `main`, use `--base main` instead (requires full history and Git with `--attr-source`). In the [order history example](anti-slop-field-guide.md#review), keep the formatter. Remove a history write on render, keep it once on open if required, or ask when the contract is unclear.

@@ -1,12 +1,12 @@
 # ADR-004 · Protected PDD enforcement for unattended changes
 
-**Proposed · not accepted.** This decision concerns enforcement outside the existing read-only CLI. It does not change [ADR-002](002-developer-tool.md), [ADR-003](003-experimental-agent-review.md), branch settings or release authority.
+**Accepted · December 16, 2026.** The maintainer approved the design and local validation in disposable repositories. Hosted execution and branch protection changes require separate authorization. This decision does not change [ADR-002](002-developer-tool.md), [ADR-003](003-experimental-agent-review.md), merge policy or release authority.
 
 ## Context
 
 [NS-512](../../BACKLOG.md#ns-512) lets a trusted caller test whether smaller variants still meet a pinned plan. Its exit code can stop that caller, not another process. A patch author who also controls the plan, binary or observation producer can invent a passing run. `review` exit 0 is intentionally not a gate.
 
-## Proposed decision
+## Decision
 
 For repositories that explicitly opt in, put the following controls outside the implementation agent’s write access:
 
@@ -21,4 +21,4 @@ Local `gate` needs no new permissions but can be skipped. A Git hook is bypassab
 
 ## Migration, verification and rollback
 
-After explicit acceptance, test in a disposable repository before any separate approval for hosted execution or branch settings. Compare local and protected outcomes. Challenge the runner with an edited plan, changed harness, stale head, missing job, swallowed test failure, redundant configuration, and a necessary compatibility branch. Require the same input identity at merge time. Preserve independent maintainer review and release checks. To roll back, pause automated changes, restore prior protection settings with owner authorization and return to explicit local review; do not reinterpret missing results as successes.
+Test in a disposable repository before requesting hosted execution or branch settings. Compare local and protected outcomes. Challenge the runner with an edited plan, changed harness, stale head, missing job, swallowed test failure, redundant configuration, and a necessary compatibility branch. Require the same input identity at merge time. Preserve independent maintainer review and release checks. To roll back, pause automated changes, restore prior protection settings with owner authorization and return to explicit local review; do not reinterpret missing results as successes.

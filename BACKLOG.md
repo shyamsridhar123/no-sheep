@@ -132,7 +132,7 @@ An author or test runner needs a stop signal, not another prompt. At `a5e6174`, 
 - [x] Pin the requested outcome, tracked precedent, justified paths, discriminating counterexample and preserved behavior before staging. Bind subsequent proof to that plan and the existing NS-502–504 selection.
 - [x] Require actual baseline and candidate observations from the caller’s trusted harness. Challenge each independent edit and each NS-508 alternative. Block incomplete, stale, contradicted, out-of-scope and unnecessary changes without changing `review` or claiming approval.
 
-**PDD proof:** [Run the gate](CONTRIBUTING.md#pdd-gate) in disposable repos. Format totals without changing history. Reject a lost history write, an unrelated edit that survives all checks, a generic clean verdict with an open question and replay after restaging. Keep a necessary change. No project execution, hooks, new permissions, automated edits, hosted gate or release decision under [ADR-002](docs/adr/002-developer-tool.md). [ADR-004](docs/adr/004-protected-pdd-enforcement.md) proposes protected enforcement separately.
+**PDD proof:** [Run the gate](CONTRIBUTING.md#pdd-gate) in disposable repos. Format totals without changing history. Reject a lost history write, an unrelated edit that survives all checks, a generic clean verdict with an open question and replay after restaging. Keep a necessary change. No project execution, hooks, new permissions, automated edits, hosted gate or release decision under [ADR-002](docs/adr/002-developer-tool.md). [ADR-004](docs/adr/004-protected-pdd-enforcement.md) is accepted for local validation of a protected runner, not hosted enforcement.
 
 ## Delivery and marketing north star
 
