@@ -337,7 +337,7 @@ impl Gate<'_> {
         let response = selection.read_result()?;
         let bytes = review::input(self.plan, "PDD plan")?;
         let spec = read_plan(&bytes)?;
-        let (packet, change, _) = selection.collect(Some(&spec.intent))?;
+        let (packet, change, selected) = selection.collect(Some(&spec.intent))?;
         if pin(&bytes, &spec.precedent, &change.from)? != self.pin {
             return Err("plan pin does not match the selected baseline, catalog or plan".into());
         }
@@ -386,6 +386,11 @@ impl Gate<'_> {
             blockers.push(json!({"code":"missing_proof"}));
         }
         let satisfied = blockers.is_empty();
+        // The precedent and probe lookups run after packet collection. Do not
+        // return a pass for a selection that changed during those Git calls.
+        if satisfied {
+            selection.recheck(&selected)?;
+        }
         let status = if satisfied { "satisfied" } else { "blocked" };
         if selection.json {
             // Reuse the exact selected packet. Another checkout's diff preferences

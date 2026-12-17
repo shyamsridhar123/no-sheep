@@ -33,6 +33,10 @@ fn main() {
                 if next.exists() { fs::rename(next, dir.join("repo").join(path)).unwrap(); }
             }
         }
+        // The gate looks up the pinned precedent after building the packet.
+        if env::args_os().last().is_some_and(|arg| arg == ":(top,literal)order.txt") && dir.join("restage").exists() {
+            fs::rename(dir.join("restage"), dir.join("repo/.git/index")).unwrap();
+        }
         let status = Command::new(env!("REAL_GIT")).args(env::args_os().skip(1)).status().unwrap();
         process::exit(status.code().unwrap_or(1));
     }
@@ -305,6 +309,48 @@ fn ns504_rejects_selection_drift_while_hashing_the_packet() {
     fs::write(repo.0.join("repo/result.json"), reply(&staged)).unwrap();
     repo.stage("another edit\n", "late/.git/index");
     repo.review(&FILE_REVIEW, None, 1);
+}
+
+#[test]
+fn ns512_rejects_restaging_during_precedent_lookup() {
+    let repo = committed();
+    let plan = json!({"version":1,"intent":INTENT,"precedent":"order.txt",
+        "files":[{"path":"order.txt","why":"Show the total"}],
+        "checks":[{"id":"total","before":"absent","expected":"visible"},
+                  {"id":"history","before":"once","expected":"once"}]});
+    fs::write(repo.0.join("repo/plan.json"), plan.to_string()).unwrap();
+    let pin = repo
+        .command(CLI)
+        .args(["plan", "plan.json"])
+        .output()
+        .unwrap();
+    assert!(pin.status.success());
+    let pin = String::from_utf8(pin.stdout).unwrap();
+    repo.stage(
+        "showTotal(order.total)\nsaveRecentOrder(order.id)\n",
+        "repo/.git/index",
+    );
+    let packet = repo.review(&["--intent", INTENT], None, 0);
+    let proof = json!({"version":1,"planId":pin.trim(),"evidenceId":packet["evidenceId"],
+        "observations":[{"id":"total","before":"absent","after":"visible"},
+                        {"id":"history","before":"once","after":"once"}],"reductions":[]});
+    fs::write(repo.0.join("repo/proof.json"), proof.to_string()).unwrap();
+    let mut gate = repo.command(CLI);
+    gate.args(["gate", "--staged", "--json", "--plan", "plan.json"])
+        .args(["--pin", pin.trim(), "--proof", "proof.json"]);
+    let current = gate.output().unwrap();
+    assert!(current.status.success());
+    assert_eq!(
+        serde_json::from_slice::<Value>(&current.stdout).unwrap()["status"],
+        "satisfied"
+    );
+
+    repo.stage("different change\n", "restage");
+    let changed = gate.output().unwrap();
+    assert!(!repo.0.join("restage").exists());
+    assert_eq!(changed.status.code(), Some(1));
+    assert!(changed.stdout.is_empty());
+    assert!(String::from_utf8_lossy(&changed.stderr).contains("index changed"));
 }
 
 #[test]
