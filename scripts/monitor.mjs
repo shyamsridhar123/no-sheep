@@ -62,7 +62,7 @@ async function review([name, assignment]) {
   const files = ['BACKLOG.md','CONTRIBUTING.md','CHANGELOG.md','docs/adr/002-developer-tool.md','docs/adr/004-protected-pdd-enforcement.md',
     'no-sheep-agent.md','README.md','AGENTS.md','scripts/checkout.mjs','scripts/verify.mjs','scripts/build-plan.mjs','tests/build.test.mjs','tests/workflow.test.mjs',
     'docs/release/0.1.0-readiness.md','.github/workflows/pr-evidence.yml','scripts/pr-evidence.mjs',
-    'scripts/package.mjs','tests/package.test.mjs','.github/workflows/verify.yml','scripts/monitor.mjs','package.json','Cargo.toml'];
+    'scripts/entry.mjs','scripts/package.mjs','tests/package.test.mjs','.github/workflows/verify.yml','scripts/monitor.mjs','package.json','Cargo.toml'];
   if (name !== 'verification') files.push('docs/adr/003-experimental-agent-review.md');
   if (name === 'release') files.push('PILOT.md');
   else files.push(...rustFiles, 'examples/pdd.mjs','tests/review/gate.rs','tests/revision.test.mjs','tests/monitor.test.mjs','tests/pr-evidence.test.mjs',

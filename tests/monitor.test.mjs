@@ -107,6 +107,7 @@ for (const fail of ['', 'verification']) {
       assert.match(call.input, /^Assess NS-501 through NS-515:/m);
       assert.match(call.input, /^ADR-004 permits local validation, not hosted protection\./m);
       assert.ok(call.input.includes('docs/adr/004-protected-pdd-enforcement.md:1 Source'));
+      assert.ok(call.input.includes('scripts/entry.mjs:1 Source'));
       for (const path of ['examples/pdd.mjs', 'tests/review/gate.rs', 'scripts/protect.mjs','scripts/supervise.mjs','tests/supervise.test.mjs', 'scripts/protected-git.mjs',
         'scripts/measure.mjs', 'tests/protect.test.mjs', 'tests/protected-git.test.mjs', 'tests/measure.test.mjs']) {
         assert.equal(call.input.includes(`${path}:1 Source`), role !== 'release');

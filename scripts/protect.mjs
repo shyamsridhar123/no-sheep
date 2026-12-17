@@ -5,6 +5,7 @@ import { lstatSync, readFileSync, realpathSync, renameSync, writeFileSync } from
 import { tmpdir } from 'node:os';
 import { isAbsolute, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isMain } from './entry.mjs';
 
 const binary = process.platform === 'win32' ? 'no-sheep.exe' : 'no-sheep';
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -40,7 +41,9 @@ export function read(file, limit = 1024 * 1024, optional = false) {
 // Retain the original policy pin separately. Hash the whole installed controller,
 // not just the harness or the catalog embedded in the CLI. Never load a branch copy.
 function inputs(repo, owner) {
-  const tools = ['./protect.mjs', './protected-git.mjs', './measure.mjs', '../examples/pdd.mjs', './supervise.mjs'].map(name => {
+  const tools = [
+    './protect.mjs', './protected-git.mjs', './measure.mjs', '../examples/pdd.mjs', './supervise.mjs', './entry.mjs',
+  ].map(name => {
     const path = fileURLToPath(new URL(name, import.meta.url));
     outside(repo, path);
     return hash(read(path));
@@ -293,4 +296,4 @@ export async function execute(command) {
   console.log(typeof result === 'string' ? result : JSON.stringify(result));
 }
 
-if (import.meta.main) await execute(main);
+if (isMain(import.meta)) await execute(main);

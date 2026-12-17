@@ -4,6 +4,7 @@
 
 Target: **v0.1.0**. Development build only; no tag or published bundle.
 
+- The protected controller, supervisor and development packager now run on Node 24.0 and 24.1 instead of silently exiting with success (NS-510, NS-513–514).
 - Timed `plan` and `gate` runs now request termination of the CLI's process tree, not just the CLI. A timeout or oversized output still blocks the attempt (NS-513).
 - JSON key trials now remove the selected member directly from the source. This avoids a normalization trial per object and prevents a redundant alias masking a nested duplicate key from passing proof (NS-512–513).
 - An out-of-scope edit that also raises a review question now goes back to the author with the path, rather than asking the owner for a review packet that was never issued (NS-513).

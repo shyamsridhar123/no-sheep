@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { linkSync, mkdtempSync, readFileSync, realpathSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { isMain } from '../scripts/entry.mjs';
 import { completed, outcome } from '../scripts/supervise.mjs';
 
 const pass = { status: 0, signal: null, stdout: Buffer.from('{"status":"satisfied"}\n'), stderr: Buffer.alloc(0) };
@@ -49,6 +50,13 @@ test('NS-514: completion never replaces an existing job or accepts malformed or 
   writeFileSync(file, bytes.replace('a', 'f'));
   assert.throws(() => completed(file));
   assert.equal(readFileSync(saved, 'utf8'), bytes);
+});
+
+test('NS-514: distinguish commands from imports even without import.meta.main', () => {
+  const { filename } = import.meta;
+  assert.equal(isMain({ filename }), true);
+  assert.equal(isMain({ filename: join(import.meta.dirname, '../scripts/protect.mjs') }), false);
+  assert.equal(isMain({ filename, main: false }), false);
 });
 
 test('NS-514: CI markers and extra arguments cannot start a local scheduler', () => {

@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { linkSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
+import { isMain } from './entry.mjs';
 import { blocked, execute, frozenInputs, installation, read, receiptSize, remaining, verifyAttempt } from './protect.mjs';
 import { selection } from './protected-git.mjs';
 
@@ -81,4 +82,4 @@ function supervise([dir, store, pin, base, head, ...extra]) {
   return phase('confirm', completed(file));
 }
 
-if (import.meta.main) await execute(supervise);
+if (isMain(import.meta)) await execute(supervise);
