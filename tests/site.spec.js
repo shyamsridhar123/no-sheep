@@ -422,6 +422,7 @@ test.describe('static reference',()=>{
       await expect(content).toContainText('When to stop');
       if (path === './pilot/') {
         await expect(content).toContainText('protocol, not a verdict');
+        await expect(content).toContainText('post-release research, not a prerequisite for experimental v0.1.0');
         await expect(content).toContainText('rehearsal tasks, not new pilot evidence');
         await expect(content).toContainText('20-minute limit per arm');
         await expect(content).not.toContainText('Second round · protocol before launch');

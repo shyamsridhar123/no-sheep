@@ -34,7 +34,7 @@ function fixture(t) {
   return { cwd, env, run, git, read, write };
 }
 
-test('NS-511: every bundled explanation identifies its candidate and protected exception', t => {
+test('NS-511: every CLI explanation identifies its candidate and protected exception', t => {
   const {run} = fixture(t);
   const {framework} = JSON.parse(readFileSync('anti-slop-catalog.json', 'utf8'));
   for (const rule of framework.rules) {
