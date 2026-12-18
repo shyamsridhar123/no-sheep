@@ -22,7 +22,6 @@
   --sl-color-accent:#379876;
   --sl-color-accent-high:#80f2bf;
   --sl-color-bg:#0a1115;
-  --hills:url('/pasture-night.png');
   --sl-color-bg-nav:var(--sl-color-bg);
   --sl-color-bg-sidebar:#0e161d;
   --sl-color-bg-inline-code:var(--sl-color-gray-6);
@@ -54,7 +53,6 @@
   --sl-color-accent:#05684f;
   --sl-color-accent-high:#075f4c;
   --sl-color-bg:#f9fcfd;
-  --hills:url('/pasture-day.png');
   --sl-color-bg-nav:#fff;
   --sl-color-bg-sidebar:#f1f6f8;
   --sl-color-text:#344652;

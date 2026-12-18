@@ -554,10 +554,16 @@ test('homepage references and preview', async ({page,baseURL}) => {
   const published = process.env.NO_SHEEP_PAGES_URL?.replace(/\/$/, '') ?? '';
   expect(image).toBe(published + '/order-preview.png');
   if (published) await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href',published + '/');
-  const response = await page.request.get('order-preview.png');
-  expect(response.headers()['content-type']).toContain('image/png');
-  const png = await response.body();
-  expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200,630]);
+  // The fence is centered in the valley and the jump uses ten 96px poses.
+  for (const [file, width, height] of [
+    ['order-preview.png', 1200, 630], ['sheep-jump.png', 960, 42],
+    ['pasture-day.png', 896, 180], ['pasture-night.png', 896, 180],
+  ]) {
+    const response = await page.request.get(file);
+    expect(response.headers()['content-type'], file).toContain('image/png');
+    const png = await response.body();
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)], file).toEqual([width, height]);
+  }
   for (const width of [1280,961,320]) {
     await page.setViewportSize({width,height:800});
     if (width === 320) await page.getByRole('button',{name:'Menu'}).click();

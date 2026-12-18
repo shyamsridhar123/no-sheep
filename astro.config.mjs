@@ -19,6 +19,9 @@ export default defineConfig({
       title: 'No-Sheep',
       favicon: '/sheep.svg',
       head: [
+        // Generated routes are not public files: Vite won't prefix their CSS URLs.
+        {tag: 'style', content: `:root{--hills:url("${base}pasture-night.png");--jump:url("${base}sheep-jump.png")}
+          :root[data-theme="light"]{--hills:url("${base}pasture-day.png")}`},
         {tag: 'meta', attrs: {property: 'og:image', content: (pages?.origin ?? '') + base + 'order-preview.png'}},
         {tag: 'meta', attrs: {property: 'og:image:alt', content: 'Display-only order diff: keep formatMoney on line 20 and remove the saveRecentOrder history write on line 21.'}},
       ],
