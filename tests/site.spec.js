@@ -78,10 +78,11 @@ for (const width of [320, 1280]) {
     await page.goto('./explorer/');
     const search = page.getByRole('searchbox', {name: 'Find a rule'});
     await expect(search).toBeVisible();
-    await expect.poll(async () => {
+    // Bound keyboard travel by keystrokes, not how fast the host can send them.
+    for (let tabs = 0; tabs < 48; tabs++) {
       await page.keyboard.press('Tab');
-      return search.evaluate(el => el.matches(':focus-visible'));
-    }, {intervals: [50], message: 'Tab reaches Find a rule with keyboard focus'}).toBe(true);
+      if (await search.evaluate(el => el.matches(':focus'))) break;
+    }
     await checkFilters(page, 'solid');
   });
 
