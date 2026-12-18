@@ -1,10 +1,25 @@
 # Changelog
 
+## Release gates
+
+The [backlog](BACKLOG.md#roadmap) owns detailed acceptance. These checks track release readiness, not issue closure. Record evidence against the candidate SHA before marking a gate complete.
+
+- [x] ADR-002 accepted for implementation on December 16, 2026, with a topic-branch push authorized separately from release.
+- [ ] Repeat [NS-501–506](BACKLOG.md#developer-tool) against the final release candidate. Development rehearsal is not release or pilot sign-off.
+- [x] Maintainer confirmed the P0 contract and workflows (#1–5, #14) on December 16, 2026.
+- [ ] Verify #15 → #11 → #16 → #17 in a clean checkout and reconcile the independent build reviews. Hosted checks run after the authorized branch push, before merge.
+- [x] ADR-003 accepted for one experimental v0.1.0 decision on December 16, 2026.
+- [ ] #7: obtain blinded human maintainer reviews and measured effort, **or** record explicit maintainer acceptance of a new [ADR-003 comparison](docs/adr/003-experimental-agent-review.md) for experimental v0.1.0 only. Never mark the human criterion met by agents.
+- [ ] #8: reconcile all twelve candidate rules against the [pilot rubric](PILOT.md), resolve harmful findings and synchronize every shipped view. No blanket keep decision.
+- [ ] #9: verify module-specific exceptions, nearby counterexamples and precedence after #8.
+- [ ] #12: verify clean enable → change → review → removal on both Codex and Claude Code, versioned archive contents, provenance, links and standalone offline use after #8, #9 and #11. Do not reuse an old local ZIP.
+- [ ] Release owner: record final version, exact SHA, clean build and evidence review, rollback plan and clearance for remote handoff. Recheck if the SHA changes.
+
 ## Unreleased
 
 Target: **v0.1.0**. Development build only; no tag or published bundle.
 
-- `npm run check:release` lists outstanding gates. Manual Pages publication now checks the same ten obligations, not just the number of checked lines (NS-511, NS-605). It still requires separate approval.
+- `npm run check:release` lists outstanding gates. Manual Pages publication now requires the same ten obligations directly below the changelog title, not just ten checked lines (NS-511, NS-605). It still requires separate approval.
 - Linux and Windows development archives now include the three optional research files linked by the guide and explorer, using the same file list as the static site (NS-510). The brief still works alone.
 - The local supervisor reserves cleanup time even on a shortened budget. If its watchdog fires first, it requests termination of the controller's process tree and removes the phase's temporary Git and measurement directories after the controller closes (NS-513–514).
 - The local supervisor rechecks the active job, tips and inputs before forwarding a blocked check's obligations or review request. Superseded feedback no longer directs work (NS-514).
@@ -46,21 +61,6 @@ Target: **v0.1.0**. Development build only; no tag or published bundle.
 - The offline explorer shows the field guide instead of inert controls until initialization succeeds (#11). PR parity now verifies the catalog against the event head (NS-507).
 - The tour skip link preserves the selected step and focuses its content without requiring JavaScript (NS-603).
 - Added [Pages project-path checks and a manual publishing workflow](CONTRIBUTING.md#github-pages--ns-605) (NS-605). PRs and pushes verify only. Publication still requires release-owner clearance.
-
-## Release gates
-
-The [backlog](BACKLOG.md#roadmap) owns detailed acceptance. These checks track release readiness, not issue closure. Record evidence against the candidate SHA before marking a gate complete.
-
-- [x] ADR-002 accepted for implementation on December 16, 2026, with a topic-branch push authorized separately from release.
-- [ ] Repeat [NS-501–506](BACKLOG.md#developer-tool) against the final release candidate. Development rehearsal is not release or pilot sign-off.
-- [x] Maintainer confirmed the P0 contract and workflows (#1–5, #14) on December 16, 2026.
-- [ ] Verify #15 → #11 → #16 → #17 in a clean checkout and reconcile the independent build reviews. Hosted checks run after the authorized branch push, before merge.
-- [x] ADR-003 accepted for one experimental v0.1.0 decision on December 16, 2026.
-- [ ] #7: obtain blinded human maintainer reviews and measured effort, **or** record explicit maintainer acceptance of a new [ADR-003 comparison](docs/adr/003-experimental-agent-review.md) for experimental v0.1.0 only. Never mark the human criterion met by agents.
-- [ ] #8: reconcile all twelve candidate rules against the [pilot rubric](PILOT.md), resolve harmful findings and synchronize every shipped view. No blanket keep decision.
-- [ ] #9: verify module-specific exceptions, nearby counterexamples and precedence after #8.
-- [ ] #12: verify clean enable → change → review → removal on both Codex and Claude Code, versioned archive contents, provenance, links and standalone offline use after #8, #9 and #11. Do not reuse an old local ZIP.
-- [ ] Release owner: record final version, exact SHA, clean build and evidence review, rollback plan and clearance for remote handoff. Recheck if the SHA changes.
 
 ## Local proof log · 2026-12-16
 

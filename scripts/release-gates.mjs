@@ -8,8 +8,10 @@ const sections = changelog.split(/^ {0,3}##[ \t]+Release[ \t]+gates(?:[ \t]+#+)?
 const checklist = sections[1]?.split(/^## /m, 1)[0].trim() ?? '';
 const normalized = checklist.replace(/^- \[x\] /gm, '- [ ] ');
 const gates = checklist.match(/^- \[[ x]\] .+$/gm) ?? [];
-if (sections.length !== 2 || gates.length !== 10 || createHash('sha256').update(normalized).digest('hex') !== expected) {
-  console.error('Missing, duplicate or changed v0.1.0 release checklist. Review CHANGELOG.md.');
+// Check before npm ci without parsing Markdown: no comment or fence can precede the gates.
+if (sections.length !== 2 || sections[0] !== '# Changelog\n\n' || gates.length !== 10 ||
+    createHash('sha256').update(normalized).digest('hex') !== expected) {
+  console.error('Missing, duplicate, misplaced or changed v0.1.0 release checklist. Keep it first in CHANGELOG.md.');
   process.exitCode = 1;
 } else {
   const open = gates.filter(line => line.startsWith('- [ ] '));

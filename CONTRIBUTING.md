@@ -258,7 +258,7 @@ npm run preview
 
 Open `http://127.0.0.1:4387/no-sheep/present/#keep`. Exit to the homepage, open the brief, try search and save the offline explorer. Stop the preview and unset `NO_SHEEP_PAGES_URL` to return to the root build. [Candidate CI](.github/workflows/verify.yml) checks both builds but publishes neither.
 
-Run `npm run check:release` locally to list open [release gates](CHANGELOG.md#release-gates). It exits nonzero for open gates or a missing, duplicate or changed checklist. The [Pages check](scripts/release-gates.mjs) pins the v0.1.0 section with check marks cleared. Record evidence outside the section; review any policy change and its pin together. This checks the record, not the evidence or authorization.
+Run `npm run check:release` locally to list open [release gates](CHANGELOG.md#release-gates). It exits nonzero for open gates or a missing, duplicate or changed checklist. The [Pages check](scripts/release-gates.mjs) pins the v0.1.0 section with check marks cleared. Keep `## Release gates` first, after `# Changelog` and one blank line, so a comment or code fence cannot hide it. Record evidence in later sections; review any policy change and its pin together. This checks the record, not the evidence or authorization.
 
 **Release owner only.** Require independent merge review, successful hosted verification, the [release gates](CHANGELOG.md#release-gates) and separate approval for public hosting. Record the version, full merged SHA, reviewed site contents and last known good revision. Do not expose a private repository to enable Pages. Check which source links require repository access. No bundle is linked: keep the brief available independently and never substitute a review artifact for a verified, matching release.
 

@@ -61,7 +61,13 @@ test('Pages requires the ten specific release gates, not ten checked lines', t =
     return run.stdout + run.stderr;
   }
   const complete = readFileSync('CHANGELOG.md', 'utf8').replaceAll('\r\n', '\n').replaceAll('- [ ] ', '- [x] ');
-  assert.match(check(complete.replaceAll('\n', '\r\n'), 0), /not release approval/i);
+  const notes = '\n<!-- unrelated note -->\n\n```sh\nnpm run check:release\n```\n';
+  assert.match(check((complete + notes).replaceAll('\n', '\r\n'), 0), /not release approval/i);
+  // Both delimiters are outside the pinned section.
+  for (const [open, close] of [['<!--', '-->'], ['```md', '```'], ['~~~~', '~~~~']]) {
+    const hidden = complete.replace('## Release gates', `${open}\n## Release gates`);
+    assert.match(check(`${hidden}\n${close}\n`, 1), /release checklist/i);
+  }
   const held = check(complete.replace('- [x] #7:', '- [ ] #7:'), 1);
   assert.match(held, /1 of 10 release gates open/);
   assert.match(held, /- \[ \] #7:/);
