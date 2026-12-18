@@ -29,11 +29,39 @@ test('drift fails without repair; refresh escapes literals and reaches a fixed p
   assert.equal(run('--check').status,0);
 });
 
+test('NS-101: the portable guide keeps the catalog decisions, mappings and exclusions', () => {
+  const {rules, patternExclusions} = JSON.parse(readFileSync('anti-slop-catalog.json','utf8')).framework;
+  const guide = readFileSync('anti-slop-field-guide.md','utf8').replaceAll('\r\n','\n');
+  const links = ids => ids.map(id => `[${id}](#${id.toLowerCase()})`).join(' · ');
+  for (const rule of rules) {
+    const section = guide.split(`<a id="${rule.id.toLowerCase()}"></a>`)[1]?.split('<a id=')[0];
+    assert.ok(section, rule.id);
+    for (const field of ['title','symptom','cause','prevention','remediation','context','reasoning']) {
+      assert.ok(section.includes(rule[field]), `${rule.id} ${field}`);
+    }
+    // The five unified recipes are reconstructed by the no-JS browser check.
+    if (!section.includes('```diff\n')) {
+      const examples = [...section.matchAll(/^```\w+\n([\s\S]*?)\n```$/gm)].map(match => match[1]);
+      assert.deepEqual(examples, [rule.before, rule.after], `${rule.id} examples`);
+    }
+    assert.equal(section.match(/^\*\*Keep it when justified\*\* +(.+)$/m)?.[1], rule.exception, `${rule.id} exception`);
+    assert.equal(section.match(/^Related patterns · (.+)$/m)?.[1], links(rule.patternIds), `${rule.id} patterns`);
+  }
+  const rows = guide.split('| Supporting patterns |')[1].split('**Integrity checks.**')[0]
+    .split('\n').filter(line => line.startsWith('| ['));
+  assert.deepEqual(rows, patternExclusions.map(({patternIds, reason}) => `| ${links(patternIds)} | ${reason} |`));
+});
+
 test('NS-511 provisional worksheet covers each catalog candidate once, without promoting it', () => {
   const read = path => readFileSync(path, 'utf8');
   const ids = JSON.parse(read('anti-slop-catalog.json')).framework.rules.map(rule => rule.id).sort();
   assert.deepEqual(ids, Array.from({length: 12}, (_, i) => `NS${String(i + 1).padStart(2, '0')}`));
   const guide = read('anti-slop-field-guide.md');
+  const candidates = read('no-sheep-agent.md').match(/^Candidate IDs: ([^.]+)/m)?.[1];
+  assert.deepEqual(candidates?.match(/\bNS\d+\b/g)?.sort(), [...ids].sort(), 'portable candidate IDs');
+  for (const file of ['README.md', 'anti-slop-field-guide.md']) {
+    assert.ok(read(file).includes('**Experimental — comparative effectiveness unverified.**'), file);
+  }
   const worksheet = read('docs/release/0.1.0-readiness.md');
   const rows = worksheet.split(/\r?\n/).filter(line => line.startsWith('| [NS'));
   const listed = rows.map(row => {

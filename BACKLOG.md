@@ -125,7 +125,7 @@ Apply the four questions in [the vision issue](https://github.com/shyamsridhar12
 - [ ] Obtain maintainer review of all twelve Hold rows for candidate-only use, harm, regressions and agreement across the catalog, brief, guide, CLI, site and offline explorer. Unresolved harm or regression blocks release.
 - [ ] Verify exceptions (#9) against those candidates. After candidate review, #9 and #11, verify both live clients and the fresh versioned user bundle (#12). Require the remaining [release gates](CHANGELOG.md#release-gates) and independent approval.
 
-**Evidence:** [Twelve-rule worksheet and named responsibilities](docs/release/0.1.0-readiness.md). Neither the interrupted comparison nor simulations satisfy [#7](#ns-301) or [#8](#ns-302). Both remain open for research after release.
+**Evidence:** [Twelve-rule worksheet and named responsibilities](docs/release/0.1.0-readiness.md). Neither the interrupted comparison nor simulations satisfy [#7](#ns-301) or [#8](#ns-302). Both remain open for research after release. [Candidate checks](CHANGELOG.md#backlog-reconciliation) do not promote a rule.
 
 **PDD proof:** Missing evidence is not zero failures. Verify the decision record against [the pilot](PILOT.md) and [release gates](CHANGELOG.md#release-gates); no automatic promotion.
 
@@ -208,7 +208,7 @@ Proof-Driven Development (PDD) is mandatory for every backlog item, including ne
 
 ## Roadmap
 
-**Execution order:** [Developer tool P0](#developer-tool) first. Milestones 1–5 mirror 16 GitHub delivery issues and their sign-off checklists. For experimental v0.1.0 only, use [NS-511](#ns-511) instead of waiting for milestone 3. See [local progress and release gates](CHANGELOG.md) and [contributor verification](CONTRIBUTING.md). Milestone 6 tracks development work, not new GitHub issues or v0.1.0 release gates. An open box is not a passing result.
+**Execution order:** [Developer tool P0](#developer-tool) first. Milestones 1–5 mirror 16 GitHub delivery issues. Checks record [development evidence](CHANGELOG.md#backlog-reconciliation), not GitHub closure or release sign-off. For experimental v0.1.0 only, use [NS-511](#ns-511) instead of waiting for milestone 3. See [local progress and release gates](CHANGELOG.md) and [contributor verification](CONTRIBUTING.md). Milestone 6 tracks development work, not new GitHub issues or v0.1.0 release gates. An open box is not a passing result.
 
 | Milestone | Outcome | Work |
 | --- | --- | --- |
@@ -243,9 +243,9 @@ The [rule contract](anti-slop-field-guide.md#contract) and [portable prompts](no
 
 Ambiguous rules invite blanket cleanup. Document the catalog fields, evidence needed to apply a rule, and the conditions for leaving code alone.
 
-- [ ] Map each of the 12 rules to its patterns and explain any patterns outside the initial rule set.
-- [ ] Provide one avoidable example and one justified exception for each rule, including the cost of applying it incorrectly.
-- [ ] Document how to add or retire a rule while preserving existing IDs.
+- [x] Map each of the 12 rules to its patterns and explain any patterns outside the initial rule set.
+- [x] Provide one avoidable example and one justified exception for each rule, including the cost of applying it incorrectly.
+- [x] Document how to add or retire a rule while preserving existing IDs.
 
 **Required PDD acceptance** ([#14](https://github.com/shyamsridhar123/no-sheep/issues/14), guided by [#13](https://github.com/shyamsridhar123/no-sheep/issues/13)) — Pair each rule with a wasteful change and a justified lookalike. Name the requirement that makes the difference and show what breaks if the justified code is removed.
 
@@ -259,9 +259,9 @@ Ambiguous rules invite blanket cleanup. Document the catalog fields, evidence ne
 
 An agent needs guidance at the point it chooses scope, abstractions, and dependencies. Turn the portable instructions into a short, reusable skill.
 
-- [ ] Provide a copyable entry point and a sample invocation that takes a request and repository context.
-- [ ] Show how the agent identifies the requested behavior, an existing local solution, and a smaller implementation before editing.
-- [ ] Demonstrate a small fix where the agent avoids adding a new extension point or package. Keep routine reasoning out of the generated diff.
+- [x] Provide a copyable entry point and a sample invocation that takes a request and repository context.
+- [x] Show how the agent identifies the requested behavior, an existing local solution, and a smaller implementation before editing.
+- [x] Demonstrate a small fix where the agent avoids adding a new extension point or package. Keep routine reasoning out of the generated diff.
 
 **Required PDD acceptance** ([#14](https://github.com/shyamsridhar123/no-sheep/issues/14), guided by [#13](https://github.com/shyamsridhar123/no-sheep/issues/13)) — Walk through intent, discovery, specification, counterexamples, justification, implementation, simplification and evidence. Show how the same instructions scale from a typo to a compatibility change and a critical retry.
 
@@ -275,9 +275,9 @@ An agent needs guidance at the point it chooses scope, abstractions, and depende
 
 Generic advice can duplicate an existing solution or introduce a second style.
 
-- [ ] Show how to locate comparable call sites, module ownership, and applicable repository instructions.
-- [ ] Include examples where local reuse is appropriate and where superficially similar code has a different contract.
-- [ ] Explain how to proceed when context is missing or two precedents conflict.
+- [x] Show how to locate comparable call sites, module ownership, and applicable repository instructions.
+- [x] Include examples where local reuse is appropriate and where superficially similar code has a different contract.
+- [x] Explain how to proceed when context is missing or two precedents conflict.
 
 **Required PDD acceptance** ([#14](https://github.com/shyamsridhar123/no-sheep/issues/14), guided by [#13](https://github.com/shyamsridhar123/no-sheep/issues/13)) — Cite a nearby implementation before proposing reuse. Show one case where it fits and one where reusing it would change required behavior.
 
@@ -308,9 +308,9 @@ Apply Proof-Driven Development (PDD) to every backlog item, starting now. NS-104
 
 #### Acceptance criteria
 
-- [ ] Make PDD explicit in the roadmap, existing issues and portable agent instructions. Carry the vision questions into future work.
-- [ ] Show how evidence scales with risk. A typo needs a diff check. A feature needs a counterexample such as a decoder that silently drops valid v1 labels. Critical logic needs an explicit invariant such as one reservation per business reference after a retry.
-- [ ] Include a justified addition. Keep a compatibility branch when deleting it loses a promised v1 field, and demonstrate the loss with an example.
+- [x] Make PDD explicit in the roadmap, existing issues and portable agent instructions. Carry the vision questions into future work.
+- [x] Show how evidence scales with risk. A typo needs a diff check. A feature needs a counterexample such as a decoder that silently drops valid v1 labels. Critical logic needs an explicit invariant such as one reservation per business reference after a retry.
+- [x] Include a justified addition. Keep a compatibility branch when deleting it loses a promised v1 field, and demonstrate the loss with an example.
 - [ ] Use existing work products as evidence. Formal proofs are optional. Measure added effort in the pilot.
 
 **Verify:** A frozen v1 label `AB` must decode to `AB`, not disappear. After a lost response and a new transport ID, independently confirm one reservation per tenant and business reference. Apply PDD now; collect timing in the pilot. A green build cannot establish intent.
@@ -325,9 +325,9 @@ Apply Proof-Driven Development (PDD) to every backlog item, starting now. NS-104
 
 Review comments should point to a concrete maintenance cost in the proposed change.
 
-- [ ] Supply a review prompt taking the request, diff, and relevant surrounding code.
-- [ ] Require each finding to name its location, rule, concrete cost, smaller alternative, and behavior to preserve.
-- [ ] Show a clean review with zero findings and one where insufficient context warrants a focused question.
+- [x] Supply a review prompt taking the request, diff, and relevant surrounding code.
+- [x] Require each finding to name its location, rule, concrete cost, smaller alternative, and behavior to preserve.
+- [x] Show a clean review with zero findings and one where insufficient context warrants a focused question.
 
 **Required PDD acceptance** ([#14](https://github.com/shyamsridhar123/no-sheep/issues/14), guided by [#13](https://github.com/shyamsridhar123/no-sheep/issues/13)) — Tie each finding to the requested behavior and a local example. Show a smaller diff and a case where the reviewer should keep the original code.
 
@@ -341,9 +341,9 @@ Review comments should point to a concrete maintenance cost in the proposed chan
 
 A diagnosis leaves the author to work out which code can safely go.
 
-- [ ] Cover pass-through layers, duplicate policy, speculative options, redundant validation, and comments that restate code.
-- [ ] Pair each before/after diff with its reason, affected callers, and an example where retaining the original is appropriate.
-- [ ] Show how to preserve public behavior, failure handling, and existing compatibility requirements in the smaller change.
+- [x] Cover pass-through layers, duplicate policy, speculative options, redundant validation, and comments that restate code.
+- [x] Pair each before/after diff with its reason, affected callers, and an example where retaining the original is appropriate.
+- [x] Show how to preserve public behavior, failure handling, and existing compatibility requirements in the smaller change.
 
 **Required PDD acceptance** ([#14](https://github.com/shyamsridhar123/no-sheep/issues/14), guided by [#13](https://github.com/shyamsridhar123/no-sheep/issues/13)) — For each recipe, show the behavior preserved by the smaller version and a counterexample where applying the recipe would break it.
 
@@ -359,7 +359,7 @@ A useful adapter, compatibility path, or operational safeguard can look redundan
 
 - [ ] Record at least one disputed example from each pilot repository with the maintainer's rationale.
 - [ ] Update the affected rule's context or exception and explain the decision in the example.
-- [ ] Combine overlapping findings that recommend the same edit.
+- [x] Combine overlapping findings that recommend the same edit.
 
 **Required PDD acceptance** ([#14](https://github.com/shyamsridhar123/no-sheep/issues/14), guided by [#13](https://github.com/shyamsridhar123/no-sheep/issues/13)) — Replay a false positive alongside a genuine instance of the same pattern. Show that tuning drops the former and keeps the latter.
 
@@ -409,11 +409,11 @@ A rule that generates more review work than it saves needs revision.
 
 ### NS-401 · P1 · [Support repository-specific exceptions](https://github.com/shyamsridhar123/no-sheep/issues/9)
 
-Teams need to express local constraints without maintaining their own copy of every rule.
+The [project note](anti-slop-field-guide.md#project-note) and [caller check](CHANGELOG.md#backlog-reconciliation) demonstrate candidate NS04 locally. This is not a CLI waiver. Release verification against the maintainer-reviewed set remains open under [NS-511](#ns-511).
 
-- [ ] Define a short optional project note keyed by rule ID, affected paths, and a concrete reason.
-- [ ] Document precedence with existing project instructions and show the default behavior when no note exists.
-- [ ] Demonstrate a justified exception in one module while the same rule still applies elsewhere.
+- [x] Define a short optional project note keyed by rule ID, affected paths, and a concrete reason.
+- [x] Document precedence with existing project instructions and show the default behavior when no note exists.
+- [x] Demonstrate a justified exception in one module while the same rule still applies elsewhere.
 
 **Required PDD acceptance** ([#14](https://github.com/shyamsridhar123/no-sheep/issues/14), guided by [#13](https://github.com/shyamsridhar123/no-sheep/issues/13)) — Document the requirement behind each exception. Include a case it permits and a nearby case where the rule still applies.
 
@@ -425,10 +425,10 @@ Teams need to express local constraints without maintaining their own copy of ev
 
 ### NS-402 · P1 · [Extend examples across languages](https://github.com/shyamsridhar123/no-sheep/issues/10)
 
-A smaller implementation looks different across languages and frameworks.
+The [six examples and source precedents](anti-slop-field-guide.md#language-checks) use the languages in the [historical pilot](PILOT.md#six-task-briefs). [Local checks](CHANGELOG.md#backlog-reconciliation) verify the examples, not the outcome of NS-301. Recheck applicability if the post-release study changes languages.
 
-- [ ] Choose two languages represented by the pilot and illustrate the same three rules in both.
-- [ ] Include idiomatic exceptions and show how the examples use local tooling and existing abstractions.
+- [x] Choose two languages represented by the pilot and illustrate the same three rules in both.
+- [x] Include idiomatic exceptions and show how the examples use local tooling and existing abstractions.
 
 **Required PDD acceptance** ([#14](https://github.com/shyamsridhar123/no-sheep/issues/14), guided by [#13](https://github.com/shyamsridhar123/no-sheep/issues/13)) — Demonstrate the same intent in each language using its local idioms. Include a smaller change and a counterexample that requires the extra code.
 
@@ -442,9 +442,9 @@ A smaller implementation looks different across languages and frameworks.
 
 The standalone explorer embeds a copy of the catalog that can drift as rules change.
 
-- [ ] Provide a repeatable way to refresh embedded data from the catalog and document it.
-- [ ] Exercise search, filtering, detail navigation, keyboard use, and narrow layouts from the local HTML file.
-- [ ] Confirm the displayed rules, exceptions, and references agree with the refreshed catalog.
+- [x] Provide a repeatable way to refresh embedded data from the catalog and document it.
+- [x] Exercise search, filtering, detail navigation, keyboard use, and narrow layouts from the local HTML file.
+- [x] Confirm the displayed rules, exceptions, and references agree with the refreshed catalog.
 
 **Required PDD acceptance** ([#14](https://github.com/shyamsridhar123/no-sheep/issues/14), guided by [#13](https://github.com/shyamsridhar123/no-sheep/issues/13)) — Identify the catalog change and check that the explorer reflects it. Exercise a filter that should include the entry and one that should exclude it.
 
@@ -456,9 +456,9 @@ The standalone explorer embeds a copy of the catalog that can drift as rules cha
 
 ### NS-404 · P2 · [Publish installation examples and a release bundle](https://github.com/shyamsridhar123/no-sheep/issues/12)
 
-Developers need a short path from discovery to applying the rules in their editor.
+The [client instructions](README.md#optional-client-setup) and [development trials](CHANGELOG.md#developer-workflow-checkpoint) are available. Repeat both trials on the approved candidate; do not substitute a development archive for the bundle.
 
-- [ ] Document enablement and removal for Codex and Claude Code using a single maintained instruction source.
+- [x] Document enablement and removal for Codex and Claude Code using a single maintained instruction source.
 - [ ] Walk through a first change and a review in a clean checkout on each client.
 - [ ] Package the versioned guide, rules, agent instructions, examples, and explorer together with working relative links.
 
@@ -476,10 +476,10 @@ Developers need a short path from discovery to applying the rules in their edito
 
 Give maintainers one deterministic check before publishing a rule. Start from `framework.rules`, `patterns` and `sources` in `anti-slop-catalog.json` and the contract in [#1](https://github.com/shyamsridhar123/no-sheep/issues/1). Keep structural checks separate from a reviewer’s decision about whether code is justified.
 
-- [ ] Expose `no-sheep check <catalog-path>` through a Rust CLI. Keep validation in one place, callable from Cargo tests and the command. No daemon, network, auto-fix or source-code scanner.
-- [ ] Exit zero for valid input. For unreadable or malformed JSON, missing required fields, duplicate IDs and broken rule → pattern → source references, exit nonzero and identify the file and offending field or ID on stderr. Never modify the input.
-- [ ] Honor [#1](https://github.com/shyamsridhar123/no-sheep/issues/1)’s lifecycle and exclusions. Accept a pattern shared by two rules and an explicitly excluded pattern. Do not hard-code the current rule count or reject justified exceptions.
-- [ ] Document the Rust toolchain, locked build, local command and `cargo test` from a clean checkout. Reading the guide must not require Cargo.
+- [x] Expose `no-sheep check <catalog-path>` through a Rust CLI. Keep validation in one place, callable from Cargo tests and the command. No daemon, network, auto-fix or source-code scanner.
+- [x] Exit zero for valid input. For unreadable or malformed JSON, missing required fields, duplicate IDs and broken rule → pattern → source references, exit nonzero and identify the file and offending field or ID on stderr. Never modify the input.
+- [x] Honor [#1](https://github.com/shyamsridhar123/no-sheep/issues/1)’s lifecycle and exclusions. Accept a pattern shared by two rules and an explicitly excluded pattern. Do not hard-code the current rule count or reject justified exceptions.
+- [x] Document the Rust toolchain, locked build, local command and `cargo test` from a clean checkout. Reading the guide must not require Cargo.
 
 **Required PDD acceptance** ([#14](https://github.com/shyamsridhar123/no-sheep/issues/14), guided by [#13](https://github.com/shyamsridhar123/no-sheep/issues/13)) — Follow all eight stages. State the contract and a plausible wrong outcome before editing; justify new dependencies and remove unnecessary steps before handoff.
 
@@ -493,10 +493,10 @@ Give maintainers one deterministic check before publishing a rule. Start from `f
 
 Help a developer find a rule, understand its exception and copy the prevention brief without installing the CLI. Use Astro + Starlight for static navigation and MDX for authored pages. Start with the existing guide, catalog, portable brief and explorer; do not fork their content.
 
-- [ ] Document a clean, locked install, production build and local preview. Provide navigable entry points for getting started, PDD, rules, review and the explorer. Distinguish candidate guidance from release decisions in [#8](https://github.com/shyamsridhar123/no-sheep/issues/8).
-- [ ] Render structured rule content from `anti-slop-catalog.json` at build time, with stable ID links, before/after examples, exceptions and source links. Reuse the existing Markdown brief and guide; preserve their standalone paths and anchors. No hand-maintained copies in MDX.
-- [ ] Keep rule text and the brief readable without JavaScript. Use an Astro Island for interactive explorer controls, not a site-wide app. Reuse the data and interaction contract from [#11](https://github.com/shyamsridhar123/no-sheep/issues/11); keep its independent offline HTML. Site authoring can start now; explorer parity requires [#11](https://github.com/shyamsridhar123/no-sheep/issues/11) before sign-off.
-- [ ] Provide Playwright checks for the built site: direct rule links, find/filter/reset, keyboard navigation, narrow layout, source targets and the copyable brief. Do not require a Rust process in the browser or a hosted service.
+- [x] Document a clean, locked install, production build and local preview. Provide navigable entry points for getting started, PDD, rules, review and the explorer. Distinguish candidate guidance from release decisions in [#8](https://github.com/shyamsridhar123/no-sheep/issues/8).
+- [x] Render structured rule content from `anti-slop-catalog.json` at build time, with stable ID links, before/after examples, exceptions and source links. Reuse the existing Markdown brief and guide; preserve their standalone paths and anchors. No hand-maintained copies in MDX.
+- [x] Keep rule text and the brief readable without JavaScript. Use an Astro Island for interactive explorer controls, not a site-wide app. Reuse the data and interaction contract from [#11](https://github.com/shyamsridhar123/no-sheep/issues/11); keep its independent offline HTML. Site authoring can start now; explorer parity requires [#11](https://github.com/shyamsridhar123/no-sheep/issues/11) before sign-off.
+- [x] Provide Playwright checks for the built site: direct rule links, find/filter/reset, keyboard navigation, narrow layout, source targets and the copyable brief. Do not require a Rust process in the browser or a hosted service.
 
 **Required PDD acceptance** ([#14](https://github.com/shyamsridhar123/no-sheep/issues/14), guided by [#13](https://github.com/shyamsridhar123/no-sheep/issues/13)) — Follow all eight stages. State the contract and a plausible wrong outcome before editing; justify new dependencies and remove unnecessary steps before handoff.
 
@@ -510,10 +510,10 @@ Help a developer find a rule, understand its exception and copy the prevention b
 
 Catch drift between a valid catalog and stale published views before release. Run the same commands locally and in GitHub Actions. Produce candidate artifacts for review, not an automatic public deployment or a substitute for the pilot.
 
-- [ ] On pull requests and pushes to `main`, identify the tested revision, use documented toolchains and lockfiles, run `cargo test` and the Rust catalog check, and build the static Astro/Starlight MDX site.
-- [ ] Run the non-writing offline drift check from [#11](https://github.com/shyamsridhar123/no-sheep/issues/11) before any refresh could mask a stale file. Run Playwright against the production site preview and the local standalone HTML. Fail on missing expected checks or failed assertions; keep diagnostics for the failing step.
-- [ ] On success, make the static site output and CLI build for the documented runner target available as revision-labeled review artifacts. Keep the versioned user bundle in [#12](https://github.com/shyamsridhar123/no-sheep/issues/12) separate. No public publish, hosting target or credentials required for PR checks.
-- [ ] Document local reproduction and what CI does not prove: PDD justification, human review, client compatibility and the [#8](https://github.com/shyamsridhar123/no-sheep/issues/8) release decision remain separate.
+- [x] On pull requests and pushes to `main`, identify the tested revision, use documented toolchains and lockfiles, run `cargo test` and the Rust catalog check, and build the static Astro/Starlight MDX site.
+- [x] Run the non-writing offline drift check from [#11](https://github.com/shyamsridhar123/no-sheep/issues/11) before any refresh could mask a stale file. Run Playwright against the production site preview and the local standalone HTML. Fail on missing expected checks or failed assertions; keep diagnostics for the failing step.
+- [x] On success, make the static site output and CLI build for the documented runner target available as revision-labeled review artifacts. Keep the versioned user bundle in [#12](https://github.com/shyamsridhar123/no-sheep/issues/12) separate. No public publish, hosting target or credentials required for PR checks.
+- [x] Document local reproduction and what CI does not prove: PDD justification, human review, client compatibility and the [#8](https://github.com/shyamsridhar123/no-sheep/issues/8) release decision remain separate.
 
 **Required PDD acceptance** ([#14](https://github.com/shyamsridhar123/no-sheep/issues/14), guided by [#13](https://github.com/shyamsridhar123/no-sheep/issues/13)) — Follow all eight stages. State the contract and a plausible wrong outcome before editing; justify new dependencies and remove unnecessary steps before handoff.
 

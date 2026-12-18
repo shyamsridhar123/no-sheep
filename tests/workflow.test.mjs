@@ -34,6 +34,18 @@ function fixture(t) {
   return { cwd, env, run, git, read, write };
 }
 
+test('NS-511: every bundled explanation identifies its candidate and protected exception', t => {
+  const {run} = fixture(t);
+  const {framework} = JSON.parse(readFileSync('anti-slop-catalog.json', 'utf8'));
+  for (const rule of framework.rules) {
+    const text = run(cli, ['explain', rule.id]).replaceAll('\r\n', '\n');
+    assert.ok(text.startsWith(`${rule.id} · ${rule.title} (candidate)\n`), rule.id);
+    for (const key of ['symptom', 'remediation', 'exception', 'automation']) {
+      assert.ok(text.includes(rule[key]), `${rule.id} ${key}`);
+    }
+  }
+});
+
 // Stage these functions verbatim and call them directly. Never execute a packet or response.
 const silent = function onOpen(order, history) {};
 function onOpen(order, history) {

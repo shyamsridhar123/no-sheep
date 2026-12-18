@@ -161,6 +161,16 @@ for (const width of [320, 1280]) {
       await page.goto('./review/');
       await expect(page.locator('main')).toContainText('saveRecentOrder');
       const guide = readFileSync('anti-slop-field-guide.md','utf8').replaceAll('\r\n','\n');
+      const note = guide.split('<a id="project-note">')[1].split('```text\n')[1].split('```')[0];
+      await expect(page.locator('main pre code.language-text').filter({hasText:'NS04 |'})).toHaveText(note);
+      await expect(page.locator('main')).toContainText('Neither is protected');
+      for (const [id, lang] of [['labels-js','js'], ['labels-py','python']]) {
+        await page.locator(`main a[href="#${id}"]`).click();
+        await expect(page.locator(`#${id}`)).toBeInViewport();
+        const example = guide.split(`<a id="${id}">`)[1].split('```' + lang + '\n')[1].split('```')[0];
+        await expect(page.locator(`main pre code.language-${lang}`).filter({hasText: '<AB>'})).toHaveText(example);
+      }
+      await fits(page);
       const recipes = ['ns04','ns03','ns05','ns06','ns09'].map(id => {
         const section = guide.split(`<a id="${id}">`)[1].split('<a id=')[0];
         const diff = section.split('```diff\n')[1].split('```')[0];
@@ -395,6 +405,7 @@ test.describe('static reference',()=>{
   test('playbooks and shared steps without JavaScript', async ({page,baseURL}) => {
     const root = new URL(baseURL).pathname;
     await page.goto('./');
+    await expect(page.getByText('Experimental — comparative effectiveness unverified.', {exact:true})).toBeVisible();
     await page.getByRole('radio',{name:'Unclear'}).check();
     await expect(page.getByRole('heading',{name:'Ask who owns history'})).toBeVisible();
     await page.getByRole('radio',{name:'Track opens'}).check();
@@ -411,7 +422,9 @@ test.describe('static reference',()=>{
       await expect(content).toContainText('When to stop');
       if (path === './pilot/') {
         await expect(content).toContainText('protocol, not a verdict');
+        await expect(content).toContainText('rehearsal tasks, not new pilot evidence');
         await expect(content).toContainText('20-minute limit per arm');
+        await expect(content).not.toContainText('Second round · protocol before launch');
         await expect(content).not.toContainText('Evaluator key · keep out of sessions');
       } else {
         if (path === './implement/') {
