@@ -20,7 +20,7 @@ export default defineConfig({
       favicon: '/sheep.svg',
       head: [
         {tag: 'meta', attrs: {property: 'og:image', content: (pages?.origin ?? '') + base + 'order-preview.png'}},
-        {tag: 'meta', attrs: {property: 'og:image:alt', content: 'A display-only change keeps the formatter and removes an unexpected order history write.'}},
+        {tag: 'meta', attrs: {property: 'og:image:alt', content: 'Display-only order diff: keep formatMoney on line 20 and remove the saveRecentOrder history write on line 21.'}},
       ],
       components: {
         Header: './src/components/Header.astro',
