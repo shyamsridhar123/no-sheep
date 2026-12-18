@@ -122,7 +122,7 @@ Apply the four questions in [the vision issue](https://github.com/shyamsridhar12
 - [ ] Obtain maintainer acceptance of the new blinded comparison with measured effort under [ADR-003](docs/adr/003-experimental-agent-review.md). The original #7 human review obligation remains open.
 - [ ] Reconcile all rule decisions (#8), verify exceptions (#9) and check the user bundle (#12, also needs #11). Require the remaining [release gates](CHANGELOG.md#release-gates) and independent approval.
 
-**Evidence:** [Twelve-rule worksheet and named responsibilities](docs/release/0.1.0-readiness.md). The maintainer accepted ADR-003 on December 16, 2026, for experimental v0.1.0 evidence only. Do not count prior simulations.
+**Evidence:** [Twelve-rule worksheet and named responsibilities](docs/release/0.1.0-readiness.md). The maintainer accepted ADR-003 on December 16, 2026, for experimental v0.1.0 evidence only. Do not count prior simulations. [Proposed ADR-005](docs/adr/005-experimental-release.md) would move #7 and #8 after an experimental release; it does not change the prerequisites above.
 
 **PDD proof:** Missing evidence is not zero failures. Verify the decision record against [the pilot](PILOT.md) and [release gates](CHANGELOG.md#release-gates); no automatic promotion.
 

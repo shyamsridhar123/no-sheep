@@ -19,6 +19,7 @@ The [backlog](BACKLOG.md#roadmap) owns detailed acceptance. These checks track r
 
 Target: **v0.1.0**. Development build only; no tag or published bundle.
 
+- Proposed [ADR-005](docs/adr/005-experimental-release.md) to separate experimental v0.1.0 product checks from post-release effectiveness research. The checklist is unchanged and all twelve rules remain on Hold (NS-511).
 - `npm run check:release` lists outstanding gates. Manual Pages publication now requires the same ten obligations directly below the changelog title, not just ten checked lines (NS-511, NS-605). It still requires separate approval.
 - Linux and Windows development archives now include the three optional research files linked by the guide and explorer, using the same file list as the static site (NS-510). The brief still works alone.
 - The local supervisor reserves cleanup time even on a shortened budget. If its watchdog fires first, it requests termination of the controller's process tree and removes the phase's temporary Git and measurement directories after the controller closes (NS-513–514).
