@@ -8,20 +8,20 @@ The [backlog](BACKLOG.md#roadmap) owns detailed acceptance. These checks track r
 - [ ] Repeat [NS-501–506](BACKLOG.md#developer-tool) against the final release candidate. Development rehearsal is not release or pilot sign-off.
 - [x] Maintainer confirmed the P0 contract and workflows (#1–5, #14) on December 16, 2026.
 - [ ] Verify #15 → #11 → #16 → #17 in a clean checkout and reconcile the independent build reviews. Hosted checks run after the authorized branch push, before merge.
-- [x] ADR-003 accepted for one experimental v0.1.0 decision on December 16, 2026.
-- [ ] #7: obtain blinded human maintainer reviews and measured effort, **or** record explicit maintainer acceptance of a new [ADR-003 comparison](docs/adr/003-experimental-agent-review.md) for experimental v0.1.0 only. Never mark the human criterion met by agents.
-- [ ] #8: reconcile all twelve candidate rules against the [pilot rubric](PILOT.md), resolve harmful findings and synchronize every shipped view. No blanket keep decision.
-- [ ] #9: verify module-specific exceptions, nearby counterexamples and precedence after #8.
-- [ ] #12: verify clean enable → change → review → removal on both Codex and Claude Code, versioned archive contents, provenance, links and standalone offline use after #8, #9 and #11. Do not reuse an old local ZIP.
+- [x] Maintainer accepted [ADR-005](docs/adr/005-experimental-release.md) on December 18, 2026, for experimental v0.1.0 on Linux and Windows only. #7 and #8 remain open after release.
+- [ ] Experimental guidance: review public materials for **Experimental — comparative effectiveness unverified**. No claims of time saved, fewer defects, superiority or endorsement.
+- [ ] Candidate review: maintainer checks all twelve [Hold rows](docs/release/0.1.0-readiness.md#provisional-decision-matrix--8-pending-7) as review prompts only. Confirm agreement across catalog, brief, guide, CLI, site and offline explorer. Unresolved harm or regression blocks release.
+- [ ] #9: after candidate review, verify scoped exceptions and precedence. Preserve a supported public import without waiving review of its private neighbor.
+- [ ] #12: after candidate review, #9 and #11, repeat clean enable → change → review → removal in both live clients (Codex and Claude Code). Check the experimental label in the release notes and fresh versioned bundle. Verify provenance, contents, links and standalone offline use outside Git on the exact candidate. No simulation or development archive qualifies.
 - [ ] Release owner: record final version, exact SHA, clean build and evidence review, rollback plan and clearance for remote handoff. Recheck if the SHA changes.
 
 ## Unreleased
 
-Target: **v0.1.0**. Development build only; no tag or published bundle.
+**Experimental — comparative effectiveness unverified.** Target: v0.1.0 on Linux and Windows. Development build only; no tag or published bundle.
 
 - The [portable client walkthrough](anti-slop-field-guide.md#client-setup) now ships in development archives and appears on the brief page. Extraction tests exercise both install paths, staged packet collection and removal without running either client (NS-505, NS-510).
 - Added `no-sheep --version` outside Git. Development packaging rejects a manifest whose version differs from the extracted CLI even if all payload hashes match (NS-510).
-- Proposed [ADR-005](docs/adr/005-experimental-release.md) to separate experimental v0.1.0 product checks from post-release effectiveness research. The checklist is unchanged and all twelve rules remain on Hold (NS-511).
+- On December 18, 2026 the maintainer accepted [ADR-005](docs/adr/005-experimental-release.md), superseding only ADR-003’s release exception. The pinned checklist now requires public guidance and candidate reviews instead of #7 and #8. Both research items remain open; all twelve rules stay on Hold (NS-511).
 - `npm run check:release` lists outstanding gates. Manual Pages publication now requires the same ten obligations directly below the changelog title, not just ten checked lines (NS-511, NS-605). It still requires separate approval.
 - Linux and Windows development archives now include the three optional research files linked by the guide and explorer, using the same file list as the static site (NS-510). The brief still works alone.
 - The local supervisor reserves cleanup time even on a shortened budget. If its watchdog fires first, it requests termination of the controller's process tree and removes the phase's temporary Git and measurement directories after the controller closes (NS-513–514).

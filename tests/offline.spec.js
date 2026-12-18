@@ -37,7 +37,7 @@ for (const width of [320, 1280]) {
 
   test(`offline navigation ${width}`, async ({page}) => {
     await openExplorer(page, width);
-    await expect(page.getByText('Experimental', {exact:true})).toBeVisible();
+    await expect(page.getByText('Experimental — comparative effectiveness unverified.', {exact:true})).toBeVisible();
     await page.keyboard.press('Tab');
     await checkTab(page, 'framework');
     await checkPanelEntry(page, 'framework', page.locator('#ns-search'));

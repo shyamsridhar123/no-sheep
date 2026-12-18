@@ -1,6 +1,6 @@
 # No-Sheep
 
-No-Sheep is an experimental local Git review tool in development. Check an AI-generated change against a pinned Proof-Driven Development (PDD) plan, or use the [review brief](no-sheep-agent.md) without installing anything.
+**Experimental — comparative effectiveness unverified.** No-Sheep is a local Git review tool in development. Check an AI-generated change against a pinned Proof-Driven Development (PDD) plan, or use the [review brief](no-sheep-agent.md) without installing anything.
 
 **Should formatting an order total update history?** In this [worked example](anti-slop-field-guide.md#review), a display-only request needs the formatter and zero writes. If the app must remember the last order opened, keep `saveRecentOrder` in the open handler. Open once and render twice: expect exactly one write.
 
@@ -151,11 +151,15 @@ Download or clone the repository and open [anti-slop-explorer.html](anti-slop-ex
 
 **Available in the development checkout:** the [Rust CLI](#try-the-local-cli), the Markdown guide, copyable agent instructions, JSON catalog and standalone HTML explorer. No Rust or Node installation is needed for manual use. The 12 rules are candidates, not pilot-validated release decisions.
 
-The [backlog](BACKLOG.md#roadmap) separates the 16 GitHub delivery issues from [delivery and marketing work](BACKLOG.md#delivery-and-marketing-north-star). The [pilot plan](PILOT.md) identifies six tasks across two repositories and records their starting behavior. The [evidence guidance](anti-slop-field-guide.md#evidence-budget) covers option interactions, scaling and concise reviews. Pilot runs are local; simulated reviews do not substitute for blinded human verdicts. [Release decisions](BACKLOG.md#ns-302) consider regressions first, then useful simplifications, false positives and effort. The pilot does not depend on the contributor tools.
+[Release readiness](docs/release/0.1.0-readiness.md) remains on hold. The maintainer accepted [ADR-005](docs/adr/005-experimental-release.md) for experimental v0.1.0 on Linux and Windows only. The maintainer must review all twelve rules as prompts, check for harmful guidance and verify that the different views agree. Neither a passing build nor this decision approves a release.
+
+The [pilot plan](PILOT.md) records starting behavior, not comparative results. [Comparison](BACKLOG.md#ns-301) and [rule decisions](BACKLOG.md#ns-302) remain open for research after release. One separately authorized study can inform v0.2.0. Agent reviews do not establish human savings.
+
+The [backlog](BACKLOG.md#roadmap) separates the 16 GitHub delivery issues from [delivery and marketing work](BACKLOG.md#delivery-and-marketing-north-star). The [evidence guidance](anti-slop-field-guide.md#evidence-budget) covers option interactions, scaling and concise reviews.
 
 ### Local development · v0.1.0 · ADR-001
 
-The [architecture decision in #13](https://github.com/shyamsridhar123/no-sheep/issues/13) keeps the framework language-agnostic. The contributor tools below are optional for readers. See [build and change control](CONTRIBUTING.md) and [release gates](CHANGELOG.md#release-gates). Check the specific workflow run before using an artifact. [Release readiness](docs/release/0.1.0-readiness.md) remains on hold. The maintainer accepted [ADR-003](docs/adr/003-experimental-agent-review.md) for one experimental v0.1.0 comparison. Independent agents cannot establish human savings or approve a release. [Proposed ADR-005](docs/adr/005-experimental-release.md) would move the comparison after the experimental release without promoting the rules.
+The [architecture decision in #13](https://github.com/shyamsridhar123/no-sheep/issues/13) keeps the framework language-agnostic. The contributor tools below are optional for readers. See [build and change control](CONTRIBUTING.md) and [release gates](CHANGELOG.md#release-gates). Check the specific workflow run before using an artifact.
 
 | Work | Purpose |
 | --- | --- |

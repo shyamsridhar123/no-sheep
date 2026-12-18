@@ -1,18 +1,18 @@
 # ADR-005 · Separate an experimental release from effectiveness research
 
-**Proposed · December 18, 2026 · [NS-511](../../BACKLOG.md#ns-511).** The maintainer endorsed the direction. Pending acceptance of this scope, [ADR-003](003-experimental-agent-review.md) and the [current release gates](../../CHANGELOG.md#release-gates) remain in force. Keep `0.1.0-dev`.
+**Accepted · December 18, 2026 · [NS-511](../../BACKLOG.md#ns-511).** The maintainer approved the experimental scope and [revised release gates](../../CHANGELOG.md#release-gates), not a release or study launch. Keep `0.1.0-dev`.
 
 ## Context
 
 Can a developer install, use and remove No-Sheep without losing required behavior? Does its brief improve outcomes compared with ordinary AI coding? [Workflow checks](../../CHANGELOG.md#developer-workflow-checkpoint) can help answer the first question, not the second. The interrupted comparison remains incomplete. More runner rehearsals cannot supply the missing outcomes or measured effort.
 
-## Proposed decision
+## Decision
 
-For **experimental v0.1.0 on Linux and Windows only**, supersede ADR-003’s release exception. Defer [#7](../../BACKLOG.md#ns-301) and [#8](../../BACKLOG.md#ns-302) to research after release. Neither is passed, closed or replaced by a build. Stop pilot preparation for this release. Keep NS01–NS12 on Hold as review prompts, not validated recommendations or automatic findings.
+For **experimental v0.1.0 on Linux and Windows only**, supersede [ADR-003](003-experimental-agent-review.md)’s release exception. Defer [#7](../../BACKLOG.md#ns-301) and [#8](../../BACKLOG.md#ns-302) to research after release. Neither is passed, closed or replaced by a build. Stop pilot preparation for this release. Keep NS01–NS12 on Hold as review prompts, not validated recommendations or automatic findings.
 
 Change only these dependencies in the release checklist:
 
-| Current requirement | Required for this experimental release instead |
+| Previous requirement | Required for this experimental release instead |
 | --- | --- |
 | ADR-003 and #7 comparison | Record acceptance of ADR-005 and review the public guidance for **Experimental — comparative effectiveness unverified**. No claims of time saved, fewer defects, superiority or endorsement. |
 | #8 rule decisions | Have the maintainer review all twelve [Hold rows](../release/0.1.0-readiness.md#provisional-decision-matrix--8-pending-7) for candidate-only use, known harm and agreement across the catalog, brief, guide, CLI, site and offline explorer. No blanket Keep. Unresolved harmful guidance or a regression still blocks release. |
@@ -33,6 +33,6 @@ Waiting for the comparison preserves the original sequence but delays feedback o
 
 ## Migration, verification and rollback
 
-After acceptance, update the [change-control sequence](../../CONTRIBUTING.md#change-control--v010), backlog, worksheet, advisory prompts, checklist, [pin](../../scripts/release-gates.mjs) and tests together. Preserve the historical decisions. Require the replacement reviews, #9, #11 and explicit maintainer authorization before version alignment. Rebuild and repeat release checks on the new revision.
+Update the [change-control sequence](../../CONTRIBUTING.md#change-control--v010), backlog, worksheet, advisory prompts, checklist, [pin](../../scripts/release-gates.mjs) and tests together. Preserve the historical decisions. Require the replacement reviews, #9, #11 and explicit maintainer authorization before version alignment. Rebuild and repeat release checks on the new revision.
 
 Prove that an old fully checked list, a missing candidate review, a duplicate gate or an unchecked owner row still blocks Pages. Check that all twelve rows remain on Hold. If the scope is withdrawn, stop distribution, revert the policy and pin together on a reviewed branch and restore the prior gates without crediting missing evidence. Withdraw any affected bundle; never move a tag.

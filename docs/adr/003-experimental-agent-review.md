@@ -1,5 +1,7 @@
 # ADR-003 · Independent agent review for an experimental v0.1.0
 
+> **Release exception superseded · December 18, 2026.** [ADR-005](005-experimental-release.md) moves #7 and #8 after the experimental release. The original decision below is historical. Its comparison protocol is retained for separately authorized research, not release clearance.
+
 **Accepted · December 16, 2026.** The maintainer approved the one-time experimental v0.1.0 pilot protocol below. This changes only the external reviewer evidence allowed for [#7](../../BACKLOG.md#ns-301), not the [remaining gates](../../CHANGELOG.md#release-gates). Keep `0.1.0-dev` and the [NS-511 hold](../release/0.1.0-readiness.md). Acceptance does not authorize arbitrary disclosure, rule promotion, merge, tag or publication.
 
 ## Context

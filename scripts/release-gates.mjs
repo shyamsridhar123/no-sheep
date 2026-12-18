@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
-// Pin the v0.1.0 section, not a second copy of its policy. Only check marks may change.
-const expected = '8230b078dca6337b1e8596cc574731f43d6c78725b37271ae0e61e24303c7ddc';
+// Pin the ADR-005 v0.1.0 section, not a second copy of its policy. Only check marks may change.
+const expected = 'ce56fae54baf7b39eaeccc055a98702cc6449268d236c745ce174bf307dea523';
 const changelog = readFileSync('CHANGELOG.md', 'utf8').replaceAll('\r\n', '\n');
 const sections = changelog.split(/^ {0,3}##[ \t]+Release[ \t]+gates(?:[ \t]+#+)?[ \t]*$/im);
 const checklist = sections[1]?.split(/^## /m, 1)[0].trim() ?? '';

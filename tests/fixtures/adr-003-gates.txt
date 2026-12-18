@@ -1,0 +1,16 @@
+# Changelog
+
+## Release gates
+
+The [backlog](BACKLOG.md#roadmap) owns detailed acceptance. These checks track release readiness, not issue closure. Record evidence against the candidate SHA before marking a gate complete.
+
+- [x] ADR-002 accepted for implementation on December 16, 2026, with a topic-branch push authorized separately from release.
+- [ ] Repeat [NS-501–506](BACKLOG.md#developer-tool) against the final release candidate. Development rehearsal is not release or pilot sign-off.
+- [x] Maintainer confirmed the P0 contract and workflows (#1–5, #14) on December 16, 2026.
+- [ ] Verify #15 → #11 → #16 → #17 in a clean checkout and reconcile the independent build reviews. Hosted checks run after the authorized branch push, before merge.
+- [x] ADR-003 accepted for one experimental v0.1.0 decision on December 16, 2026.
+- [ ] #7: obtain blinded human maintainer reviews and measured effort, **or** record explicit maintainer acceptance of a new [ADR-003 comparison](docs/adr/003-experimental-agent-review.md) for experimental v0.1.0 only. Never mark the human criterion met by agents.
+- [ ] #8: reconcile all twelve candidate rules against the [pilot rubric](PILOT.md), resolve harmful findings and synchronize every shipped view. No blanket keep decision.
+- [ ] #9: verify module-specific exceptions, nearby counterexamples and precedence after #8.
+- [ ] #12: verify clean enable → change → review → removal on both Codex and Claude Code, versioned archive contents, provenance, links and standalone offline use after #8, #9 and #11. Do not reuse an old local ZIP.
+- [ ] Release owner: record final version, exact SHA, clean build and evidence review, rollback plan and clearance for remote handoff. Recheck if the SHA changes.

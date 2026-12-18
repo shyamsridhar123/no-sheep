@@ -31,7 +31,8 @@ test('drift fails without repair; refresh escapes literals and reaches a fixed p
 
 test('NS-511 provisional worksheet covers each catalog candidate once, without promoting it', () => {
   const read = path => readFileSync(path, 'utf8');
-  const ids = JSON.parse(read('anti-slop-catalog.json')).framework.rules.map(rule => rule.id);
+  const ids = JSON.parse(read('anti-slop-catalog.json')).framework.rules.map(rule => rule.id).sort();
+  assert.deepEqual(ids, Array.from({length: 12}, (_, i) => `NS${String(i + 1).padStart(2, '0')}`));
   const guide = read('anti-slop-field-guide.md');
   const worksheet = read('docs/release/0.1.0-readiness.md');
   const rows = worksheet.split(/\r?\n/).filter(line => line.startsWith('| [NS'));
@@ -45,7 +46,7 @@ test('NS-511 provisional worksheet covers each catalog candidate once, without p
     assert.equal(status, 'Hold', id);
     return id;
   });
-  assert.deepEqual(listed.sort(), ids.sort());
+  assert.deepEqual(listed.sort(), ids);
 });
 
 test('Pages requires the ten specific release gates, not ten checked lines', t => {
@@ -60,7 +61,10 @@ test('Pages requires the ten specific release gates, not ten checked lines', t =
     assert.equal(readFileSync(file, 'utf8'), text);
     return run.stdout + run.stderr;
   }
-  const complete = readFileSync('CHANGELOG.md', 'utf8').replaceAll('\r\n', '\n').replaceAll('- [ ] ', '- [x] ');
+  const checked = path => readFileSync(path, 'utf8').replaceAll('\r\n', '\n').replaceAll('- [ ] ', '- [x] ');
+  // The prior ten gates passed the old pin but lack the ADR-005 reviews. CI can be shallow.
+  assert.match(check(checked('tests/fixtures/adr-003-gates.txt'), 1), /release checklist/i);
+  const complete = checked('CHANGELOG.md');
   const notes = '\n<!-- unrelated note -->\n\n```sh\nnpm run check:release\n```\n';
   assert.match(check((complete + notes).replaceAll('\n', '\r\n'), 0), /not release approval/i);
   // Both delimiters are outside the pinned section.
@@ -68,12 +72,17 @@ test('Pages requires the ten specific release gates, not ten checked lines', t =
     const hidden = complete.replace('## Release gates', `${open}\n## Release gates`);
     assert.match(check(`${hidden}\n${close}\n`, 1), /release checklist/i);
   }
-  const held = check(complete.replace('- [x] #7:', '- [ ] #7:'), 1);
-  assert.match(held, /1 of 10 release gates open/);
-  assert.match(held, /- \[ \] #7:/);
+  for (const gate of ['Experimental guidance:', 'Candidate review:', '#9:', '#12:', 'Release owner:']) {
+    const held = check(complete.replace(`- [x] ${gate}`, `- [ ] ${gate}`), 1);
+    assert.match(held, /1 of 10 release gates open/);
+    assert.ok(held.includes(`- [ ] ${gate}`));
+  }
   const owner = complete.match(/^- \[x\] Release owner:.*$/m)[0];
-  const pilot = complete.match(/^- \[x\] #7:.*$/m)[0];
-  for (const changed of ['', pilot, '- [x] Release owner: build passed.', `${owner}\n${pilot}`,
+  const candidate = complete.match(/^- \[x\] Candidate review:.*$/m)[0];
+  for (const changed of ['', owner]) {
+    assert.match(check(complete.replace(candidate, changed), 1), /release checklist/i);
+  }
+  for (const changed of ['', candidate, '- [x] Release owner: build passed.', `${owner}\n${candidate}`,
     `<!--\n${owner}\n-->`, `${owner}\n\n## Release gates ##\n- [ ] Still open`]) {
     assert.match(check(complete.replace(owner, changed), 1), /release checklist/i);
   }

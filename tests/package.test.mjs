@@ -125,7 +125,7 @@ test('packages just HEAD blobs and a new locked host build; the extracted files 
   const guide = read('anti-slop-field-guide.md').toString();
   const setup = guide.split('<a id="client-setup"></a>')[1]?.split('<a id="prevent"></a>')[0];
   assert.ok(setup, 'Missing portable client setup');
-  assert.match(setup, /Experimental/);
+  assert.match(setup, /Experimental — comparative effectiveness unverified\./);
   for (const command of ['--version', 'init', 'verify', 'install codex --apply', 'review --staged', 'uninstall codex --apply']) {
     assert.ok(setup.includes(`no-sheep ${command}`), command);
   }
