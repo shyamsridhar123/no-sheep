@@ -6,7 +6,7 @@ description: Review an AI-generated diff in this worked example of candidate rul
 template: splash
 hero:
   title: Catch the code <span>you didn’t ask for.</span>
-  tagline: <strong>No-Sheep</strong> is a local Git tool and a review brief for coding agents. Compare a diff with your request to see what you can cut without breaking existing behavior.
+  tagline: <strong>No-Sheep</strong> is a local Git tool and a review brief for coding agents. Match each added line to your request. What breaks if you remove it?
   actions:
     - text: Try it on a change
       link: '#playbooks'
@@ -27,18 +27,21 @@ prev: false
 next: false
 ---
 import { Icon } from '@astrojs/starlight/components';
-import { cases, firstLine } from '../../order.js';
+import { cases, firstLine, rule, total } from '../../order.js';
+import HistoryTrace from '../../components/HistoryTrace.astro';
+import ReviewTrail from '../../components/ReviewTrail.astro';
 import OrderDiff from '../../components/OrderDiff.astro';
 
 <div class="showcase home not-content">
   <section id="example" aria-labelledby="example-heading" tabindex="-1">
-    <div>
-      <div class="eyebrow"><Icon name="code-branch" /> Interactive example</div>
+    <ReviewTrail />
+    <div class="prompt">
+      <div class="eyebrow"><Icon name="code-branch" /> Worked example · {rule.id}</div>
       <h2 id="example-heading">Would you keep <span>line {firstLine + 1}?</span></h2>
-      <p>Your agent formatted the total and added a line that updates order history. Change the request to see when that line belongs.</p>
+      <p>The formatter turns <span>{total.before}</span> into <strong>{total.after}</strong>. The next line updates order history. Try the same patch with a different request.</p>
       <a class="tour-link" href="./present/"><Icon name="desktop" /> Present to your team <Icon name="right-arrow" class="forward" /></a>
     </div>
-    <section class="lab" aria-label="Interactive order review">
+    <div class="picker">
       <h3 id="context-label">Change the request</h3>
       <div class="contexts" role="radiogroup" aria-labelledby="context-label">
         {cases.map((scenario, i) => (
@@ -48,8 +51,12 @@ import OrderDiff from '../../components/OrderDiff.astro';
           </label>
         ))}
       </div>
+    </div>
+    <section class="lab" aria-label="Interactive order review">
       <div class="decisions" aria-live="polite" aria-atomic="true">
-        {cases.map(scenario => <OrderDiff scenario={scenario} />)}
+        {cases.map(scenario => (
+          <OrderDiff scenario={scenario}><HistoryTrace scenario={scenario} /></OrderDiff>
+        ))}
       </div>
     </section>
   </section>
@@ -58,19 +65,20 @@ import OrderDiff from '../../components/OrderDiff.astro';
     <div>
       <div class="eyebrow"><Icon name="open-book" /> Playbooks</div>
       <h2 id="task-heading">What are you working on?</h2>
+      <p>Paste the brief into your editor. No-Sheep’s optional CLI pairs your request with a staged diff for review.</p>
     </div>
     <nav aria-label="Task playbooks">
       <a href="./implement/" id="prevent">
         <Icon name="pencil" /><strong>A new request</strong>
-        <span>Find a local precedent before your agent edits.</span><b>Implement <Icon name="right-arrow" class="forward" /></b>
+        <span>Show your agent a nearby example and name what must stay unchanged.</span><b>Implement <Icon name="right-arrow" class="forward" /></b>
       </a>
       <a href="./review/">
         <Icon name="code-branch" /><strong>A code diff</strong>
-        <span>Check a patch against the request without editing it.</span><b>Review only <Icon name="right-arrow" class="forward" /></b>
+        <span>Ask for a review without edits. A correct patch can have zero findings.</span><b>Review only <Icon name="right-arrow" class="forward" /></b>
       </a>
       <a href="./pilot/">
         <Icon name="list-format" /><strong>A team trial</strong>
-        <span>Compare two attempts with independent reviewers.</span><b>Plan a pilot <Icon name="right-arrow" class="forward" /></b>
+        <span>Compare work with and without the brief using independent reviewers.</span><b>Plan a pilot <Icon name="right-arrow" class="forward" /></b>
       </a>
     </nav>
   </section>

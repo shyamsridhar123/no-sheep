@@ -8,6 +8,7 @@ import { Icon } from '@astrojs/starlight/components';
   <StarlightHero />
   <input class="pause" type="checkbox" aria-label="Pause animation" title="Pause or resume animation" />
   <div class="scenery" aria-hidden="true">
+    <span class="fence"></span>
     <span class="cloud"></span>
     <span class="stars"></span>
     <span class="fireflies"></span>
@@ -36,12 +37,15 @@ import { Icon } from '@astrojs/starlight/components';
      so scaling or recentering the valley keeps the entire jump on its mark. */
   .scenery {
     --offset:min(23.5vw,21rem);
+    --foot:26em;
+    transform-origin:calc(50% + var(--offset)) calc(100% - var(--foot));
     font-size:var(--pixel); position:absolute; inset:auto 0 0; height:180em; z-index:-1;
     image-rendering:pixelated; pointer-events:none; user-select:none;
     background:var(--hills) calc(50% + var(--offset)) bottom / 896em 100% repeat-x;
     mask-image:linear-gradient(transparent 6%,black 20%);
   }
   .scenery > * { position:absolute; left:calc(50% + var(--offset)); }
+  .fence { bottom:var(--foot); }
   .cloud {
     bottom:111em; margin-left:19em; width:17em; height:1em; color:#fffde4; opacity:.36; background:currentColor;
     box-shadow:-9em 2em 0 -.15em, 7em -1em, 14em -2em, 8em -3em, 18em -1em, 26em 0,

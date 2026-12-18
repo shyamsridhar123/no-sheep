@@ -1,6 +1,7 @@
 ---
 import { Icon } from '@astrojs/starlight/components';
-import { cases, firstLine, lines, rule } from '../order.js';
+import { cases, firstLine, rule, total } from '../order.js';
+import HistoryTrace from './HistoryTrace.astro';
 import OrderDiff from './OrderDiff.astro';
 
 const base = import.meta.env.BASE_URL;
@@ -9,63 +10,72 @@ const steps = [
   {
     id: 'question', scenario: remove, next: 'Reveal the decision',
     title: 'Would you delete', focus: `line ${firstLine + 1}?`,
-    body: `You asked the agent to format a total. It also added ${lines[2]}. What would the customer lose if you took it out?`,
+    body: 'You asked for a formatted total. Each call to saveRecentOrder writes to history. What happens when the page renders twice?',
   },
   {
     id: 'remove', scenario: remove, next: 'Change the request',
-    title: 'The caller only needs', focus: 'a total.',
-    body: 'The summary view already formats money without side effects. This view runs on every render. Which line changes something outside the page?',
+    title: 'A redraw isn’t', focus: 'a new visit.',
+    body: `Two renders, two unwanted writes. Follow ui/summary.ts:12 and show ${total.after} without touching history.`,
   },
   {
-    id: 'keep', scenario: keep, next: 'Hide the caller context',
-    title: 'Now the order must appear', focus: 'in history.',
-    body: 'The handler runs once when the customer opens an order. Without the write, the previous order would still look like the most recent one.',
+    id: 'keep', scenario: keep, next: 'Hide the caller',
+    title: 'Now open', focus: 'order #42.',
+    body: 'Order #41 is at the top of your history. Without the write in onOpen, #41 stays there even after you open #42.',
   },
   {
     id: 'ask', scenario: ask, next: 'Put it into practice',
-    title: 'What if nobody specified', focus: 'history?',
-    body: 'You have the patch, but not the caller. Ask for the one fact that would change your recommendation before reporting a finding.',
+    title: 'What’s missing', focus: 'from the diff?',
+    body: 'This call might be the only record of the visit. If another handler already saves it, you’d write twice.',
   },
   {
     id: 'practice',
-    title: 'Try your', focus: 'own diff.',
-    body: 'Choose one line. Who needs it? What would change if you removed it? Bring the request, the caller and one check to your review.',
+    title: 'Pick one line', focus: 'in your diff.',
+    body: 'What would the caller lose if you removed it? Name a test that would catch the loss. If you can’t tell from the patch, ask the author.',
   },
 ];
 ---
 
 <div class="showcase tour not-content">
   {steps.map(({id, title, focus, body, scenario, next}, i) => (
-    <section class="slide" id={id} aria-labelledby={`${id}-title`} tabindex="-1">
+    <section class="slide" id={id} aria-labelledby={`${id}-title`} tabindex="-1" style={`--step:${100 * (i+1) / steps.length}%`}>
       <div class="stage">
         <div>
-          <div class="eyebrow"><Icon name="code-branch" /> Team review</div>
+          <div class="eyebrow"><Icon name="code-branch" /> Team review · {scenario?.caller ?? 'Your turn'}</div>
           <h2 id={`${id}-title`}>{title} <span>{focus}</span></h2>
           <p>{body}</p>
-          {next ? (
-            <div class="actions">
-              <a class="action primary" href={`#${steps[i+1].id}`}>{next} <Icon name="right-arrow" class="forward" /></a>
-              {scenario && i > 0 && <a href={base + 'review/'}>Review playbook</a>}
-            </div>
-          ) : (
+          {!scenario && (
             <div class="actions">
               <a class="action primary" href={base + 'review/'}>Review your diff <Icon name="right-arrow" class="forward" /></a>
               <a class="action" href={base + 'pilot/'}>Plan a pilot</a>
             </div>
           )}
-          {i === 0 && <p class="hint"><kbd>←</kbd> <kbd>→</kbd> Change step <kbd>Esc</kbd> Exit tour</p>}
         </div>
         {scenario ? (
-          <div class="lab"><OrderDiff scenario={scenario} question={id === 'question'} /></div>
+          <>
+            <HistoryTrace scenario={scenario} question={id === 'question'} />
+            <div class="lab"><OrderDiff scenario={scenario} question={id === 'question'} /></div>
+            <div>
+              <div class="actions">
+                <a class="action primary" href={`#${steps[i+1].id}`}>{next} <Icon name="right-arrow" class="forward" /></a>
+                {i > 0 && <a href={base + 'review/'}>Review playbook</a>}
+              </div>
+              {i === 0 && <p class="hint"><kbd>←</kbd> <kbd>→</kbd> Change step <kbd>Esc</kbd> Exit tour</p>}
+            </div>
+          </>
         ) : (
           <div class="recap">
             <h3><a href={base + 'rules/#ns01'}>{rule.id} · {rule.title}</a></h3>
-            {cases.map(c => <a href={`#${c.id}`}><strong>{c.decision}</strong><span>{c.check}</span></a>)}
+            {cases.map((c,n) => (
+              <a href={`#${c.id}`} style={`--row:${n}`}>
+                <strong>{c.decision}</strong><span>{c.check}</span><Icon name="right-arrow" class="forward" />
+              </a>
+            ))}
             <a href={base + 'review/#review'}>Full example <Icon name="right-arrow" class="forward" /></a>
           </div>
         )}
       </div>
       <nav aria-label="Presentation controls">
+        <div class="rail" aria-hidden="true"><span></span></div>
         <div class="move">
           {i > 0 && <a href={`#${steps[i-1].id}`} aria-label="Previous step" rel="prev"><Icon name="left-arrow" size="1.25em"/></a>}
           <a class="permalink" href={`#${id}`} aria-label={`Link to step ${i+1} of ${steps.length}`}>{i+1} / {steps.length}</a>
@@ -88,7 +98,7 @@ const steps = [
     return slides.find(slide => slide.matches(':target')) ?? slides[0];
   }
   for (const slide of slides) {
-    const button = slide.querySelector('button')!;
+    const button = slide.querySelector<HTMLButtonElement>('nav button')!;
     const link = slide.querySelector<HTMLAnchorElement>('.permalink')!;
     const message = button.querySelector('span')!;
     button.hidden = false;
@@ -103,8 +113,12 @@ const steps = [
     });
     button.addEventListener('blur', () => { message.textContent = 'Copy link'; });
   }
+  let previous = active();
   window.addEventListener('hashchange', () => {
     const slide = active();
+    slide.style.setProperty('--from', previous.style.getPropertyValue('--step'));
+    slide.classList.toggle('backwards', slides.indexOf(slide) < slides.indexOf(previous));
+    previous = slide;
     slide.focus();
   });
   document.addEventListener('keydown', e => {
@@ -130,25 +144,56 @@ const steps = [
   @supports selector(:has(*)) {
     .slide:not(:first-child,:target), .tour:has(.slide:target) .slide:first-child:not(:target) { display:none; }
   }
-  .stage { display:grid; grid-template-columns:minmax(0,.93fr) minmax(0,1.07fr); align-items:center; gap:clamp(2rem,5vw,5rem); padding:2rem 0; margin-block:auto; }
-  h2 { font-size:clamp(2.5rem,4.5vw,4.4rem); margin-top:1rem; }
-  h2 span { color:var(--ink-accent); white-space:nowrap; }
-  .recap [href='#remove'] strong { color:var(--cut); }
-  #ask h2 span, .recap [href='#ask'] strong { color:var(--question); }
-  .stage p { margin-block:1.5rem; font-size:clamp(1.1rem,1.56vw,1.35rem); max-width:40ch; overflow-wrap:anywhere; }
+  .stage { display:grid; grid-template-columns:minmax(0,.93fr) minmax(0,1.07fr); align-items:center; column-gap:clamp(2rem,5vw,5rem); padding:1.25rem 0; margin-block:auto; }
+  @media (width > 57rem) {
+    /* Keep the diff in place as the question gives way to the decision. */
+    .stage:has(.lab) { grid-template-rows:auto auto 1fr; align-items:start; min-height:38.5rem; }
+    .lab { grid-area:1/2/4/3; }
+    .stage > :global(.trace) { margin:0 0 1.25rem; font-size:clamp(1.05rem,1.25vw,1.2rem); }
+  }
+  h2 { font-size:clamp(2.5rem,4.5vw,4rem); margin-top:1rem; }
+  h2 span { display:block; color:var(--ink-accent); }
+  #remove h2 span, .recap [href='#remove'] strong { color:var(--cut); }
+  #question h2 span, #ask h2 span, .recap [href='#ask'] strong { color:var(--question); }
+  .stage p { margin-block:1.5rem; font-size:clamp(1.1rem,1.56vw,1.35rem); max-width:36ch; text-wrap:balance; overflow-wrap:anywhere; }
   .stage .hint { font-size:.9rem; color:var(--subtle); margin-bottom:0; }
   kbd { font-size:.91em; padding:.18em .48em; border-radius:.3rem; border:1px solid var(--field); background:var(--surface); }
   kbd:last-child { margin-inline-start:.75rem; }
-  .stage :global(a) { scroll-margin-bottom:5.5rem; }
-  .lab { font-size:clamp(1rem,1.33vw,1.2rem); padding-top:0; }
+  .stage :global(:is(a,button)) { scroll-margin-bottom:7.5rem; }
+  .lab { font-size:clamp(1rem,1.33vw,1.2rem); }
   a:not(.action), button { color:var(--ink-accent); font-weight:570; display:inline-flex; gap:.5rem; align-items:center; }
   .recap { padding:1rem 0; font-size:1.1rem; }
   .recap a { padding-block:1.2rem; border-bottom:1px solid var(--edge); width:100%; }
   .recap a:last-child { border-bottom:0; }
   .recap strong { min-width:5.5rem; }
   .recap span { color:var(--sl-color-text); font-weight:450; }
+  .recap a:not(:last-child) :global(svg) { margin-inline-start:auto; }
   nav, .move, .progress { display:flex; align-items:center; gap:.5rem; }
-  nav { position:sticky; bottom:0; background:var(--sl-color-bg); justify-content:space-between; border-top:1px solid var(--edge); padding:1rem 0; flex-wrap:wrap; font-variant-numeric:tabular-nums; }
+  nav { position:sticky; bottom:0; z-index:1; background:var(--sl-color-bg); justify-content:space-between; padding:3.5rem 0 1rem; flex-wrap:wrap; font-variant-numeric:tabular-nums; }
+  .rail { position:absolute; inset:0 0 auto; height:2.75rem; overflow:clip; background:linear-gradient(var(--edge),var(--edge)) left bottom/100% 2px no-repeat; }
+  .rail span { display:block; height:100%; border-bottom:2px solid var(--ink-accent); transform:translateX(calc(var(--step) - 100%)); }
+  .rail span::after {
+    content:''; position:absolute; right:-.75rem; bottom:2px; width:4rem; height:1.75rem;
+    background:url('/sheep-jump.png') -32rem 0 / 40rem 100% no-repeat; image-rendering:pixelated;
+  }
+  .backwards .rail span::after { scale:-1 1; }
+  @media (prefers-reduced-motion:no-preference) {
+    .rail span { animation:advance .58s cubic-bezier(.2,.7,.1,1); }
+    .rail span::after { animation:hop .58s ease-in-out, stride .58s step-end; }
+    .stage h2, .stage p, .recap a { animation:arrive .46s cubic-bezier(.16,1,.3,1) backwards; }
+    .stage p { animation-delay:65ms; }
+    .recap a { animation-delay:calc(var(--row,3) * 80ms); }
+  }
+  @keyframes advance { from { transform:translateX(calc(var(--from,0%) - 100%)); } }
+  @keyframes hop { 43% { transform:translateY(-.9rem); } }
+  @keyframes stride {
+    0% { background-position-x:-12rem; }
+    12% { background-position-x:-20rem; }
+    25% { background-position-x:0; }
+    66% { background-position-x:-24rem; }
+    84% { background-position-x:-28rem; }
+  }
+  @keyframes arrive { from { transform:translateY(.8rem); opacity:.48; } }
   nav a, button { min-height:2.75rem; padding:0 .5rem; }
   .move a[rel='prev'] { min-width:2.75rem; justify-content:center; }
   :global([dir='rtl']) .move [rel='prev'] :global(svg) { scale:-1 1; }
@@ -165,25 +210,40 @@ const steps = [
   @media (scripting:none) {
     .hint { display:none; }
   }
+  @media (width > 57rem) and (height < 51rem) {
+    .stage { padding-block:.8rem; }
+    .stage:has(.lab) { min-height:min(32.75rem,100svh - 12rem); }
+    .stage p { margin-block:1rem; font-size:1.1rem; }
+    .lab { font-size:1rem; }
+    h2 { font-size:clamp(2.4rem,4vw,3.5rem); }
+  }
   @media (max-width:57rem) {
-    .stage { grid-template-columns:minmax(0,1fr); width:100%; padding-block:1.75rem; gap:1.5rem; }
+    .stage { grid-template-columns:minmax(0,1fr); width:100%; padding-block:1.2rem; gap:1.1rem; }
+    .stage > :global(.trace) { margin:0; }
     .slide { max-width:40rem; margin-inline:auto; }
     .progress { display:none; }
     .stage p { margin-block:1.1rem; }
+    .stage:has(.lab) p { margin-bottom:0; }
+    .stage .hint { display:none; }
   }
   @media(max-width:35rem) {
-    nav { gap:0; font-size:.88rem; padding-block:.5rem; }
+    nav { gap:0; font-size:.88rem; padding-block:3.125rem .5rem; }
     .move { gap:0; }
     .move .permalink, .move a[rel='next'] { padding-inline:.25rem; }
     .move a[rel='prev'] { min-width:2rem; padding:0; }
     button { padding-inline:.4rem; gap:.3rem; }
     .recap a { flex-wrap:wrap; }
+    .recap a:not(:last-child) :global(svg) { display:none; }
     h2 { font-size:2.12rem; }
+    .stage p { font-size:1rem; }
     .actions { gap:.75rem 1.25rem; }
   }
   @media (max-width:23rem) {
     button :global(svg) { display:none; }
     .move a { padding-inline:.2rem; }
+  }
+  @media (height < 36rem), (width > 57rem) and (height < 45rem) {
+    nav { position:relative; }
   }
   @media (forced-colors:active) {
     .progress [aria-current] { outline:2px solid Highlight; outline-offset:-4px; }
