@@ -25,6 +25,7 @@ export default defineConfig({
       components: {
         Header: './src/components/Header.astro',
         Hero: './src/components/Hero.astro',
+        PageTitle: './src/components/PageTitle.astro',
         SkipLink: './src/components/SkipLink.astro',
       },
       customCss: ['./src/style.css'],

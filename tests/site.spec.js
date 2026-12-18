@@ -189,6 +189,20 @@ for (const width of [320, 1280]) {
   });
 }
 
+async function trailFromFence(page) {
+  const path = page.locator('#review-path');
+  await expect.poll(() => path.evaluate(el => el.style.strokeDashoffset)).toBe('0');
+  // Compare the ends of the stroke itself, not the bounding box of its joins.
+  const [start,end] = await path.evaluate(el => [0,el.getTotalLength()].map(distance => {
+    const {x,y} = el.getPointAtLength(distance).matrixTransform(el.getScreenCTM());
+    return {x,y};
+  }));
+  const gate = await page.locator('.fence').boundingBox();
+  expect(start.x).toBeCloseTo(gate.x,0);
+  expect(start.y).toBeCloseTo(gate.y,0);
+  return end;
+}
+
 test('scroll from the fence to the proposed write', async ({page}) => {
   await page.emulateMedia({reducedMotion:'no-preference'});
   await page.goto('./');
@@ -202,20 +216,13 @@ test('scroll from the fence to the proposed write', async ({page}) => {
     await expect.poll(offset).toBeLessThan(1);
     expect(await offset()).toBeGreaterThan(0);
     await expect(trail.locator('g')).toBeInViewport();
+    const marker = await trail.locator('g').boundingBox();
+    expect(marker.width).toBeGreaterThan(10);
     await fits(page);
     const line = page.locator('[data-case="remove"] .line').last();
     await line.evaluate(el => el.scrollIntoView({block:'center',behavior:'instant'}));
-    await expect.poll(offset).toBe(0);
-    // Compare the ends of the stroke itself, not the bounding box of its joins.
-    const [start,end] = await trail.locator('#review-path').evaluate(path =>
-      [0,path.getTotalLength()].map(distance => {
-        const {x,y} = path.getPointAtLength(distance).matrixTransform(path.getScreenCTM());
-        return {x,y};
-      }));
-    const gate = await page.locator('.fence').boundingBox();
+    const end = await trailFromFence(page);
     const target = await line.boundingBox();
-    expect(start.x).toBeCloseTo(gate.x,0);
-    expect(start.y).toBeCloseTo(gate.y,0);
     expect(end.x).toBeCloseTo(target.x,0);
     expect(end.y).toBeCloseTo(target.y + target.height / 2,0);
     await page.evaluate(() => window.scrollTo({top:0,behavior:'instant'}));
@@ -225,6 +232,101 @@ test('scroll from the fence to the proposed write', async ({page}) => {
   await expect(trail).toBeHidden();
   await expect(page.getByRole('button',{name:'Replay history trace'})).toHaveCount(0);
   await historyWrites(page,'remove');
+});
+
+test('sheep follow reading progress across the docs', async ({page}) => {
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  const pause = page.getByRole('checkbox',{name:'Pause animation'});
+  const scene = page.locator('.scenery');
+  const rail = page.locator('.rail');
+  const trail = page.locator('.trail');
+  const marker = trail.locator('g');
+  const seek = fraction => page.evaluate(t => window.scrollTo({
+    top:t * (document.documentElement.scrollHeight - innerHeight), behavior:'instant',
+  }), fraction);
+  const fill = rail.locator('span');
+  const progress = () => fill.evaluate(el => {
+    const track = el.parentElement.getBoundingClientRect();
+    return (el.getBoundingClientRect().right - track.left) / track.width;
+  });
+  const pose = () => fill.evaluate(el => getComputedStyle(el,'::after').backgroundPositionX);
+  for (const path of ['brief','implement','review','pilot','pdd','guide','explorer','rules']) {
+    await page.goto(`./${path}/`);
+    if (path === 'explorer') await expect(page.locator('#ns-rule')).toBeVisible();
+    await expect(scene.locator('.sheep')).toBeInViewport();
+    await expect(rail).toBeHidden();
+    await expect(pause).toBeInViewport();
+    await page.evaluate(() => document.fonts.ready);
+    await seek(1);
+    await expect(rail).toBeVisible();
+    await expect(rail).toBeInViewport();
+    await expect.poll(progress).toBeCloseTo(1,2);
+  }
+  for (const width of [1280,320]) {
+    await page.setViewportSize({width,height:800});
+    await page.evaluate(() => window.scrollTo({top:75,behavior:'instant'}));
+    await expect(marker).toBeInViewport();
+    await expect(marker).toHaveCSS('opacity','1');
+    const opening = page.locator('.sl-markdown-content > :first-child');
+    await opening.evaluate(el => el.scrollIntoView({block:'start',behavior:'instant'}));
+    const end = await trailFromFence(page);
+    const text = await opening.evaluate(el => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const {x,y,height} = range.getClientRects()[0];
+      return {x,center:y + height / 2};
+    });
+    const plus = await marker.boundingBox();
+    expect(plus.x + plus.width).toBeLessThan(text.x);
+    expect(plus.x + plus.width / 2).toBeCloseTo(end.x,0);
+    expect(plus.y + plus.height / 2).toBeCloseTo(end.y,0);
+    expect(Math.abs(end.y - text.center)).toBeLessThan(2);
+    await expect(marker).toHaveCSS('opacity','1');
+    await seek(.75);
+    await expect.poll(progress).toBeCloseTo(.75,2);
+    const landing = await pose();
+    await seek(.5);
+    await expect.poll(progress).toBeCloseTo(.5,2);
+    expect(await pose()).not.toBe(landing);
+    await fits(page);
+    await seek(0);
+    await expect(pause).toBeInViewport();
+    await expect(marker).toHaveCSS('opacity','0');
+  }
+  await pause.press('Space');
+  await expect(trail).toBeHidden();
+  await expect.poll(() => scene.evaluate(el => el.getAnimations({subtree:true}).map(a => a.playState))).toContain('paused');
+  await seek(.5);
+  await expect(rail).toBeHidden();
+  await seek(0);
+  await pause.press('Space');
+  await seek(.5);
+  await expect(rail).toBeVisible();
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await seek(0);
+  await expect(pause).toBeHidden();
+  await expect(scene.locator('.sheep')).toBeInViewport();
+  await seek(.5);
+  await expect(rail).toBeHidden();
+  await expect(trail).toBeHidden();
+  expect(await page.locator('main').evaluate(el => el.getAnimations({subtree:true}).length)).toBe(0);
+});
+
+test('section links clear the reading bar once', async ({page}) => {
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  for (const width of [1280,320]) {
+    await page.setViewportSize({width,height:800});
+    for (const path of ['pdd/#how-much-proof-is-enough','guide/#pattern-catalog','rules/#ns02']) {
+      await page.goto(`./${path}`);
+      const rail = page.locator('.rail');
+      await expect(rail).toBeVisible();
+      const track = await rail.boundingBox();
+      const target = await page.locator(':target').boundingBox();
+      const gap = target.y - (track.y + track.height);
+      expect(gap, path).toBeGreaterThan(0);
+      expect(gap, path).toBeLessThan(32);
+    }
+  }
 });
 
 test('history replay and reduced motion', async ({page}) => {

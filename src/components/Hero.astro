@@ -3,9 +3,11 @@ import StarlightHero from '@astrojs/starlight/components/Hero.astro';
 import { Icon } from '@astrojs/starlight/components';
 ---
 
-<section class="introduction" aria-labelledby="_top">
-  <div class="eyebrow"><Icon name="code-branch" /> Review AI-generated code</div>
-  <StarlightHero />
+<section class:list={['introduction',{compact:Astro.slots.has('default')}]} aria-labelledby="_top">
+  <slot>
+    <div class="eyebrow"><Icon name="code-branch" /> Review AI-generated code</div>
+    <StarlightHero />
+  </slot>
   <input class="pause" type="checkbox" aria-label="Pause animation" title="Pause or resume animation" />
   <div class="scenery" aria-hidden="true">
     <span class="fence"></span>
@@ -21,22 +23,29 @@ import { Icon } from '@astrojs/starlight/components';
   </div>
 </section>
 
+<script>
+  const scene = document.querySelector('.scenery');
+  if (scene && 'IntersectionObserver' in window) {
+    new IntersectionObserver(([entry]) => {
+      scene.classList.toggle('offscreen', !entry.isIntersecting);
+    }).observe(scene);
+  }
+</script>
+
 <style>
   .introduction {
     --pixel:min(.25vw,4px);
+    --offset:min(23.5vw,21rem);
     --sky:var(--sl-color-bg);
-    --hills:url('/pasture-night.png');
     position:relative; isolation:isolate; overflow:clip; background:var(--sky);
     padding:clamp(2.5rem,min(4.25vw,7.5vh),4.25rem) var(--page-pad) calc(51 * var(--pixel));
   }
   :global([data-theme='light']) .introduction {
     --sky:#f6fcfe;
-    --hills:url('/pasture-day.png');
   }
   /* One em in the scene is one pixel in the artwork. The fence is the origin,
      so scaling or recentering the valley keeps the entire jump on its mark. */
   .scenery {
-    --offset:min(23.5vw,21rem);
     --foot:26em;
     transform-origin:calc(50% + var(--offset)) calc(100% - var(--foot));
     font-size:var(--pixel); position:absolute; inset:auto 0 0; height:180em; z-index:-1;
@@ -87,13 +96,40 @@ import { Icon } from '@astrojs/starlight/components';
   @media (max-width:52rem) {
     .introduction {
       --pixel:clamp(1.46px,min(.48vw,.268svh),2.7px);
+      --offset:0px;
       padding-block:clamp(1.25rem,4vh,2rem) calc(156 * var(--pixel));
     }
-    .scenery { --offset:0px; }
     .pause { bottom:.6rem; right:.75rem; }
   }
   @media (max-width:24rem) {
-    .scenery { --offset:-4vw; }
+    .introduction { --offset:-4vw; }
+  }
+  /* The reading column loses the width of the sidebar on tablets. Keep the
+     title clear of the full jump, stacking it above the valley on phones. */
+  .compact {
+    --pixel:clamp(1.1px,.15cqi,1.65px);
+    --offset:min(23cqi,18rem);
+    min-height:calc(158 * var(--pixel));
+    padding-block:calc(29 * var(--pixel)) calc(60 * var(--pixel));
+    padding-inline:var(--sl-content-pad-x) calc(50% - var(--offset) + 83 * var(--pixel));
+  }
+  /* The artwork's two horizons don't tile behind wide reading panes. */
+  .compact .scenery {
+    background-repeat:no-repeat;
+    mask-image:linear-gradient(transparent 6%,black 20%),linear-gradient(90deg,transparent 3%,black 17% 83%,transparent 97%);
+    mask-size:896em 100%; mask-position:calc(50% + var(--offset)) bottom; mask-repeat:no-repeat;
+    mask-composite:intersect;
+  }
+  .compact .pause { bottom:.75rem; right:max(.875rem,50% - 37rem); }
+  @media (min-width:72rem) {
+    .compact { padding-inline-start:calc((100% - var(--sl-content-width)) / 2); }
+  }
+  @container (width < 33rem) {
+    .compact {
+      --pixel:clamp(1.08px,.31cqi,1.38px);
+      --offset:5cqi;
+      padding:1.25rem var(--sl-content-pad-x) calc(150 * var(--pixel));
+    }
   }
   @media (prefers-reduced-motion:no-preference) {
     .pause { display:grid; }
@@ -105,11 +141,12 @@ import { Icon } from '@astrojs/starlight/components';
     .poses { animation:pose var(--hop) step-end infinite; }
     .shadow { animation:shadow var(--hop) ease-in-out infinite; }
     .crossing, .crossing * { animation-delay:calc(-.38 * var(--hop)); }
-    .pause:checked + .scenery * { animation-play-state:paused; }
+    .pause:checked + .scenery *, .scenery.offscreen * { animation-play-state:paused; }
   }
   @media print, (forced-colors:active) {
     .scenery, .pause { display:none; }
     .introduction { padding-block:2rem; }
+    .compact { min-height:0; padding-inline-end:var(--sl-content-pad-x); }
   }
   @keyframes drift {
     from { transform:translateX(-11em); opacity:.23; }

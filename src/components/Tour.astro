@@ -3,6 +3,7 @@ import { Icon } from '@astrojs/starlight/components';
 import { cases, firstLine, rule, total } from '../order.js';
 import HistoryTrace from './HistoryTrace.astro';
 import OrderDiff from './OrderDiff.astro';
+import SheepRail from './SheepRail.astro';
 
 const base = import.meta.env.BASE_URL;
 const [remove, keep, ask] = cases;
@@ -75,7 +76,7 @@ const steps = [
         )}
       </div>
       <nav aria-label="Presentation controls">
-        <div class="rail" aria-hidden="true"><span></span></div>
+        <SheepRail />
         <div class="move">
           {i > 0 && <a href={`#${steps[i-1].id}`} aria-label="Previous step" rel="prev"><Icon name="left-arrow" size="1.25em"/></a>}
           <a class="permalink" href={`#${id}`} aria-label={`Link to step ${i+1} of ${steps.length}`}>{i+1} / {steps.length}</a>
@@ -170,28 +171,10 @@ const steps = [
   .recap a:not(:last-child) :global(svg) { margin-inline-start:auto; }
   nav, .move, .progress { display:flex; align-items:center; gap:.5rem; }
   nav { position:sticky; bottom:0; z-index:1; background:var(--sl-color-bg); justify-content:space-between; padding:3.5rem 0 1rem; flex-wrap:wrap; font-variant-numeric:tabular-nums; }
-  .rail { position:absolute; inset:0 0 auto; height:2.75rem; overflow:clip; background:linear-gradient(var(--edge),var(--edge)) left bottom/100% 2px no-repeat; }
-  .rail span { display:block; height:100%; border-bottom:2px solid var(--ink-accent); transform:translateX(calc(var(--step) - 100%)); }
-  .rail span::after {
-    content:''; position:absolute; right:-.75rem; bottom:2px; width:4rem; height:1.75rem;
-    background:url('/sheep-jump.png') -32rem 0 / 40rem 100% no-repeat; image-rendering:pixelated;
-  }
-  .backwards .rail span::after { scale:-1 1; }
   @media (prefers-reduced-motion:no-preference) {
-    .rail span { animation:advance .58s cubic-bezier(.2,.7,.1,1); }
-    .rail span::after { animation:hop .58s ease-in-out, stride .58s step-end; }
     .stage h2, .stage p, .recap a { animation:arrive .46s cubic-bezier(.16,1,.3,1) backwards; }
     .stage p { animation-delay:65ms; }
     .recap a { animation-delay:calc(var(--row,3) * 80ms); }
-  }
-  @keyframes advance { from { transform:translateX(calc(var(--from,0%) - 100%)); } }
-  @keyframes hop { 43% { transform:translateY(-.9rem); } }
-  @keyframes stride {
-    0% { background-position-x:-12rem; }
-    12% { background-position-x:-20rem; }
-    25% { background-position-x:0; }
-    66% { background-position-x:-24rem; }
-    84% { background-position-x:-28rem; }
   }
   @keyframes arrive { from { transform:translateY(.8rem); opacity:.48; } }
   nav a, button { min-height:2.75rem; padding:0 .5rem; }

@@ -19,6 +19,7 @@ The [backlog](BACKLOG.md#roadmap) owns detailed acceptance. These checks track r
 
 **Experimental — comparative effectiveness unverified.** Target: v0.1.0 on Linux and Windows. Development build only; no tag or published bundle.
 
+- On the playbooks, agent brief and reference pages, a `+` travels from the fence to the opening line. A sheep tracks reading progress without covering linked headings. Pause the animation or use reduced motion for a still pasture (NS-406, NS-602).
 - Follow an added line from the pasture to the order diff. The demo and team presentation now compare history writes with and without that line, leaving the count unknown when the caller is missing. The example also works without motion or JavaScript (NS-601, NS-603).
 - The docs source now includes the preview’s pausable day/night pasture and direct `#example` link. The link preview still describes the order-history decision (NS-601, NS-604).
 - The [portable client walkthrough](anti-slop-field-guide.md#client-setup) now ships in development archives and appears on the brief page. Extraction tests exercise both install paths, staged packet collection and removal without running either client (NS-505, NS-510).

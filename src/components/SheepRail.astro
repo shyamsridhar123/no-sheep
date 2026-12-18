@@ -1,0 +1,45 @@
+<div class="rail" aria-hidden="true"><span></span></div>
+
+<style>
+  .rail { position:absolute; inset:0 0 auto; height:var(--rail-height); overflow:clip; background:linear-gradient(var(--edge),var(--edge)) left bottom/100% 2px no-repeat; }
+  @media screen and (forced-colors:none) {
+    .rail::before {
+      content:''; position:absolute; inset:0 0 2px; image-rendering:pixelated;
+      background:var(--hills) center 87% / max(108%,44rem) auto no-repeat;
+      mask-image:linear-gradient(transparent,black 92%); opacity:.6;
+    }
+  }
+  .rail span { display:block; height:100%; border-bottom:2px solid var(--ink-accent); transform:translateX(calc(var(--step,100%) - 100%)); }
+  .rail span::after {
+    content:''; position:absolute; right:-.75rem; bottom:2px; width:4rem; height:1.75rem;
+    background:url('/sheep-jump.png') -32rem 0 / 40rem 100% no-repeat; image-rendering:pixelated;
+  }
+  :global(.backwards) .rail span::after { scale:-1 1; }
+  @media screen and (prefers-reduced-motion:no-preference) and (forced-colors:none) {
+    :global(.tour) .rail span { animation:advance .58s cubic-bezier(.2,.7,.1,1); }
+    :global(.tour) .rail span::after { animation:hop .58s ease-in-out, stride .58s step-end; }
+    /* A tour hop takes one slide. On a document, scrub the same poses with
+       the page instead, including after a filter or disclosure changes its size. */
+    :global(.reading) .rail span, :global(.reading) .rail span::after {
+      animation-timeline:scroll(root);
+      animation-fill-mode:both;
+    }
+    :global(.reading) .rail span { animation-name:advance; animation-timing-function:linear; }
+    :global(.reading) .rail span::after {
+      animation-name:hop, stride, inset-sheep;
+      animation-timing-function:ease-in-out, step-end, linear;
+      animation-iteration-count:5, 5, 1;
+    }
+  }
+  @keyframes advance { from { transform:translateX(calc(var(--from,0%) - 100%)); } }
+  /* Keep the sheep inside the track at both ends without advancing the fill. */
+  @keyframes inset-sheep { from { translate:2.5rem 0; } to { translate:0 0; } }
+  @keyframes hop { 43% { transform:translateY(-.9rem); } }
+  @keyframes stride {
+    0% { background-position-x:-12rem; }
+    12% { background-position-x:-20rem; }
+    25% { background-position-x:0; }
+    66% { background-position-x:-24rem; }
+    84% { background-position-x:-28rem; }
+  }
+</style>

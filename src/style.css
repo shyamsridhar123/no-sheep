@@ -12,6 +12,7 @@
   --sl-sidebar-width:17rem;
   --sl-line-height:1.6;
   --sl-nav-height:4.5rem;
+  --rail-height:2.75rem;
   --sl-color-white:#f4f8fb;
   --sl-color-gray-2:#c4cdd4;
   --sl-color-gray-5:#303c46;
@@ -21,6 +22,7 @@
   --sl-color-accent:#379876;
   --sl-color-accent-high:#80f2bf;
   --sl-color-bg:#0a1115;
+  --hills:url('/pasture-night.png');
   --sl-color-bg-nav:var(--sl-color-bg);
   --sl-color-bg-sidebar:#0e161d;
   --sl-color-bg-inline-code:var(--sl-color-gray-6);
@@ -52,6 +54,7 @@
   --sl-color-accent:#05684f;
   --sl-color-accent-high:#075f4c;
   --sl-color-bg:#f9fcfd;
+  --hills:url('/pasture-day.png');
   --sl-color-bg-nav:#fff;
   --sl-color-bg-sidebar:#f1f6f8;
   --sl-color-text:#344652;
@@ -121,10 +124,12 @@ body:has(.showcase) main footer { display:none; }
 .action svg, .forward, .tour-link svg { font-size:1.25em; flex:none; }
 .action, .contexts label { -webkit-tap-highlight-color:transparent; }
 .action:active, .contexts label:active { filter:brightness(.89); }
-@media (prefers-reduced-motion:no-preference) {
-  :root:has(.pause:not(:checked)) { scroll-behavior:smooth; }
-  .hero h1 span { animation:headline .6s cubic-bezier(.16,1,.3,1); }
-  .action, .present, .contexts label, #playbooks a { transition:background-color .15s ease-out, border-color .15s ease-out, box-shadow .15s ease-out; }
+@media screen and (prefers-reduced-motion:no-preference) and (forced-colors:none) {
+  :root[data-has-hero]:has(.pause:not(:checked)) { scroll-behavior:smooth; }
+  .hero h1 span, .compact h1 { animation:headline .6s cubic-bezier(.16,1,.3,1); }
+  .action, .present, .contexts label, #playbooks a, .sidebar-content a, .filters :is(input,select,button) {
+    transition:background-color .15s ease-out, border-color .15s ease-out, box-shadow .15s ease-out;
+  }
   @media (hover:hover) and (pointer:fine) {
     .forward, .hero .primary svg { transition:translate .16s ease-out; }
     a:hover :is(.forward,.hero .primary svg) { translate:3px 0; }
@@ -241,10 +246,13 @@ body:has(.pause:checked) :is(#example,#playbooks) {
 #playbooks a span { grid-column:2; color:var(--subtle); font-size:.95rem; }
 #playbooks strong { font-size:1.2rem; font-weight:600; letter-spacing:-.015em; color:var(--sl-color-white); }
 #playbooks b { display:flex; grid-area:1/3/3/4; align-items:center; gap:.5rem; font-weight:550; color:var(--ink-accent); }
-@media (prefers-reduced-motion:no-preference) {
+@media screen and (prefers-reduced-motion:no-preference) and (forced-colors:none) {
   @supports (animation-timeline:view()) {
-    #playbooks a {
-      animation:row-in linear both; animation-timeline:view(); animation-range:entry 0% entry 95%;
+    /* Keep timelines out of the animation shorthand in the production build. */
+    #playbooks a,
+    [data-has-sidebar]:has(.pause:not(:checked)) .sl-markdown-content :is(.stop, .samples, .rule-index li, h2, h3):not(:target) {
+      animation-name:row-in; animation-timing-function:linear; animation-fill-mode:both;
+      animation-timeline:view(); animation-range:entry 0% entry 95%;
     }
   }
 }
@@ -315,13 +323,13 @@ body:has(.pause:checked) :is(#example,#playbooks) {
 .sidebar-content .top-level ul li { margin:0; padding:0; border:0; }
 .sidebar-content .top-level a { padding:.58rem .75rem; margin-block:.15rem; border-radius:.5rem; font-size:.95rem; }
 .sidebar-content .top-level [aria-current] { background:var(--sl-color-accent-low); color:var(--ink-accent); }
-[data-has-sidebar] main .content-panel:first-child { padding-block:clamp(2rem,4.5vw,4.25rem) .9rem; }
+[data-has-sidebar] main .content-panel:first-child { padding:0 0 2.25rem; }
+[data-has-sidebar] main .content-panel:first-child .sl-container { max-width:none; }
 [data-has-sidebar] main .content-panel + .content-panel { border-top:0; padding-top:0; }
 [data-has-sidebar] h1 { font-size:clamp(2.125rem,4vw,3.45rem); margin:0; font-weight:650; letter-spacing:-.04em; }
 [data-has-sidebar] .sl-markdown-content > p:first-child { color:var(--sl-color-text); font-size:1.125rem; }
 [data-has-sidebar] .sl-markdown-content :is(h2,h3) { letter-spacing:-.025em; }
 [data-has-sidebar] .sl-markdown-content :is(p,li) { max-width:72ch; overflow-wrap:anywhere; }
-[data-has-sidebar] .sl-markdown-content > :is(h2,a[id]) { scroll-margin-top:calc(var(--sl-nav-height) + 1rem); }
 .sl-markdown-content pre {
   white-space:pre-wrap; overflow-wrap:anywhere; background:var(--code-bg); padding:1rem;
   border-color:var(--edge); border-radius:.65rem; line-height:1.55; font-size:.9rem;
@@ -343,7 +351,7 @@ body:has(.pause:checked) :is(#example,#playbooks) {
   color:var(--sl-color-white); text-decoration:none;
 }
 .rule-index span { color:var(--ink-accent); font:600 .875rem/1.4 var(--__sl-font-mono); }
-.rule { border-top:1px solid var(--edge); padding-block:2rem; scroll-margin-top:var(--sl-nav-height); }
+.rule { border-top:1px solid var(--edge); padding-block:2rem; }
 .filters[hidden], .rule[hidden] { display:none; }
 .rule h2 { margin-top:.5rem; font-size:clamp(1.5rem,3vw,1.95rem); }
 .sources, .filters { display:flex; flex-wrap:wrap; gap:.75rem 1rem; align-items:end; }

@@ -1,0 +1,43 @@
+---
+import StarlightTitle from '@astrojs/starlight/components/PageTitle.astro';
+import Hero from './Hero.astro';
+import ReviewTrail from './ReviewTrail.astro';
+import SheepRail from './SheepRail.astro';
+---
+
+{Astro.locals.starlightRoute.hasSidebar ? (
+  <div class="chapter">
+    <div class="heading"><Hero><StarlightTitle /></Hero></div>
+    <ReviewTrail />
+    <div class="reading"><SheepRail /></div>
+  </div>
+) : <StarlightTitle />}
+
+<style>
+  .chapter { position:relative; }
+  .heading { container-type:inline-size; }
+  .chapter :global(.trail) { top:100%; height:2rem; }
+  .reading { display:none; }
+  @media screen and (prefers-reduced-motion:no-preference) and (forced-colors:none) {
+    @supports (animation-timeline:scroll(root)) and (view-timeline:--chapter) {
+      /* Reserve the rail once, in addition to Starlight's usual anchor clearance. */
+      :global(:root:has(.chapter .pause:not(:checked))) {
+        scroll-padding-top:calc(var(--sl-nav-height) + var(--rail-height) + 1.5rem);
+      }
+      /* Hand the sheep to the reading rail as the fence passes behind the masthead. */
+      .chapter {
+        view-timeline:--chapter;
+        view-timeline-inset:var(--sl-nav-height) 0px;
+      }
+      .chapter:has(.pause:not(:checked)) .reading {
+        display:block; position:fixed; z-index:1; pointer-events:none;
+        inset:var(--sl-nav-height) 0 auto var(--sl-content-inline-start,0px);
+        height:var(--rail-height); background:var(--sl-color-bg-nav);
+        animation-name:handoff; animation-timing-function:linear; animation-fill-mode:both;
+        animation-timeline:--chapter;
+        animation-range:exit calc(100% - 2 * var(--rail-height)) exit calc(100% - var(--rail-height));
+      }
+    }
+  }
+  @keyframes handoff { from { transform:translateY(-100%); visibility:hidden; } }
+</style>
