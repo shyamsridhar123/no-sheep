@@ -1,6 +1,6 @@
 # No-Sheep
 
-No-Sheep is a local Git review tool in development. Check an AI-generated change against a pinned Proof-Driven Development (PDD) plan, or use the [review brief](no-sheep-agent.md) without installing anything.
+No-Sheep is an experimental local Git review tool in development. Check an AI-generated change against a pinned Proof-Driven Development (PDD) plan, or use the [review brief](no-sheep-agent.md) without installing anything.
 
 **Should formatting an order total update history?** In this [worked example](anti-slop-field-guide.md#review), a display-only request needs the formatter and zero writes. If the app must remember the last order opened, keep `saveRecentOrder` in the open handler. Open once and render twice: expect exactly one write.
 
@@ -101,21 +101,7 @@ Check out the event's exact head with full history. Run `no-sheep review --pr-ev
 
 ### Optional client setup
 
-```sh
-no-sheep init
-no-sheep verify
-no-sheep install codex            # preview
-no-sheep install codex --apply    # enable
-no-sheep uninstall codex          # preview removal
-no-sheep uninstall codex --apply  # undo
-```
-
-`init` creates `NO-SHEEP.md` once at the worktree root. `verify` checks that copy, not your tests. `install` previews a managed block; `--apply` appends it to the root instruction file, creating the file if needed.
-
-- **Codex:** `AGENTS.md` gets a link to `NO-SHEEP.md` and a generated excerpt of its portable instructions for agents that cannot open a second file.
-- **Claude Code:** Substitute `claude` for `codex` above. `CLAUDE.md` gets `@NO-SHEEP.md`.
-
-`uninstall` removes only intact managed content and leaves the brief. Neither command adds hooks, changes global settings or starts a client.
+Follow [enable → change → review → removal](anti-slop-field-guide.md#client-setup) for Codex or Claude Code. The walkthrough is in the development archive’s field guide. After `no-sheep init` and `no-sheep verify`, preview `no-sheep install codex` or `no-sheep install claude` before using `--apply`. [Upgrading an existing installation?](CONTRIBUTING.md#client-setup-and-proof--ns-505)
 
 ## Try it on your next change
 
@@ -169,7 +155,7 @@ The [backlog](BACKLOG.md#roadmap) separates the 16 GitHub delivery issues from [
 
 ### Local development · v0.1.0 · ADR-001
 
-The [architecture decision in #13](https://github.com/shyamsridhar123/no-sheep/issues/13) keeps the framework language-agnostic. The contributor tools below are optional for readers. See [build and change control](CONTRIBUTING.md) and [release gates](CHANGELOG.md#release-gates). Check the specific workflow run before using an artifact. [Release readiness](docs/release/0.1.0-readiness.md) remains on hold. The maintainer accepted [ADR-003](docs/adr/003-experimental-agent-review.md) for one experimental v0.1.0 comparison. Independent agents can assess the new pilot; they cannot establish human savings or approve a release.
+The [architecture decision in #13](https://github.com/shyamsridhar123/no-sheep/issues/13) keeps the framework language-agnostic. The contributor tools below are optional for readers. See [build and change control](CONTRIBUTING.md) and [release gates](CHANGELOG.md#release-gates). Check the specific workflow run before using an artifact. [Release readiness](docs/release/0.1.0-readiness.md) remains on hold. The maintainer accepted [ADR-003](docs/adr/003-experimental-agent-review.md) for one experimental v0.1.0 comparison. Independent agents cannot establish human savings or approve a release. [Proposed ADR-005](docs/adr/005-experimental-release.md) would move the comparison after the experimental release without promoting the rules.
 
 | Work | Purpose |
 | --- | --- |

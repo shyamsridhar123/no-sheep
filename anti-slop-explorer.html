@@ -114,7 +114,11 @@ html[data-standalone] body{width:min(calc(100% - 24px),880px);margin:clamp(12px,
   <button type="button" class="nav-link" role="tab" id="nav-inventory" aria-controls="panel-inventory" aria-selected="false">Antithesis index</button>
 </nav>
 <section id="panel-framework" class="stack" role="tabpanel" aria-labelledby="nav-framework">
-    <div class="ns-intro"><h2>What could we remove and still meet the requirement?</h2><p id="ns-definition"></p></div>
+    <div class="ns-intro">
+      <h2>What could we remove and still meet the requirement?</h2>
+      <p><strong>Experimental</strong> · These candidate rules are review prompts, not automatic findings.</p>
+      <p id="ns-definition"></p>
+    </div>
     <div class="ns-controls">
       <label>Find a rule<input id="ns-search" type="search" placeholder="ID, title, symptom or pattern"></label>
       <label>Rule family<select id="ns-family"><option value="">All families</option></select></label>

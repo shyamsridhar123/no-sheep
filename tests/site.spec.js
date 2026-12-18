@@ -86,9 +86,12 @@ for (const width of [320, 1280]) {
       await page.goto('./rules/#ns02');
       await expect(page.locator('#ns02')).toBeInViewport();
       for (const rule of catalog.framework.rules) await checkRule(page.locator('#'+rule.id.toLowerCase()),rule);
-      await page.goto('./brief/');
+      await page.goto('./brief/#optional-client-setup');
+      await expect(page.locator('#optional-client-setup')).toBeInViewport();
       await expect(page.locator('#brief')).toBeVisible();
       expect(await page.locator('#brief').inputValue()).toBe(brief);
+      await expect(page.locator('main')).toContainText('no-sheep review --staged');
+      await expect(page.locator('main')).toContainText('pending_review');
       await expect(page.locator('main')).toContainText('no-sheep uninstall codex');
       await expect(page.locator('main')).toContainText('Claude Code');
       for (const file of ['no-sheep-agent.md','anti-slop-explorer.html','anti-slop-catalog.json']) {

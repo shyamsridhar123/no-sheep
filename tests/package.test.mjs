@@ -122,10 +122,42 @@ test('packages just HEAD blobs and a new locked host build; the extracted files 
   execFileSync(join(out, binary), ['check', 'anti-slop-catalog.json'], { cwd: out });
   execFileSync(process.execPath, [join(cwd, 'scripts/explorer.mjs'), '--check'], { cwd: out });
   assert.deepEqual(readdirSync(out).sort(), [...files, 'manifest.json'].sort());
+  const guide = read('anti-slop-field-guide.md').toString();
+  const setup = guide.split('<a id="client-setup"></a>')[1]?.split('<a id="prevent"></a>')[0];
+  assert.ok(setup, 'Missing portable client setup');
+  assert.match(setup, /Experimental/);
+  for (const command of ['--version', 'init', 'verify', 'install codex --apply', 'review --staged', 'uninstall codex --apply']) {
+    assert.ok(setup.includes(`no-sheep ${command}`), command);
+  }
+  assert.match(setup, /Claude Code/);
+  assert.match(setup, /pending_review/);
+
+  // Use the extracted executable, never commands taken from Markdown or a client.
   const project = join(dir, 'project');
   execFileSync('git', ['init', '-q', project], { env });
-  execFileSync(join(out, binary), ['init'], { cwd: project, env });
+  const cli = (...args) => execFileSync(join(out, binary), args, { cwd: project, env, encoding: 'utf8' });
+  cli('init');
+  cli('verify');
   assert.deepEqual(readFileSync(join(project, 'NO-SHEEP.md')), read('no-sheep-agent.md'));
+  writeFileSync(join(project, 'order.txt'), '$3.50\n');
+  execFileSync('git', ['add', 'order.txt'], { cwd: project, env });
+  const index = join(project, '.git/index');
+  const staged = readFileSync(index);
+  for (const [client, file] of [['codex', 'AGENTS.md'], ['claude', 'CLAUDE.md']]) {
+    const path = join(project, file);
+    assert.match(cli('install', client), /Preview only/);
+    assert.ok(!existsSync(path));
+    cli('install', client, '--apply');
+    assert.match(readFileSync(path, 'utf8'), /NO-SHEEP\.md/);
+    const packet = JSON.parse(cli('review', '--staged', '--intent', 'Format the total without changing history', '--json'));
+    assert.equal(packet.status, 'pending_review');
+    assert.deepEqual(packet.files, ['order.txt']);
+    assert.match(cli('uninstall', client), /Preview only/);
+    assert.ok(existsSync(path));
+    cli('uninstall', client, '--apply');
+    assert.ok(!existsSync(path));
+    assert.deepEqual(readFileSync(index), staged);
+  }
 
   const verify = (expected = manifest) => verifyExtracted(out, expected, join(cwd, 'scripts/explorer.mjs'));
   // All file hashes still match if the manifest names a different version.

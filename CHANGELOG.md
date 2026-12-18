@@ -19,6 +19,7 @@ The [backlog](BACKLOG.md#roadmap) owns detailed acceptance. These checks track r
 
 Target: **v0.1.0**. Development build only; no tag or published bundle.
 
+- The [portable client walkthrough](anti-slop-field-guide.md#client-setup) now ships in development archives and appears on the brief page. Extraction tests exercise both install paths, staged packet collection and removal without running either client (NS-505, NS-510).
 - Added `no-sheep --version` outside Git. Development packaging rejects a manifest whose version differs from the extracted CLI even if all payload hashes match (NS-510).
 - Proposed [ADR-005](docs/adr/005-experimental-release.md) to separate experimental v0.1.0 product checks from post-release effectiveness research. The checklist is unchanged and all twelve rules remain on Hold (NS-511).
 - `npm run check:release` lists outstanding gates. Manual Pages publication now requires the same ten obligations directly below the changelog title, not just ten checked lines (NS-511, NS-605). It still requires separate approval.

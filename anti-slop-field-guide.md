@@ -6,7 +6,7 @@ Slop is work that adds maintenance cost, obscures intent or changes behavior wit
 
 Start with the requested outcome. For each questionable addition, identify what would be lost if you removed it. Keep the code when a caller, a supported behavior or an operational constraint needs it. When the answer depends on a missing fact, name that fact before recommending a change.
 
-[Workflow](#choose) · [Prevention](#prevent) · [Review](#review) · [Recipes](#recipes) · [Rule contract](#contract) · [12 rules](#rules) · [40 patterns](#patterns) · [Worked reviews](#examples) · [Repository survey](#repositories) · [Research](#empirical) · [Deep dives](#deep-dives) · [Experiment](#experiment) · [Scope](#scope)
+[Workflow](#choose) · [Client setup](#client-setup) · [Prevention](#prevent) · [Review](#review) · [Recipes](#recipes) · [Rule contract](#contract) · [12 rules](#rules) · [40 patterns](#patterns) · [Worked reviews](#examples) · [Repository survey](#repositories) · [Research](#empirical) · [Deep dives](#deep-dives) · [Experiment](#experiment) · [Scope](#scope)
 
 Use the [agent instructions](no-sheep-agent.md) when writing code or open the [interactive explorer](anti-slop-explorer.html) to compare examples.
 
@@ -25,6 +25,34 @@ Use the [agent instructions](no-sheep-agent.md) when writing code or open the [i
 5. **Handing off** — Lead with lost behavior. Reuse existing evidence, merge findings by fix and stop when the decision is supported. A clean change needs no stylistic suggestions.
 
 For example, a request to display an order total calls for the existing money formatter. Saving the order to recent history adds a write that changes what the customer sees elsewhere. Drop that write unless opening an order is already supposed to update history.
+
+<a id="client-setup"></a>
+
+## Optional client setup
+
+**Experimental — comparative effectiveness unverified.** The twelve rules are questions for review, not automatic findings. You can paste `no-sheep-agent.md` into a session on its own. The CLI, explorer and research files are optional.
+
+**Check the binary.** Use a trusted Git installation. Put the trusted executable on your PATH outside the project: `no-sheep` on Linux or `no-sheep.exe` on Windows. For a development archive, check the host, revision and file hashes in `manifest.json` before use. Compare `no-sheep --version` with the manifest. A version match does not authenticate a build.
+
+**Enable one client.** In a trusted Git worktree, run these commands for Codex. For Claude Code, replace `codex` with `claude` throughout.
+
+```sh
+no-sheep init
+no-sheep verify
+no-sheep install codex
+```
+
+`init` creates `NO-SHEEP.md` once at the root. `verify` checks that copy, not your tests. Inspect the preview before running `no-sheep install codex --apply`. This appends a managed block to the root instruction file, creating the file if needed. Codex gets a link and a portable excerpt in `AGENTS.md`; Claude Code gets `@NO-SHEEP.md` in `CLAUDE.md`. Neither installation starts a client, installs hooks or changes global settings.
+
+**Review a change.** If you can share this code with the client, start a fresh **Implement** session. Ask for a local precedent and a counterexample before editing. Stage only the intended change. For example, if the request is to format an order total without touching history:
+
+```sh
+no-sheep review --staged --intent "Format the total without changing history" --json
+```
+
+This command works without `init` or a client and calls no model. Keep the packet private: it contains the staged patch. `no_changes` means the selection is empty. `pending_review` still needs a reviewer, even with exit 0. Use **Review only** to check the diff against the caller. Here, opening once and rendering twice should display the formatted total and produce **zero** history writes.
+
+**Undo.** Preview `no-sheep uninstall codex`, then run `no-sheep uninstall codex --apply` to remove the intact managed content. Check your original instructions and staged change. If the block was edited, stop and inspect it. The brief stays; remove it only if you created it, `verify` still matches and no client references it.
 
 <a id="prevent"></a>
 
