@@ -4,6 +4,7 @@
 
 Target: **v0.1.0**. Development build only; no tag or published bundle.
 
+- Linux and Windows development archives now include the three optional research files linked by the guide and explorer, using the same file list as the static site (NS-510). The brief still works alone.
 - The local supervisor reserves cleanup time even on a shortened budget. If its watchdog fires first, it requests termination of the controller's process tree and removes the phase's temporary Git and measurement directories after the controller closes (NS-513–514).
 - The local supervisor rechecks the active job, tips and inputs before forwarding a blocked check's obligations or review request. Superseded feedback no longer directs work (NS-514).
 - The local `gate` rechecks Git tips, PR identity and the staged index before returning a pass, blocking obligations or a private review packet (NS-512).

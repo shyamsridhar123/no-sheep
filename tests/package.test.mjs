@@ -10,7 +10,10 @@ import { treeEntry, verifyExtracted } from '../scripts/package.mjs';
 
 const script = resolve('scripts/package.mjs');
 const binary = process.platform === 'win32' ? 'no-sheep.exe' : 'no-sheep';
-const portable = ['no-sheep-agent.md', 'anti-slop-catalog.json', 'anti-slop-field-guide.md', 'anti-slop-explorer.html'];
+const portable = [
+  'no-sheep-agent.md', 'anti-slop-catalog.json', 'anti-slop-field-guide.md', 'anti-slop-explorer.html',
+  'antithesis-review.md', 'antithesis-inventory.json', 'pdd-kit-review.md',
+];
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 
 function fixture(t) {
@@ -104,7 +107,18 @@ test('packages just HEAD blobs and a new locked host build; the extracted files 
   assert.deepEqual(Object.keys(manifest.sha256).sort(), files);
   for (const name of files) assert.equal(manifest.sha256[name], digest(read(name)));
   assert.notDeepEqual(read('no-sheep-agent.md'), readFileSync(join(cwd, 'no-sheep-agent.md')));
-  for (const name of portable) assert.deepEqual(read(name), execFileSync('git', ['show', `HEAD:${name}`], { cwd, env }));
+  for (const name of portable) {
+    const bytes = read(name);
+    assert.deepEqual(bytes, execFileSync('git', ['show', `HEAD:${name}`], { cwd, env }));
+    if (!name.endsWith('.md')) continue;
+    // Check sibling links case-sensitively even on Windows, without fetching external sources.
+    for (const [, file] of bytes.toString().matchAll(/\]\((?:\.\/)?([^:#\s)]+)(?:#[^)]*)?\)/g)) {
+      assert.ok(portable.includes(file), `${name} links to missing ${file}`);
+    }
+  }
+  for (const { report, inventory } of JSON.parse(read('anti-slop-catalog.json')).deepDives) {
+    for (const file of [report, inventory].filter(Boolean)) assert.ok(portable.includes(file), file);
+  }
   execFileSync(join(out, binary), ['check', 'anti-slop-catalog.json'], { cwd: out });
   execFileSync(process.execPath, [join(cwd, 'scripts/explorer.mjs'), '--check'], { cwd: out });
   assert.deepEqual(readdirSync(out).sort(), [...files, 'manifest.json'].sort());

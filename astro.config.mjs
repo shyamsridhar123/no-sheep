@@ -2,6 +2,7 @@ import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 import preact from '@astrojs/preact';
 import { copyFileSync } from 'node:fs';
+import { portable } from './scripts/portable-files.mjs';
 
 // configure-pages returns the full project URL, not necessarily with a trailing slash.
 const pages = process.env.NO_SHEEP_PAGES_URL ? new URL(process.env.NO_SHEEP_PAGES_URL) : undefined;
@@ -33,8 +34,7 @@ export default defineConfig({
       name: 'portable-files',
       hooks: {
         'astro:build:done': ({dir}) => {
-          for (const name of ['no-sheep-agent.md', 'anti-slop-field-guide.md', 'anti-slop-explorer.html', 'anti-slop-catalog.json',
-            'antithesis-review.md', 'antithesis-inventory.json', 'pdd-kit-review.md']) {
+          for (const name of portable) {
             copyFileSync(name, new URL(name,dir));
           }
         },

@@ -1,5 +1,6 @@
 import { checkoutRoot, clean } from './checkout.mjs';
 import { isMain } from './entry.mjs';
+import { brief, catalog, guide, portable } from './portable-files.mjs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
@@ -9,10 +10,6 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
-const brief = 'no-sheep-agent.md';
-const catalog = 'anti-slop-catalog.json';
-const guide = 'anti-slop-field-guide.md';
-const portable = [brief, catalog, guide, 'anti-slop-explorer.html'];
 const binary = process.platform === 'win32' ? 'no-sheep.exe' : 'no-sheep';
 const files = [...portable, binary];
 const git = (...args) => execFileSync('git', ['--no-replace-objects', ...args], { maxBuffer: 16 * 1024 * 1024 });
