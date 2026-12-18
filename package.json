@@ -7,6 +7,7 @@
   },
   "scripts": {
     "check:offline": "node scripts/explorer.mjs --check",
+    "check:release": "node scripts/release-gates.mjs",
     "refresh:offline": "node scripts/explorer.mjs --write",
     "test:offline": "playwright test --config=tests/offline.config.js",
     "build": "astro build",

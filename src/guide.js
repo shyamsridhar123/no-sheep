@@ -1,6 +1,5 @@
 import guide from '../anti-slop-field-guide.md?raw';
 import pilot from '../PILOT.md?raw';
-import readme from '../README.md?raw';
 
 function section(source, from, to) {
   const start = source.indexOf(from);
@@ -15,10 +14,6 @@ export function guideSection(from, to) {
     const tasks = section(pilot, '## Six task briefs', '## Evaluator key');
     const afterKey = section(pilot, '## Evaluator key');
     return tasks + section(afterKey, '## Run and blind the comparison');
-  }
-  if (from === 'client-setup') {
-    const heading = '### Optional client setup';
-    return section(readme,heading,'## Try it on your next change').slice(heading.length);
   }
   let markdown = section(guide,`<a id="${from}">`,to && `<a id="${to}">`);
   if (from === 'recipes') {

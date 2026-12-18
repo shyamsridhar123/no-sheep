@@ -30,7 +30,7 @@ Apply the four questions in [the vision issue](https://github.com/shyamsridhar12
 | P0 local | Rehearse a repository-controlled PDD check | NS-512, [ADR-004](docs/adr/004-protected-pdd-enforcement.md) | [NS-513](#ns-513) |
 | P0 local | Supervise the complete PDD attempt | NS-513 | [NS-514](#ns-514) |
 | P0 activation | Require fresh evidence on `main` | NS-514, owner authorization | [NS-515](#ns-515) |
-| P0 release | Reconcile release evidence | NS-506, NS-509, NS-510, #7–9, #12 | [NS-511](#ns-511) |
+| P0 release | Reconcile experimental v0.1.0 evidence | NS-506, NS-509, NS-510, [ADR-005](docs/adr/005-experimental-release.md) reviews, #9, #11, #12 | [NS-511](#ns-511) |
 
 <a id="ns-501"></a>
 
@@ -119,10 +119,12 @@ Apply the four questions in [the vision issue](https://github.com/shyamsridhar12
 
 - [x] Account for all twelve candidates and flag missing exposure and unresolved decisions. [Check worksheet coverage](tests/drift.test.mjs) without promoting rules.
 - [x] Maintainer confirmed the technical prerequisites for #1–5 and #14 on December 16, 2026.
-- [ ] Obtain maintainer acceptance of the new blinded comparison with measured effort under [ADR-003](docs/adr/003-experimental-agent-review.md). The original #7 human review obligation remains open.
-- [ ] Reconcile all rule decisions (#8), verify exceptions (#9) and check the user bundle (#12, also needs #11). Require the remaining [release gates](CHANGELOG.md#release-gates) and independent approval.
+- [x] Maintainer accepted [ADR-005](docs/adr/005-experimental-release.md) on December 18, 2026, for experimental v0.1.0 on Linux and Windows only. This supersedes ADR-003’s release exception, not its research protocol.
+- [ ] Review public guidance for **Experimental — comparative effectiveness unverified** and remove unsupported claims.
+- [ ] Obtain maintainer review of all twelve Hold rows for candidate-only use, harm, regressions and agreement across the catalog, brief, guide, CLI, site and offline explorer. Unresolved harm or regression blocks release.
+- [ ] Verify exceptions (#9) against those candidates. After candidate review, #9 and #11, verify both live clients and the fresh versioned user bundle (#12). Require the remaining [release gates](CHANGELOG.md#release-gates) and independent approval.
 
-**Evidence:** [Twelve-rule worksheet and named responsibilities](docs/release/0.1.0-readiness.md). The maintainer accepted ADR-003 on December 16, 2026, for experimental v0.1.0 evidence only. Do not count prior simulations.
+**Evidence:** [Twelve-rule worksheet and named responsibilities](docs/release/0.1.0-readiness.md). Neither the interrupted comparison nor simulations satisfy [#7](#ns-301) or [#8](#ns-302). Both remain open for research after release.
 
 **PDD proof:** Missing evidence is not zero failures. Verify the decision record against [the pilot](PILOT.md) and [release gates](CHANGELOG.md#release-gates); no automatic promotion.
 
@@ -191,13 +193,13 @@ Proof-Driven Development (PDD) is mandatory for every backlog item, including ne
 
 ## Roadmap
 
-**Execution order:** [Developer tool P0](#developer-tool) first. The following supporting tracks retain their original priorities and dependencies. See [local v0.1.0 progress and release gates](CHANGELOG.md) and [contributor verification](CONTRIBUTING.md). Milestones 1–5 mirror 16 GitHub delivery issues and their sign-off checklists. Milestone 6 tracks development work, not new GitHub issues or v0.1.0 release gates. An open box is not a passing result.
+**Execution order:** [Developer tool P0](#developer-tool) first. Milestones 1–5 mirror 16 GitHub delivery issues and their sign-off checklists. For experimental v0.1.0 only, use [NS-511](#ns-511) instead of waiting for milestone 3. See [local progress and release gates](CHANGELOG.md) and [contributor verification](CONTRIBUTING.md). Milestone 6 tracks development work, not new GitHub issues or v0.1.0 release gates. An open box is not a passing result.
 
 | Milestone | Outcome | Work |
 | --- | --- | --- |
 | [1 · Prevent](#ns-101) | Apply a short brief and PDD to an existing repository | NS-101–104 |
 | [2 · Simplify](#ns-201) | Identify avoidable work without removing necessary behavior | NS-201–203 |
-| [3 · Pilot](#ns-301) | Decide which rules to ship from paired maintainer reviews | NS-301–302 |
+| [3 · Pilot](#ns-301) | Study the released brief and inform later rule decisions | NS-301–302 |
 | [4 · Adapt](#ns-401) | Tailor the rules, verify the offline explorer and share the framework | NS-401–404 |
 | [5 · Tooling and documentation](#ns-405) | Validate one catalog and publish consistent views for review | NS-405–407 |
 | [6 · Delivery and marketing](#ns-601) | Help a visitor try one change and show the decision to a team | NS-601–605 |
@@ -352,13 +354,13 @@ A useful adapter, compatibility path, or operational safeguard can look redundan
 
 ## 3 · Pilot
 
+**Post-release research, not a v0.1.0 gate.** [ADR-005](docs/adr/005-experimental-release.md#one-post-release-comparison) defers both #7 and #8, without fulfilling them. Do not prepare or run another pilot for v0.1.0. One separately authorized comparison can inform v0.2.0. Retain [ADR-003’s controls](docs/adr/003-experimental-agent-review.md#experimental-protocol) for pairing, blinding, measured effort and failure stops. Agent assessments and minutes do not satisfy the original human criteria below.
+
 <a id="ns-301"></a>
 
 ### NS-301 · P0 · [Try the framework on representative changes](https://github.com/shyamsridhar123/no-sheep/issues/7)
 
 The worked examples illustrate the approach. Establish how it performs on real tasks.
-
-**Experimental v0.1.0 only:** [ADR-003](docs/adr/003-experimental-agent-review.md) allows two fresh, blinded agent assessments per patch and measured agent review time in place of external maintainer reviews and minutes. It requires six eligible pairs, measured PDD intervals and explicit No-Sheep maintainer acceptance before #8. The original human criteria below are not fulfilled by this route.
 
 - [ ] Select at least six shareable tasks across two repositories, including a bug fix, a feature, and a change that already meets the brief cleanly.
 - [ ] Compare ordinary and guided attempts with the same task, starting revision, model settings, and time budget. Keep paired diffs and record limitations.
@@ -402,7 +404,7 @@ Teams need to express local constraints without maintaining their own copy of ev
 
 **Verify:** Compare the protected facade, nearby private helper, absent note, conflicting instructions and malformed note. A path alone never waives a rule. No CLI flag or MDX setup is required.
 
-**Prerequisites:** [NS-302](#ns-302).
+**Prerequisites:** For experimental v0.1.0, the [NS-511 candidate review](#ns-511) instead of [NS-302](#ns-302).
 
 <a id="ns-402"></a>
 
@@ -447,9 +449,9 @@ Developers need a short path from discovery to applying the rules in their edito
 
 **Required PDD acceptance** ([#14](https://github.com/shyamsridhar123/no-sheep/issues/14), guided by [#13](https://github.com/shyamsridhar123/no-sheep/issues/13)) — Use the published instructions in a clean checkout. Demonstrate that the installed guidance requires PDD and distinguish required files from optional research material.
 
-**Verify:** Record enablement, change, review and removal in each client. Extract the archive outside the checkout and verify links and offline use. Separate the minimal install from optional tooling and research; check revision provenance for reused artifacts.
+**Verify:** Record enablement, change, review and removal in both live clients. Check the experimental label in the release notes and fresh versioned bundle. Extract it outside Git and verify the exact revision, contents, relative links and offline use. Separate the minimal install from optional tooling and research. Simulations and development packages do not qualify.
 
-**Prerequisites:** [NS-302](#ns-302), [NS-401](#ns-401), [NS-403](#ns-403).
+**Prerequisites:** [NS-401](#ns-401), [NS-403](#ns-403) and, for experimental v0.1.0, the [NS-511 candidate review](#ns-511) instead of [NS-302](#ns-302).
 
 ## 5 · Tooling and documentation
 

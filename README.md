@@ -1,6 +1,6 @@
 # No-Sheep
 
-No-Sheep is a local Git review tool in development. Check an AI-generated change against a pinned Proof-Driven Development (PDD) plan, or use the [review brief](no-sheep-agent.md) without installing anything.
+**Experimental — comparative effectiveness unverified.** No-Sheep is a local Git review tool in development. Check an AI-generated change against a pinned Proof-Driven Development (PDD) plan, or use the [review brief](no-sheep-agent.md) without installing anything.
 
 **Should formatting an order total update history?** In this [worked example](anti-slop-field-guide.md#review), a display-only request needs the formatter and zero writes. If the app must remember the last order opened, keep `saveRecentOrder` in the open handler. Open once and render twice: expect exactly one write.
 
@@ -14,7 +14,7 @@ No-Sheep is a local Git review tool in development. Check an AI-generated change
 
 ## Try the local CLI
 
-The v0.1.0 CLI targets Linux and Windows. Run `cargo build --locked --release` in this checkout. Put `target/release/no-sheep` (`.exe` on Windows) on your PATH. Use a trusted Git installation and worktree. Review works without `init`. Default review runs locally without a model. Only the explicit reviewer mode below sends the selected change to an external client. Neither mode stages changes or applies fixes.
+The v0.1.0 CLI targets Linux and Windows. Run `cargo build --locked --release` in this checkout. Put `target/release/no-sheep` (`.exe` on Windows) on your PATH. Run `no-sheep --version` to check which version you are about to use, even outside Git. Use a trusted Git installation and worktree. Review works without `init`. Default review runs locally without a model. Only the explicit reviewer mode below sends the selected change to an external client. Neither mode stages changes or applies fixes.
 
 ### Enforce a PDD plan locally
 
@@ -101,21 +101,7 @@ Check out the event's exact head with full history. Run `no-sheep review --pr-ev
 
 ### Optional client setup
 
-```sh
-no-sheep init
-no-sheep verify
-no-sheep install codex            # preview
-no-sheep install codex --apply    # enable
-no-sheep uninstall codex          # preview removal
-no-sheep uninstall codex --apply  # undo
-```
-
-`init` creates `NO-SHEEP.md` once at the worktree root. `verify` checks that copy, not your tests. `install` previews a managed block; `--apply` appends it to the root instruction file, creating the file if needed.
-
-- **Codex:** `AGENTS.md` gets a link to `NO-SHEEP.md` and a generated excerpt of its portable instructions for agents that cannot open a second file.
-- **Claude Code:** Substitute `claude` for `codex` above. `CLAUDE.md` gets `@NO-SHEEP.md`.
-
-`uninstall` removes only intact managed content and leaves the brief. Neither command adds hooks, changes global settings or starts a client.
+Follow [enable → change → review → removal](anti-slop-field-guide.md#client-setup) for Codex or Claude Code. The walkthrough is in the development archive’s field guide. After `no-sheep init` and `no-sheep verify`, preview `no-sheep install codex` or `no-sheep install claude` before using `--apply`. [Upgrading an existing installation?](CONTRIBUTING.md#client-setup-and-proof--ns-505)
 
 ## Try it on your next change
 
@@ -165,11 +151,15 @@ Download or clone the repository and open [anti-slop-explorer.html](anti-slop-ex
 
 **Available in the development checkout:** the [Rust CLI](#try-the-local-cli), the Markdown guide, copyable agent instructions, JSON catalog and standalone HTML explorer. No Rust or Node installation is needed for manual use. The 12 rules are candidates, not pilot-validated release decisions.
 
-The [backlog](BACKLOG.md#roadmap) separates the 16 GitHub delivery issues from [delivery and marketing work](BACKLOG.md#delivery-and-marketing-north-star). The [pilot plan](PILOT.md) identifies six tasks across two repositories and records their starting behavior. The [evidence guidance](anti-slop-field-guide.md#evidence-budget) covers option interactions, scaling and concise reviews. Pilot runs are local; simulated reviews do not substitute for blinded human verdicts. [Release decisions](BACKLOG.md#ns-302) consider regressions first, then useful simplifications, false positives and effort. The pilot does not depend on the contributor tools.
+[Release readiness](docs/release/0.1.0-readiness.md) remains on hold. The maintainer accepted [ADR-005](docs/adr/005-experimental-release.md) for experimental v0.1.0 on Linux and Windows only. The maintainer must review all twelve rules as prompts, check for harmful guidance and verify that the different views agree. Neither a passing build nor this decision approves a release.
+
+The [pilot plan](PILOT.md) records starting behavior, not comparative results. [Comparison](BACKLOG.md#ns-301) and [rule decisions](BACKLOG.md#ns-302) remain open for research after release. One separately authorized study can inform v0.2.0. Agent reviews do not establish human savings.
+
+The [backlog](BACKLOG.md#roadmap) separates the 16 GitHub delivery issues from [delivery and marketing work](BACKLOG.md#delivery-and-marketing-north-star). The [evidence guidance](anti-slop-field-guide.md#evidence-budget) covers option interactions, scaling and concise reviews.
 
 ### Local development · v0.1.0 · ADR-001
 
-The [architecture decision in #13](https://github.com/shyamsridhar123/no-sheep/issues/13) keeps the framework language-agnostic. The contributor tools below are optional for readers. See [build and change control](CONTRIBUTING.md) and [release gates](CHANGELOG.md#release-gates). Check the specific workflow run before using an artifact. [Release readiness](docs/release/0.1.0-readiness.md) remains on hold. The maintainer accepted [ADR-003](docs/adr/003-experimental-agent-review.md) for one experimental v0.1.0 comparison. Independent agents can assess the new pilot; they cannot establish human savings or approve a release.
+The [architecture decision in #13](https://github.com/shyamsridhar123/no-sheep/issues/13) keeps the framework language-agnostic. The contributor tools below are optional for readers. See [build and change control](CONTRIBUTING.md) and [release gates](CHANGELOG.md#release-gates). Check the specific workflow run before using an artifact.
 
 | Work | Purpose |
 | --- | --- |

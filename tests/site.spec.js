@@ -24,6 +24,7 @@ for (const width of [320, 1280]) {
     await page.setViewportSize({width,height:800});
     await page.goto('./');
     await expect(page.getByRole('heading',{name:'Would you keep line 21?'})).toBeVisible();
+    await expect(page.getByText('Experimental — comparative effectiveness unverified.', {exact:true})).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     await page.getByRole('link',{name:'Present to your team'}).focus();
     await page.keyboard.press('Tab');
@@ -86,9 +87,13 @@ for (const width of [320, 1280]) {
       await page.goto('./rules/#ns02');
       await expect(page.locator('#ns02')).toBeInViewport();
       for (const rule of catalog.framework.rules) await checkRule(page.locator('#'+rule.id.toLowerCase()),rule);
-      await page.goto('./brief/');
+      await page.goto('./brief/#optional-client-setup');
+      await expect(page.locator('#optional-client-setup')).toBeInViewport();
       await expect(page.locator('#brief')).toBeVisible();
       expect(await page.locator('#brief').inputValue()).toBe(brief);
+      await expect(page.getByText('Experimental — comparative effectiveness unverified.', {exact:true})).toBeVisible();
+      await expect(page.locator('main')).toContainText('no-sheep review --staged');
+      await expect(page.locator('main')).toContainText('pending_review');
       await expect(page.locator('main')).toContainText('no-sheep uninstall codex');
       await expect(page.locator('main')).toContainText('Claude Code');
       for (const file of ['no-sheep-agent.md','anti-slop-explorer.html','anti-slop-catalog.json']) {

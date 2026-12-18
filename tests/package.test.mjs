@@ -10,7 +10,10 @@ import { treeEntry, verifyExtracted } from '../scripts/package.mjs';
 
 const script = resolve('scripts/package.mjs');
 const binary = process.platform === 'win32' ? 'no-sheep.exe' : 'no-sheep';
-const portable = ['no-sheep-agent.md', 'anti-slop-catalog.json', 'anti-slop-field-guide.md', 'anti-slop-explorer.html'];
+const portable = [
+  'no-sheep-agent.md', 'anti-slop-catalog.json', 'anti-slop-field-guide.md', 'anti-slop-explorer.html',
+  'antithesis-review.md', 'antithesis-inventory.json', 'pdd-kit-review.md',
+];
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 
 function fixture(t) {
@@ -104,16 +107,65 @@ test('packages just HEAD blobs and a new locked host build; the extracted files 
   assert.deepEqual(Object.keys(manifest.sha256).sort(), files);
   for (const name of files) assert.equal(manifest.sha256[name], digest(read(name)));
   assert.notDeepEqual(read('no-sheep-agent.md'), readFileSync(join(cwd, 'no-sheep-agent.md')));
-  for (const name of portable) assert.deepEqual(read(name), execFileSync('git', ['show', `HEAD:${name}`], { cwd, env }));
+  for (const name of portable) {
+    const bytes = read(name);
+    assert.deepEqual(bytes, execFileSync('git', ['show', `HEAD:${name}`], { cwd, env }));
+    if (!name.endsWith('.md')) continue;
+    // Check sibling links case-sensitively even on Windows, without fetching external sources.
+    for (const [, file] of bytes.toString().matchAll(/\]\((?:\.\/)?([^:#\s)]+)(?:#[^)]*)?\)/g)) {
+      assert.ok(portable.includes(file), `${name} links to missing ${file}`);
+    }
+  }
+  for (const { report, inventory } of JSON.parse(read('anti-slop-catalog.json')).deepDives) {
+    for (const file of [report, inventory].filter(Boolean)) assert.ok(portable.includes(file), file);
+  }
   execFileSync(join(out, binary), ['check', 'anti-slop-catalog.json'], { cwd: out });
   execFileSync(process.execPath, [join(cwd, 'scripts/explorer.mjs'), '--check'], { cwd: out });
   assert.deepEqual(readdirSync(out).sort(), [...files, 'manifest.json'].sort());
+  const guide = read('anti-slop-field-guide.md').toString();
+  const setup = guide.split('<a id="client-setup"></a>')[1]?.split('<a id="prevent"></a>')[0];
+  assert.ok(setup, 'Missing portable client setup');
+  assert.match(setup, /Experimental — comparative effectiveness unverified\./);
+  for (const command of ['--version', 'init', 'verify', 'install codex --apply', 'review --staged', 'uninstall codex --apply']) {
+    assert.ok(setup.includes(`no-sheep ${command}`), command);
+  }
+  assert.match(setup, /Claude Code/);
+  assert.match(setup, /pending_review/);
+
+  // Use the extracted executable, never commands taken from Markdown or a client.
   const project = join(dir, 'project');
   execFileSync('git', ['init', '-q', project], { env });
-  execFileSync(join(out, binary), ['init'], { cwd: project, env });
+  const cli = (...args) => execFileSync(join(out, binary), args, { cwd: project, env, encoding: 'utf8' });
+  cli('init');
+  cli('verify');
   assert.deepEqual(readFileSync(join(project, 'NO-SHEEP.md')), read('no-sheep-agent.md'));
+  writeFileSync(join(project, 'order.txt'), '$3.50\n');
+  execFileSync('git', ['add', 'order.txt'], { cwd: project, env });
+  const index = join(project, '.git/index');
+  const staged = readFileSync(index);
+  for (const [client, file] of [['codex', 'AGENTS.md'], ['claude', 'CLAUDE.md']]) {
+    const path = join(project, file);
+    assert.match(cli('install', client), /Preview only/);
+    assert.ok(!existsSync(path));
+    cli('install', client, '--apply');
+    assert.match(readFileSync(path, 'utf8'), /NO-SHEEP\.md/);
+    const packet = JSON.parse(cli('review', '--staged', '--intent', 'Format the total without changing history', '--json'));
+    assert.equal(packet.status, 'pending_review');
+    assert.deepEqual(packet.files, ['order.txt']);
+    assert.match(cli('uninstall', client), /Preview only/);
+    assert.ok(existsSync(path));
+    cli('uninstall', client, '--apply');
+    assert.ok(!existsSync(path));
+    assert.deepEqual(readFileSync(index), staged);
+  }
 
-  const verify = () => verifyExtracted(out, manifest, join(cwd, 'scripts/explorer.mjs'));
+  const verify = (expected = manifest) => verifyExtracted(out, expected, join(cwd, 'scripts/explorer.mjs'));
+  // All file hashes still match if the manifest names a different version.
+  const mislabeled = { ...manifest, version: '0.0.0-mismatch' };
+  writeFileSync(join(out, 'manifest.json'), JSON.stringify(mislabeled, null, 2) + '\n');
+  assert.throws(() => verify(mislabeled), /CLI version/);
+  writeFileSync(join(out, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
+
   const explorer = 'anti-slop-explorer.html';
   const original = read(explorer);
   const staleHtml = original.toString().replace('id="research-data">{', 'id="research-data">{"stale":true,');
