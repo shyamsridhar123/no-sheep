@@ -30,7 +30,6 @@
   --cut:#ff968c;
   --question:#ffd07e;
   --ts:#82c9ff;
-  --horizon:#0f3034;
   --surface:#151f27;
   --code-bg:#0b1219;
   --subtle:#a5b4c0;
@@ -61,7 +60,6 @@
   --cut:#b12631;
   --question:#8a5100;
   --ts:#126aa4;
-  --horizon:#ccefe5;
   --surface:#fff;
   --code-bg:#f4f8fa;
   --subtle:#4a5c69;
@@ -75,7 +73,7 @@
 a { text-underline-offset:.18em; }
 p { text-wrap:pretty; }
 h1,h2,h3 { text-wrap:balance; }
-[dir='rtl'] .forward { scale:-1 1; }
+[dir='rtl'] :is(.forward,.hero .primary svg) { scale:-1 1; }
 .sidebar-pane, site-search :is(dialog,.dialog-frame) { overscroll-behavior:contain; }
 @media (scripting:none) {
   .mobile-preferences { display:none; }
@@ -92,13 +90,14 @@ site-search button[data-open-modal] { color:var(--subtle); }
   .sidebar .sl-menu-button:has(~ :popover-open) { background:var(--surface); color:var(--ink-accent); }
 }
 
-/* Splash pages supply visible headings. Keep Starlight’s h1 as the skip target. */
+/* Only the tour replaces Starlight’s visible title. Keep its skip target. */
 :root:has(.showcase) { --sl-content-width:100%; --sl-main-pad:0; }
 body:has(.showcase) header.header { padding-inline:var(--page-pad); }
-body:has(.showcase) main > .content-panel:first-child {
+body:has(.tour) main > .content-panel:first-child {
   position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); padding:0;
 }
-body:has(.showcase) main > .content-panel + .content-panel { border:0; padding:0; }
+body:has(.showcase) main > .content-panel { border:0; padding:0; }
+body:has(.home) .sl-container > .sl-markdown-content { margin-top:0; }
 body:has(.showcase) main footer { display:none; }
 .showcase { line-height:1.55; }
 .showcase h2 { color:var(--sl-color-white); font-weight:660; letter-spacing:-.045em; line-height:1.08; }
@@ -115,46 +114,51 @@ body:has(.showcase) main footer { display:none; }
   font-weight:600; font-size:.97rem; line-height:1.4; color:var(--sl-color-white);
   background:var(--sl-color-bg); border:1px solid var(--field); cursor:pointer;
 }
-.action:has(.forward) { padding-inline-end:calc(var(--action-pad,1.125rem) - 2px); }
-.action:has(svg:not(.forward)) { padding-inline-start:calc(var(--action-pad,1.125rem) - 2px); }
+.action:has(.forward), .hero .primary { padding-inline-end:calc(var(--action-pad,1.125rem) - 2px); }
+.action:has(svg:not(.forward)):not(.hero .primary) { padding-inline-start:calc(var(--action-pad,1.125rem) - 2px); }
 .action.primary { background:var(--ink-accent); color:var(--on-accent); border-color:transparent; }
 .action svg, .forward, .tour-link svg { font-size:1.25em; flex:none; }
 .action, .contexts label { -webkit-tap-highlight-color:transparent; }
 .action:active, .contexts label:active { filter:brightness(.89); }
 @media (prefers-reduced-motion:no-preference) {
   .action, .present, .contexts label, #playbooks a { transition:background-color .15s ease-out, border-color .15s ease-out, box-shadow .15s ease-out; }
-  @media (hover:hover) {
-    .forward { transition:translate .16s ease-out; }
-    a:hover .forward { translate:3px 0; }
-    [dir='rtl'] a:hover .forward { translate:-3px 0; }
+  @media (hover:hover) and (pointer:fine) {
+    .forward, .hero .primary svg { transition:translate .16s ease-out; }
+    a:hover :is(.forward,.hero .primary svg) { translate:3px 0; }
+    [dir='rtl'] a:hover :is(.forward,.hero .primary svg) { translate:-3px 0; }
   }
 }
 @media (hover:hover) {
   .showcase a:hover { text-decoration:underline; }
   .action:hover, .showcase .action:hover { background:var(--surface); border-color:var(--ink-accent); text-decoration:none; }
   .action.primary:hover { background:color-mix(in srgb,var(--ink-accent),var(--sl-color-white) 15%); }
+  .hero .minimal:hover { color:var(--ink-accent); text-decoration:underline; }
 }
 
-/* The landscape starts below the controls. Keep the jumping sheep on the text side. */
-.introduction {
-  --scene:clamp(12.25rem,min(21vw,34vh),20rem);
-  display:grid; grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr); gap:clamp(2rem,4.6vw,5rem); align-items:center;
-  padding:clamp(2.5rem,min(4.5vw,6vh),4.5rem) var(--page-pad) calc(var(--scene) * .36);
-  position:relative; isolation:isolate;
-  background:linear-gradient(to top,var(--horizon), transparent calc(var(--scene) * 1.6));
+.introduction .hero { display:block; padding:0; margin-top:1.25rem; }
+.hero .stack { text-align:start; gap:1.875rem; }
+.hero .copy { align-items:flex-start; gap:1.5rem; }
+.hero h1 {
+  font-weight:670; font-size:clamp(3rem,5.7vw,5.25rem); letter-spacing:-.045em; line-height:1.04;
 }
-.introduction::before {
-  content:''; position:absolute; z-index:-1; inset: auto 0 0; height:var(--scene);
-  background:url('/pasture.png') center bottom / auto 100% repeat-x; image-rendering:pixelated;
-  mask-image:linear-gradient(transparent 8%,#000 42%);
+.hero h1 span { display:block; color:var(--ink-accent); }
+.hero .tagline { max-width:min(43vw,42ch); font-size:clamp(1.0625rem,1.45vw,1.25rem); line-height:1.55; text-wrap:balance; }
+.hero .tagline strong { color:var(--sl-color-white); font-weight:640; white-space:nowrap; }
+.hero .actions { justify-content:start; gap:.75rem; }
+.hero .minimal {
+  color:var(--sl-color-text); font-size:.9375rem; font-weight:550; line-height:1.4;
+  margin-inline-start:.5rem; padding-block:.6rem; min-height:2.75rem; gap:.4rem;
 }
-.pitch { padding-bottom:calc(var(--scene) * .25); }
-.pitch h2 { margin-top:1.3rem; font-size:clamp(2.25rem,4.61vw,3.9rem); }
-.pitch h2 span { display:block; font-size:1.67em; color:var(--ink-accent); line-height:1.03; }
-.pitch p { margin:1.35rem 0 1.8rem; font-size:clamp(1.0625rem,1.45vw,1.25rem); max-width:38ch; }
-.pitch p span { white-space:nowrap; }
-.tour-link { color:var(--sl-color-text); font-weight:520; font-size:.94rem; display:inline-flex; gap:.55rem; align-items:center; margin-top:1rem; min-height:2.25rem; }
-.tour-link svg { color:var(--ink-accent); }
+.hero .minimal svg { color:var(--ink-accent); font-size:1.35em; }
+#example {
+  display:grid; grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr); gap:clamp(2rem,4.6vw,5rem);
+  margin-inline:var(--page-pad); padding-block:clamp(2.25rem,3.8vw,4rem); border-bottom:1px solid var(--edge);
+}
+#example .eyebrow { margin-top:1rem; }
+#example h2 { margin-top:1rem; font-size:clamp(2.25rem,4.25vw,3.625rem); }
+#example h2 span { display:block; color:var(--ink-accent); }
+#example-heading + p { margin-top:1.25rem; font-size:clamp(1.0625rem,1.4vw,1.1875rem); max-width:38ch; }
+.tour-link { color:var(--ink-accent); font-weight:560; display:inline-flex; gap:.55rem; align-items:center; margin-top:1rem; min-height:2.75rem; }
 .lab {
   --inset:clamp(1.125rem,1.95vw,1.625rem);
   padding:var(--inset) var(--inset) .85rem; background:var(--surface); border:1px solid transparent;
@@ -208,35 +212,29 @@ body:has(.showcase) main footer { display:none; }
 .more { display:flex; align-items:center; flex-wrap:wrap; gap:.6rem 1.5rem; color:var(--subtle); font-size:.9rem; border-top:1px solid var(--edge); padding:1.75rem 0 3rem; }
 .more p { margin-inline-end:auto; }
 .more a { color:var(--ink-accent); }
+@media (52rem < width <= 70rem), (width < 38rem) {
+  .hero .actions { max-width:25rem; row-gap:.375rem; }
+  .hero .minimal { margin-inline-start:-.25rem; }
+}
 @media (max-width:66rem) {
-  .introduction { grid-template-columns:minmax(0,.87fr) minmax(0,1.13fr); gap:3.25vw; }
-  .pitch .actions { --action-pad:.8rem; gap:.55rem; }
-  .pitch .action { font-size:.9rem; }
-  .pitch p { margin-block:1rem 1.5rem; }
+  #example { grid-template-columns:minmax(0,.87fr) minmax(0,1.13fr); gap:3.25vw; }
   #playbooks { grid-template-columns:1fr; gap:2rem; }
   #playbooks h2 { max-width:none; }
 }
-@media (max-width:57rem) {
-  .pitch .actions { display:grid; max-width:17rem; }
-  .pitch .action { min-height:2.75rem; }
+@media (max-width:52rem) {
+  .introduction .hero { margin-top:1rem; }
+  .hero h1 { font-size:clamp(2.25rem,11vw,4.25rem); }
+  .hero .tagline { max-width:42ch; text-wrap:pretty; }
+  .hero .stack, .hero .copy { gap:1rem; }
 }
 @media (max-width:47rem) {
-  .introduction {
-    --scene:10.5rem;
-    grid-template-columns:minmax(0,1fr); gap:0; padding:2rem 0 0; background:none;
-  }
-  .introduction::before {
-    position:relative; grid-row:2; margin-top:-2.8rem;
-    background-position:calc(50% + 10.25rem) bottom; background-repeat:no-repeat;
-  }
-  .pitch, .home .lab { width:min(100% - 2 * var(--page-pad), 34rem); margin-inline:auto; }
-  .pitch { grid-row:1; padding-bottom:0; }
-  .pitch h2 { font-size:clamp(2.25rem,10.5vw,4rem); margin-top:1rem; }
-  .pitch p { font-size:1.0625rem; }
-  .pitch .actions { display:flex; max-width:none; }
+  #example { grid-template-columns:minmax(0,1fr); gap:1.5rem; padding-block:2.25rem; }
+  #example .eyebrow { margin-top:0; }
+  #example h2 { font-size:clamp(2rem,8vw,3rem); }
+  #example h2 span { display:inline-block; }
+  #example-heading + p { margin-top:.9rem; }
   .tour-link { margin-top:.65rem; }
-  .home .lab { margin-top:1.75rem; }
-  #playbooks, .more { max-width:34rem; width:calc(100% - 2 * var(--page-pad)); margin-inline:auto; }
+  #example, #playbooks, .more { max-width:34rem; width:calc(100% - 2 * var(--page-pad)); margin-inline:auto; }
   #playbooks { padding-block:3rem; gap:1.5rem; }
   #playbooks a { gap:.4rem .7rem; padding-inline:0; }
   #playbooks a > svg { grid-row:1; }
@@ -248,13 +246,16 @@ body:has(.showcase) main footer { display:none; }
   .contexts { gap:2px; padding:3px; border-radius:11px; }
   .contexts label { font-size:.8125rem; min-height:2.75rem; }
   .lab { --inset:.875rem; }
-  .pitch .actions { --action-pad:.6rem; gap:.4rem; }
-  .pitch .action { font-size:.875rem; }
+  .hero .actions { --action-pad:.7rem; gap:.5rem; }
+  .hero .action { font-size:.875rem; min-height:2.875rem; }
   #playbooks strong { font-size:1.075rem; }
 }
 @media (max-width:22.5rem) {
-  .pitch .action { width:100%; }
+  .hero .tagline { font-size:1rem; }
   #playbooks b { grid-column:2/-1; grid-row:3; margin-top:.3rem; }
+}
+@media (max-width:21.5rem) {
+  .hero .secondary svg { display:none; }
 }
 
 /* The playbooks, long-form guide and rule explorer use Starlight’s document shell. */

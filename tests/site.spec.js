@@ -23,7 +23,8 @@ for (const width of [320, 1280]) {
   test(`order decisions ${width}`, async ({page}) => {
     await page.setViewportSize({width,height:800});
     await page.goto('./');
-    await expect(page.getByRole('heading',{name:'Would you keep line 21?'})).toBeVisible();
+    await page.getByRole('link',{name:'See a sample diff'}).press('Enter');
+    await expect(page.getByRole('heading',{name:'Would you keep line 21?'})).toBeInViewport();
     await expect(page.getByText('Experimental — comparative effectiveness unverified.', {exact:true})).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     await page.getByRole('link',{name:'Present to your team'}).focus();
@@ -174,6 +175,40 @@ for (const width of [320, 1280]) {
 
 test.describe('static reference',()=>{
   test.use({javaScriptEnabled:false,viewport:{width:320,height:800}});
+  test('sheep motion is optional', async ({page}) => {
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    await page.goto('./');
+    const pause = page.getByRole('checkbox',{name:'Pause animation'});
+    const scenery = page.locator('.scenery');
+    const states = () => scenery.evaluate(el => [...new Set(el.getAnimations({subtree:true}).map(a => a.playState))]);
+    await expect.poll(states).toEqual(['running']);
+    await pause.press('Space');
+    await expect.poll(states).toEqual(['paused']);
+    // Seek the paused animation instead of depending on the browser's frame rate.
+    const [start, mid, end] = await scenery.evaluate(el => {
+      const sheep = el.querySelector('.sheep');
+      const animations = el.getAnimations({subtree:true});
+      const {duration,delay} = el.querySelector('.crossing').getAnimations()[0].effect.getTiming();
+      return [2,2.5,3].map(hops => {
+        for (const a of animations) a.currentTime = hops * duration + delay;
+        const {x,y} = sheep.getBoundingClientRect();
+        return {x,y,frameOffset:sheep.querySelector('img').getBoundingClientRect().x - x};
+      });
+    });
+    expect(mid.y).toBeLessThan(Math.min(start.y,end.y));
+    expect(mid.x).toBeCloseTo((start.x + end.x) / 2, 0);
+    expect(start.x).not.toEqual(end.x);
+    // Frame zero is the airborne pose, also shown when motion is disabled.
+    expect(start.frameOffset).not.toBeCloseTo(0,0);
+    expect(mid.frameOffset).toBeCloseTo(0,0);
+    await pause.press('Space');
+    await expect.poll(states).toEqual(['running']);
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await expect.poll(states).toEqual([]);
+    await expect(pause).toBeHidden();
+    await expect(scenery.locator('.sheep')).toBeInViewport();
+  });
+
   test('playbooks and shared steps without JavaScript', async ({page,baseURL}) => {
     const root = new URL(baseURL).pathname;
     await page.goto('./');
@@ -288,6 +323,10 @@ test('homepage references and preview', async ({page,baseURL}) => {
   await expect(page.locator('meta[property="og:description"]')).toHaveAttribute('content',
     /worked example.*candidate rule NS01.*on render.*once per open/i);
   await expect(page.locator('meta[property="og:image:alt"]')).toHaveAttribute('content', /display-only.*history write/i);
+  const hero = page.getByRole('region',{name:'Catch the code you didn’t ask for.'});
+  await expect(hero.getByRole('heading',{level:1})).toBeInViewport();
+  await expect(hero).toContainText('No-Sheep is a local Git tool and a review brief');
+  await expect(hero.getByRole('link',{name:'Get the brief'})).toHaveAttribute('href','./brief/');
   const image = await page.locator('meta[property="og:image"]').getAttribute('content');
   const published = process.env.NO_SHEEP_PAGES_URL?.replace(/\/$/, '') ?? '';
   expect(image).toBe(published + '/order-preview.png');
@@ -318,9 +357,12 @@ test('project assets, search and offline download', async ({page,baseURL}, testI
   page.on('response', response => {
     if (response.ok()) loaded.add(response.url());
   });
+  await page.emulateMedia({colorScheme:'light'});
   await page.goto('./');
   await page.evaluate(() => document.fonts.ready);
-  for (const file of ['sheep.svg','pasture.png','fonts/geist-latin.woff2']) {
+  await page.emulateMedia({colorScheme:'dark'});
+  await expect.poll(() => loaded.has(baseURL + 'pasture-night.png')).toBe(true);
+  for (const file of ['sheep.svg','sheep-jump.png','pasture-day.png','fonts/geist-latin.woff2']) {
     expect(loaded).toContain(baseURL + file);
   }
   await page.getByRole('button',{name:'Search'}).click();

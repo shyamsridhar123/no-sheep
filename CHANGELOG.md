@@ -19,6 +19,7 @@ The [backlog](BACKLOG.md#roadmap) owns detailed acceptance. These checks track r
 
 **Experimental — comparative effectiveness unverified.** Target: v0.1.0 on Linux and Windows. Development build only; no tag or published bundle.
 
+- The docs source now includes the preview’s pausable day/night pasture and direct `#example` link. The link preview still describes the order-history decision (NS-601, NS-604).
 - The [portable client walkthrough](anti-slop-field-guide.md#client-setup) now ships in development archives and appears on the brief page. Extraction tests exercise both install paths, staged packet collection and removal without running either client (NS-505, NS-510).
 - Added `no-sheep --version` outside Git. Development packaging rejects a manifest whose version differs from the extracted CLI even if all payload hashes match (NS-510).
 - On December 18, 2026 the maintainer accepted [ADR-005](docs/adr/005-experimental-release.md), superseding only ADR-003’s release exception. The pinned checklist now requires public guidance and candidate reviews instead of #7 and #8. Both research items remain open; all twelve rules stay on Hold (NS-511).

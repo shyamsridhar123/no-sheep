@@ -1,0 +1,150 @@
+---
+import StarlightHero from '@astrojs/starlight/components/Hero.astro';
+import { Icon } from '@astrojs/starlight/components';
+---
+
+<section class="introduction" aria-labelledby="_top">
+  <div class="eyebrow"><Icon name="code-branch" /> Review AI-generated code</div>
+  <StarlightHero />
+  <input class="pause" type="checkbox" aria-label="Pause animation" title="Pause or resume animation" />
+  <div class="scenery" aria-hidden="true">
+    <span class="cloud"></span>
+    <span class="stars"></span>
+    <span class="fireflies"></span>
+    <div class="crossing">
+      <div class="shadow"></div>
+      <div class="sheep">
+        <img class="poses" src={import.meta.env.BASE_URL + 'sheep-jump.png'} width="960" height="42" alt="" />
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .introduction {
+    --pixel:min(.25vw,4px);
+    --sky:var(--sl-color-bg);
+    --hills:url('/pasture-night.png');
+    position:relative; isolation:isolate; overflow:clip; background:var(--sky);
+    padding:clamp(2.5rem,min(4.25vw,7.5vh),4.25rem) var(--page-pad) calc(51 * var(--pixel));
+  }
+  :global([data-theme='light']) .introduction {
+    --sky:#f6fcfe;
+    --hills:url('/pasture-day.png');
+  }
+  /* One em in the scene is one pixel in the artwork. The fence is the origin,
+     so scaling or recentering the valley keeps the entire jump on its mark. */
+  .scenery {
+    --offset:min(23.5vw,21rem);
+    font-size:var(--pixel); position:absolute; inset:auto 0 0; height:180em; z-index:-1;
+    image-rendering:pixelated; pointer-events:none; user-select:none;
+    background:var(--hills) calc(50% + var(--offset)) bottom / 896em 100% repeat-x;
+    mask-image:linear-gradient(transparent 6%,black 20%);
+  }
+  .scenery > * { position:absolute; left:calc(50% + var(--offset)); }
+  .cloud {
+    bottom:111em; margin-left:19em; width:17em; height:1em; color:#fffde4; opacity:.36; background:currentColor;
+    box-shadow:-9em 2em 0 -.15em, 7em -1em, 14em -2em, 8em -3em, 18em -1em, 26em 0,
+      20em 2em 0 -.15em, 45em 12em, 56em 11em, -74em -14em, -66em -15em, -56em -14em, -59em -12em 0 -.15em;
+  }
+  .stars, .fireflies { width:1em; height:1em; background:currentColor; }
+  .stars {
+    bottom:136em; color:#faffef;
+    box-shadow:0 1em, 0 -1em, 1em 0, -1em 0, -7em -13em, -45em -4em, -51em 14em,
+      15em 32em, 77em 8em, 77em 9em, 77em 7em, 76em 8em, 78em 8em, 67em 39em, -28em 29em;
+  }
+  .fireflies {
+    bottom:32em; color:#fff480;
+    box-shadow:-124em 2em, -101em -7em, -71em 4em, -65em -3em, -42em -18em, 18em -2em,
+      41em 3em, 80em -5em, 95em -19em, 103em -3em, -184em 10em, -231em 5em, -269em 2em;
+  }
+  .crossing { bottom:24em; width:96em; margin-left:-48em; }
+  .sheep { overflow:clip; transform:translateY(-52em); }
+  .poses { display:block; width:1000%; height:auto; max-width:none; }
+  .shadow {
+    position:absolute; inset:auto 34% -1em; height:2em; border-radius:50%; background:#071925;
+    opacity:.23; transform:scaleX(.6);
+  }
+  .pause {
+    display:none; appearance:none; position:absolute; right:clamp(1rem,2.5vw,2.25rem); bottom:1.25rem;
+    width:2.75rem; height:2.75rem; place-items:center; border-radius:50%; cursor:pointer;
+    background:#0a181ee6; color:#fff; border:1px solid #ffffffa6; -webkit-tap-highlight-color:transparent;
+  }
+  .pause::before { content:''; width:.75rem; height:.875rem; border-inline:4px solid; }
+  .pause:checked::before {
+    width:0; height:0; margin-left:2px;
+    border:solid transparent; border-width:.5rem 0 .5rem .8125rem; border-left-color:currentColor;
+  }
+  .pause:active { background:#174039; }
+  .pause:focus-visible { outline-color:white; box-shadow:0 0 0 7px #071925; }
+  @media (hover:hover) {
+    .pause:hover { color:#76f1b4; border-color:currentColor; }
+  }
+  @media (max-width:52rem) {
+    .introduction {
+      --pixel:clamp(1.46px,min(.48vw,.268svh),2.7px);
+      padding-block:clamp(1.25rem,4vh,2rem) calc(156 * var(--pixel));
+    }
+    .scenery { --offset:0px; }
+    .pause { bottom:.6rem; right:.75rem; }
+  }
+  @media (max-width:24rem) {
+    .scenery { --offset:-4vw; }
+  }
+  @media (prefers-reduced-motion:no-preference) {
+    .pause { display:grid; }
+    .cloud { animation:drift 16s ease-in-out infinite alternate; }
+    .stars { animation:twinkle 3.8s ease-in-out infinite alternate; }
+    .fireflies { animation:float 5s ease-in-out infinite alternate; }
+    .crossing { --hop:2.5s; animation:cross var(--hop) linear infinite alternate; }
+    .sheep { animation:leap var(--hop) linear infinite, turn calc(2 * var(--hop)) step-end infinite; }
+    .poses { animation:pose var(--hop) step-end infinite; }
+    .shadow { animation:shadow var(--hop) ease-in-out infinite; }
+    .crossing, .crossing * { animation-delay:calc(-.38 * var(--hop)); }
+    .pause:checked + .scenery * { animation-play-state:paused; }
+  }
+  @media print, (forced-colors:active) {
+    .scenery, .pause { display:none; }
+    .introduction { padding-block:2rem; }
+  }
+  @keyframes drift {
+    from { transform:translateX(-11em); opacity:.23; }
+    to { transform:translateX(14em); opacity:.46; }
+  }
+  @keyframes twinkle { from { opacity:.15; } to { opacity:.95; } }
+  @keyframes float {
+    0% { transform:translate(-1em,1em); opacity:.28; }
+    60% { transform:translate(2em,-3em); opacity:.93; }
+    100% { transform:translate(4em,-2em); opacity:.47; }
+  }
+  @keyframes cross {
+    0%, 21% { transform:translateX(-46em); }
+    26% { transform:translateX(-42em); }
+    74% { transform:translateX(42em); }
+    79%, 100% { transform:translateX(46em); }
+  }
+  @keyframes leap {
+    0%, 76%, 100% { transform:translateY(0); }
+    /* A parabolic arc: constant horizontal speed, gravity on the vertical axis. */
+    24% { transform:translateY(0); animation-timing-function:cubic-bezier(.333,.667,.667,1); }
+    50% { transform:translateY(-52em); animation-timing-function:cubic-bezier(.333,0,.667,.333); }
+  }
+  @keyframes turn { 0%, 100% { scale:1 1; } 50% { scale:-1 1; } }
+  @keyframes shadow {
+    0%, 24%, 76%, 100% { transform:scaleX(1); opacity:.75; }
+    50% { transform:scaleX(.6); opacity:.23; }
+  }
+  /* The ten sprite poses are discrete. Face the viewer as travel reverses. */
+  @keyframes pose {
+    0%, 96% { transform:translateX(-80%); }
+    5%, 81%, 91% { transform:translateX(-10%); }
+    13% { transform:translateX(-90%); }
+    19% { transform:translateX(-30%); }
+    24% { transform:translateX(-40%); }
+    28% { transform:translateX(-50%); }
+    38% { transform:translateX(0); }
+    63% { transform:translateX(-60%); }
+    76% { transform:translateX(-70%); }
+    87% { transform:translateX(-20%); }
+  }
+</style>

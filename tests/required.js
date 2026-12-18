@@ -10,7 +10,7 @@ export const required = {
       `site navigation ${width}`, `site keyboard family ${width}`, `deep link, exact brief and portable files ${width}`,
       `order decisions ${width}`,
     ]),
-    'playbooks and shared steps without JavaScript', 'brief handoff in both modes',
+    'sheep motion is optional', 'playbooks and shared steps without JavaScript', 'brief handoff in both modes',
     'present an order review', 'homepage references and preview', 'project assets, search and offline download',
   ],
 };

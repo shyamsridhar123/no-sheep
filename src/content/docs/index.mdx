@@ -4,6 +4,24 @@ sidebar:
   label: Home
 description: Review an AI-generated diff in this worked example of candidate rule NS01. Remove the write on render. Keep it once per open if the app must remember recent orders.
 template: splash
+hero:
+  title: Catch the code <span>you didn’t ask for.</span>
+  tagline: <strong>No-Sheep</strong> is a local Git tool and a review brief for coding agents. Compare a diff with your request to see what you can cut without breaking existing behavior.
+  actions:
+    - text: Try it on a change
+      link: '#playbooks'
+      icon: right-arrow
+      attrs: { class: action }
+    - text: Get the brief
+      link: ./brief/
+      variant: secondary
+      icon: document
+      attrs: { class: action, iconPlacement: start }
+    - text: See a sample diff
+      link: '#example'
+      variant: minimal
+      icon: down-arrow
+      attrs: { iconPlacement: start }
 tableOfContents: false
 prev: false
 next: false
@@ -13,16 +31,12 @@ import { cases, firstLine } from '../../order.js';
 import OrderDiff from '../../components/OrderDiff.astro';
 
 <div class="showcase home not-content">
-  <div class="introduction">
-    <div class="pitch">
-      <div class="eyebrow"><Icon name="code-branch" /> Review AI-generated code</div>
-      <h2>Would you keep <span>line {firstLine + 1}?</span></h2>
-      <p>Your agent formatted the total and updated order history. <span>No-Sheep’s</span> review brief helps you cut only what the caller doesn’t need.</p>
-      <div class="actions">
-        <a class="action primary" href="#playbooks">Try it on a change <Icon name="right-arrow" class="forward" /></a>
-        <a class="action" href="./brief/"><Icon name="document" /> Get the brief</a>
-      </div>
-      <a class="tour-link" href="./present/"><Icon name="desktop" /> Present to your team</a>
+  <section id="example" aria-labelledby="example-heading" tabindex="-1">
+    <div>
+      <div class="eyebrow"><Icon name="code-branch" /> Interactive example</div>
+      <h2 id="example-heading">Would you keep <span>line {firstLine + 1}?</span></h2>
+      <p>Your agent formatted the total and added a line that updates order history. Change the request to see when that line belongs.</p>
+      <a class="tour-link" href="./present/"><Icon name="desktop" /> Present to your team <Icon name="right-arrow" class="forward" /></a>
     </div>
     <section class="lab" aria-label="Interactive order review">
       <h3 id="context-label">Change the request</h3>
@@ -38,7 +52,7 @@ import OrderDiff from '../../components/OrderDiff.astro';
         {cases.map(scenario => <OrderDiff scenario={scenario} />)}
       </div>
     </section>
-  </div>
+  </section>
 
   <section id="playbooks" tabindex="-1" aria-labelledby="task-heading">
     <div>
