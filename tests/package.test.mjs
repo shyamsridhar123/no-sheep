@@ -127,7 +127,13 @@ test('packages just HEAD blobs and a new locked host build; the extracted files 
   execFileSync(join(out, binary), ['init'], { cwd: project, env });
   assert.deepEqual(readFileSync(join(project, 'NO-SHEEP.md')), read('no-sheep-agent.md'));
 
-  const verify = () => verifyExtracted(out, manifest, join(cwd, 'scripts/explorer.mjs'));
+  const verify = (expected = manifest) => verifyExtracted(out, expected, join(cwd, 'scripts/explorer.mjs'));
+  // All file hashes still match if the manifest names a different version.
+  const mislabeled = { ...manifest, version: '0.0.0-mismatch' };
+  writeFileSync(join(out, 'manifest.json'), JSON.stringify(mislabeled, null, 2) + '\n');
+  assert.throws(() => verify(mislabeled), /CLI version/);
+  writeFileSync(join(out, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
+
   const explorer = 'anti-slop-explorer.html';
   const original = read(explorer);
   const staleHtml = original.toString().replace('id="research-data">{', 'id="research-data">{"stale":true,');

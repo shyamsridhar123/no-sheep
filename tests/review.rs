@@ -410,6 +410,18 @@ fn init_at_root_is_repeatable_and_never_repairs_over_user_data() {
 }
 
 #[test]
+fn version_identifies_the_installed_cli_outside_git() {
+    let repo = Repo::empty();
+    assert_eq!(
+        repo.run("", CLI, &["--version"], 0),
+        concat!("no-sheep ", env!("CARGO_PKG_VERSION"))
+    );
+    assert!(repo.run("", CLI, &["--help"], 0).contains("--version"));
+    repo.run("", CLI, &["--version", "init"], 2);
+    assert_eq!(fs::read_dir(&repo.0).unwrap().count(), 0);
+}
+
+#[test]
 fn explain_uses_bundled_rule_and_exception_outside_git() {
     let repo = Repo::empty();
     let catalog: serde_json::Value =

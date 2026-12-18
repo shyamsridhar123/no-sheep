@@ -85,6 +85,9 @@ export function verifyExtracted(out, manifest, checker) {
   }
   run(out, process.execPath, checker, '--check');
   const cli = join(out, binary);
+  if (run(out, cli, '--version').trimEnd() !== `no-sheep ${manifest.version}`) {
+    throw Error('Bundled CLI version does not match manifest');
+  }
   run(out, cli, 'check', catalog);
   const { framework } = JSON.parse(readFileSync(join(out, catalog)));
   const rule = framework.rules.find(r => r.id === 'NS04');

@@ -14,7 +14,7 @@ No-Sheep is a local Git review tool in development. Check an AI-generated change
 
 ## Try the local CLI
 
-The v0.1.0 CLI targets Linux and Windows. Run `cargo build --locked --release` in this checkout. Put `target/release/no-sheep` (`.exe` on Windows) on your PATH. Use a trusted Git installation and worktree. Review works without `init`. Default review runs locally without a model. Only the explicit reviewer mode below sends the selected change to an external client. Neither mode stages changes or applies fixes.
+The v0.1.0 CLI targets Linux and Windows. Run `cargo build --locked --release` in this checkout. Put `target/release/no-sheep` (`.exe` on Windows) on your PATH. Run `no-sheep --version` to check which version you are about to use, even outside Git. Use a trusted Git installation and worktree. Review works without `init`. Default review runs locally without a model. Only the explicit reviewer mode below sends the selected change to an external client. Neither mode stages changes or applies fixes.
 
 ### Enforce a PDD plan locally
 
