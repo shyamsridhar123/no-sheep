@@ -16,6 +16,17 @@ const portable = [
 ];
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 
+function siblingLinks(markdown) {
+  // An indexed call like `readers[key](row)` is code, not a link to a file named row.
+  const text = markdown.replace(/`[^`\r\n]+`/g, '');
+  return Array.from(text.matchAll(/\]\((?:\.\/)?([^:#\s)]+)(?:#[^)]*)?\)/g), match => match[1]);
+}
+
+test('inline code is not a sibling link; adjacent links and code labels still count', () => {
+  assert.deepEqual(siblingLinks('`readers[key](row)` [guide](./guide.md#setup) [`CLI`](missing)'),
+    ['guide.md', 'missing']);
+});
+
 function fixture(t) {
   const dir = mkdtempSync(join(tmpdir(), 'no-sheep pack-'));
   t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 3 }));
@@ -112,7 +123,7 @@ test('packages just HEAD blobs and a new locked host build; the extracted files 
     assert.deepEqual(bytes, execFileSync('git', ['show', `HEAD:${name}`], { cwd, env }));
     if (!name.endsWith('.md')) continue;
     // Check sibling links case-sensitively even on Windows, without fetching external sources.
-    for (const [, file] of bytes.toString().matchAll(/\]\((?:\.\/)?([^:#\s)]+)(?:#[^)]*)?\)/g)) {
+    for (const file of siblingLinks(bytes.toString())) {
       assert.ok(portable.includes(file), `${name} links to missing ${file}`);
     }
   }
