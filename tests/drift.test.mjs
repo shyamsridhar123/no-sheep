@@ -47,3 +47,28 @@ test('NS-511 provisional worksheet covers each catalog candidate once, without p
   });
   assert.deepEqual(listed.sort(), ids.sort());
 });
+
+test('Pages requires the ten specific release gates, not ten checked lines', t => {
+  const cwd = mkdtempSync(join(tmpdir(), 'no-sheep gates-'));
+  t.after(() => rmSync(cwd, { recursive: true }));
+  const file = join(cwd, 'CHANGELOG.md');
+  function check(text, status) {
+    writeFileSync(file, text);
+    const run = spawnSync(process.execPath, [resolve('scripts/release-gates.mjs')], { cwd, encoding: 'utf8' });
+    assert.ifError(run.error);
+    assert.equal(run.status, status, run.stderr);
+    assert.equal(readFileSync(file, 'utf8'), text);
+    return run.stdout + run.stderr;
+  }
+  const complete = readFileSync('CHANGELOG.md', 'utf8').replaceAll('\r\n', '\n').replaceAll('- [ ] ', '- [x] ');
+  assert.match(check(complete.replaceAll('\n', '\r\n'), 0), /not release approval/i);
+  const held = check(complete.replace('- [x] #7:', '- [ ] #7:'), 1);
+  assert.match(held, /1 of 10 release gates open/);
+  assert.match(held, /- \[ \] #7:/);
+  const owner = complete.match(/^- \[x\] Release owner:.*$/m)[0];
+  const pilot = complete.match(/^- \[x\] #7:.*$/m)[0];
+  for (const changed of ['', pilot, '- [x] Release owner: build passed.', `${owner}\n${pilot}`,
+    `<!--\n${owner}\n-->`, `${owner}\n\n## Release gates ##\n- [ ] Still open`]) {
+    assert.match(check(complete.replace(owner, changed), 1), /release checklist/i);
+  }
+});
