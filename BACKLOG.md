@@ -12,7 +12,7 @@ Apply the four questions in [the vision issue](https://github.com/shyamsridhar12
 
 ## Developer tool
 
-[ADR-002](docs/adr/002-developer-tool.md) was **accepted on December 16, 2026**. NS-501–515 are local issue IDs, not GitHub numbers. Build and verify the P0 slices in this order. In this local queue a check means development evidence, not release or GitHub sign-off. See the [checkpoint proof](CHANGELOG.md#developer-workflow-checkpoint). [NS-104](#ns-104) applies throughout.
+[ADR-002](docs/adr/002-developer-tool.md) was **accepted on December 16, 2026**. NS-501–516 are local issue IDs, not GitHub numbers. Build and verify the P0 slices in this order. In this local queue a check means development evidence, not release or GitHub sign-off. See the [checkpoint proof](CHANGELOG.md#developer-workflow-checkpoint). [NS-104](#ns-104) applies throughout.
 
 | Priority | Developer outcome | Depends on | Local work |
 | --- | --- | --- | --- |
@@ -29,6 +29,7 @@ Apply the four questions in [the vision issue](https://github.com/shyamsridhar12
 | P0 local | Enforce proof on a selected change | NS-502–504, NS-508, NS-104 | [NS-512](#ns-512) |
 | P0 local | Rehearse a repository-controlled PDD check | NS-512, [ADR-004](docs/adr/004-protected-pdd-enforcement.md) | [NS-513](#ns-513) |
 | P0 local | Supervise the complete PDD attempt | NS-513 | [NS-514](#ns-514) |
+| P0 local PoC | Check AI-generated proofs of `assess` with Verus | NS-512, [ADR-006](docs/adr/006-verus-assess.md) | [NS-516](#ns-516) |
 | P0 activation | Require fresh evidence on `main` | NS-514, owner authorization | [NS-515](#ns-515) |
 | P0 release | Reconcile experimental v0.1.0 evidence | NS-506, NS-509, NS-510, [ADR-005](docs/adr/005-experimental-release.md) reviews, #9, #11, #12 | [NS-511](#ns-511) |
 
@@ -162,6 +163,20 @@ At `22c086b` the operator had to carry job identity, process status and completi
 - [x] Reject a delayed local confirmation after a newer check registers, including a blocked attempt followed by restoration of the exact prior review. Never use completion order as proof of freshness.
 
 **PDD proof:** Compare against the [manual handoff](CONTRIBUTING.md#protected-pdd) in disposable repositories. Keep the v1 mapping, reject a redundant key, and stop on missing review, changed review, same-tree head movement, malformed success, failed exit or a damaged receipt.
+
+<a id="ns-516"></a>
+
+### NS-516 · P0 local PoC · Verify the production `assess` decision
+
+[ADR-006](docs/adr/006-verus-assess.md) was **accepted on December 18, 2026 for this local experiment only**. It does not authorize [NS-515](#ns-515) or add a release gate.
+
+**Unproven · December 18, 2026.** The owner-authorized feasibility run superseded the dependency preflight. The pinned verifier stopped on an internal error involving generated deserialization code before checking the unchanged `assess` at `e64774d`. This is neither a counterexample nor evidence of unsupported Rust. No proof, mutation results or independent verdict. A further run needs separate owner authorization.
+
+- [ ] Have the owner pin the [NS-512](#ns-512) revision, independent contract, trusted tools, assumptions, controls and attempt limits. Check whether Verus can analyze the actual `assess` body in [src/gate.rs](src/gate.rs#L254-L318) without executing target code. Stop as unsupported rather than proving a copy.
+- [ ] With explicit opt-in outside CI, have AI generate proof annotations and lemmas only. Have the owner run pinned Verus locally in a disposable repository. Retain private, revision-bound results for independent review.
+- [ ] Check both directions of the contract and challenge it with the [mutation controls](docs/adr/006-verus-assess.md#verification). Report unproved obligations and effort separately. Leave the CLI, measurement gate and protected runner unchanged.
+
+**PDD proof:** `Ok(())` alone is insufficient: `assess` can also append blockers. A missing observation, regression, incomplete probe or smaller variant meeting every check must not pass assessment. Complete valid evidence must add no blocker, including with zero probes. Preserve earlier blockers. A timeout or unrelated verifier error is not a counterexample.
 
 <a id="ns-515"></a>
 
