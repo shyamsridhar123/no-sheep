@@ -94,3 +94,11 @@ jobs:
           path: target/candidates/no-sheep-*-${{ github.sha }}.tar.gz
           if-no-files-found: error
           retention-days: 7
+      - name: Rebuild and verify the versioned bundle for review
+        run: node scripts/package.mjs --bundle
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bundle-review-${{ matrix.os }}-${{ runner.arch }}-${{ github.sha }}
+          path: target/bundles/no-sheep-*-${{ github.sha }}.tar.gz
+          if-no-files-found: error
+          retention-days: 7

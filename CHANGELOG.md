@@ -9,16 +9,23 @@ The [backlog](BACKLOG.md#roadmap) owns detailed acceptance. These checks track r
 - [x] Maintainer confirmed the P0 contract and workflows (#1–5, #14) on December 16, 2026.
 - [ ] Verify #15 → #11 → #16 → #17 in a clean checkout and reconcile the independent build reviews. Hosted checks run after the authorized branch push, before merge.
 - [x] Maintainer accepted [ADR-005](docs/adr/005-experimental-release.md) on December 18, 2026, for experimental v0.1.0 on Linux and Windows only. #7 and #8 remain open after release.
-- [ ] Experimental guidance: review public materials for **Experimental — comparative effectiveness unverified**. No claims of time saved, fewer defects, superiority or endorsement.
-- [ ] Candidate review: maintainer checks all twelve [Hold rows](docs/release/0.1.0-readiness.md#provisional-decision-matrix--8-pending-7) as review prompts only. Confirm agreement across catalog, brief, guide, CLI, site and offline explorer. Unresolved harm or regression blocks release.
-- [ ] #9: after candidate review, verify scoped exceptions and precedence. Preserve a supported public import without waiving review of its private neighbor.
+- [x] Experimental guidance: review public materials for **Experimental — comparative effectiveness unverified**. No claims of time saved, fewer defects, superiority or endorsement.
+- [x] Candidate review: maintainer checks all twelve [Hold rows](docs/release/0.1.0-readiness.md#provisional-decision-matrix--8-pending-7) as review prompts only. Confirm agreement across catalog, brief, guide, CLI, site and offline explorer. Unresolved harm or regression blocks release.
+- [x] #9: after candidate review, verify scoped exceptions and precedence. Preserve a supported public import without waiving review of its private neighbor.
 - [ ] #12: after candidate review, #9 and #11, repeat clean enable → change → review → removal in both live clients (Codex and Claude Code). Check the experimental label in the release notes and fresh versioned bundle. Verify provenance, contents, links and standalone offline use outside Git on the exact candidate. No simulation or development archive qualifies.
 - [ ] Release owner: record final version, exact SHA, clean build and evidence review, rollback plan and clearance for remote handoff. Recheck if the SHA changes.
 
 ## Unreleased
 
-**Experimental — comparative effectiveness unverified.** Target: v0.1.0 on Linux and Windows. Development build only; no tag or published bundle.
+**Experimental — comparative effectiveness unverified.** Publication requires release-owner clearance. See the [release gates](#release-gates).
 
+## 0.1.0 · Experimental candidate · December 19, 2026
+
+**Experimental — comparative effectiveness unverified.** Linux and Windows only. Review staged changes or a base revision locally, return a decision with `--result`, and check trusted measurements with `gate`. The twelve rules remain prompts, not findings. The CLI can omit questions in ambiguous contexts, including private wrappers beside exports. Inspect the full patch.
+
+The maintainer authorized candidate preparation and the twelve Hold prompts under the experimental label. The [preflight](docs/release/0.1.0-readiness.md#candidate-preflight) covers the unchanged guidance and scoped exceptions. The version number alone is not publication clearance.
+
+- Linux and Windows verification now retains versioned bundles separately from developer archives. The bundled README identifies the source revision without claiming publication status. No release or tag is created by CI (NS-404).
 - `npm run bundle` builds a [versioned local archive](README.md#build-a-portable-bundle) with instructions for returning an offline review decision and undoing setup. A nonempty text review now points to `--result FILE`. The JSON evidence contract and development archive format are unchanged. Live-client release verification remains open (NS-404, NS-504).
 - The standalone brief, CLI rule explanations, documentation, shared presentation steps and launch preview now carry the experimental warning (NS-511). For an existing brief, follow the [upgrade steps](CONTRIBUTING.md#client-setup-and-proof--ns-505); `init` never overwrites it.
 - The site now builds the pasture backgrounds and jumping sheep from SVG sources. The same PNG URLs and pixel dimensions work at the root and under the Pages project path, without excluding binary changes from PR evidence (NS-507, NS-601).

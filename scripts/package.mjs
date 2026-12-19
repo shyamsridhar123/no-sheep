@@ -51,7 +51,7 @@ function snapshot(root, revision) {
   return sha256;
 }
 
-function bundleReadme(root, { version, revision, host }) {
+export function bundleReadme(root, { version, revision, host }) {
   const source = readFileSync(join(root, guide), 'utf8');
   const setup = source.match(/<a id="client-setup"><\/a>([\s\S]*?)<a id="prevent"><\/a>/)?.[1].trim();
   if (!setup?.includes('Experimental — comparative effectiveness unverified.') || !setup.includes('--result')) {
@@ -59,7 +59,7 @@ function bundleReadme(root, { version, revision, host }) {
   }
   return `# No-Sheep ${version} · ${host}
 
-Local build from \`${revision}\`. Not a published release.
+Built from \`${revision}\`.${version.endsWith('-dev') ? ' Development build only.' : ''}
 
 ## Release notes
 
@@ -68,7 +68,7 @@ The staged review now shows how to return a decision with \`--result\`. It never
 
 Use the [agent brief](${brief}) on its own, or use Git and the bundled CLI for a staged review.
 No Rust, Node or account is required for local review. The CLI checks evidence, not reviewer judgment.
-Verify the archive digest against a trusted source before running it. The included manifest is not a signature.
+Verify the revision and archive SHA-256 against a trusted source before running the CLI. The included manifest is not a signature.
 
 [Field guide and examples](${guide}) · [Rule catalog](${catalog}) · [Offline explorer](anti-slop-explorer.html)
 
