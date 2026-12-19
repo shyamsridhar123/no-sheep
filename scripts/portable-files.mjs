@@ -4,5 +4,5 @@ export const catalog = 'anti-slop-catalog.json';
 export const guide = 'anti-slop-field-guide.md';
 export const portable = [
   brief, catalog, guide, 'anti-slop-explorer.html',
-  'antithesis-review.md', 'antithesis-inventory.json', 'pdd-kit-review.md',
+  'antithesis-review.md', 'antithesis-inventory.json', 'pdd-kit-review.md', 'LICENSE',
 ];

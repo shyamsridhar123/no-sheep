@@ -19,6 +19,8 @@ Borrow the [BFF](https://aiappsgbb.github.io/bff/) journey, not a runtime: try o
 
 For v0.1.0, 0 means command completed (including a pending packet), 1 means data, repository or I/O error, 2 means usage. Never use exit 0 alone as review approval. Define and test any future gating mode separately before exposing it to CI.
 
+> **Note · December 19, 2026.** [`gate`](../../CONTRIBUTING.md#pdd-gate) (NS-512) is that separately defined gating mode. It adds exit 3 for a blocked request, and its exit 0 means only that the pinned plan is satisfied. This note records the later contract; it changes no decision above.
+
 ## Reviewer return contract · NS-504
 
 Keep the original packet locally. Before accepting a returned decision, regenerate the same selection and compare the scope, endpoints, index fingerprint when staged, exact patch, intent, instruction identities and rule version. Bind the response to that evidence, not just a filename or branch. Use stable references to instruction contents and rule identity; a path list alone is insufficient.

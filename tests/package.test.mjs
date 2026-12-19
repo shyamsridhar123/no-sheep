@@ -12,7 +12,7 @@ const script = resolve('scripts/package.mjs');
 const binary = process.platform === 'win32' ? 'no-sheep.exe' : 'no-sheep';
 const portable = [
   'no-sheep-agent.md', 'anti-slop-catalog.json', 'anti-slop-field-guide.md', 'anti-slop-explorer.html',
-  'antithesis-review.md', 'antithesis-inventory.json', 'pdd-kit-review.md',
+  'antithesis-review.md', 'antithesis-inventory.json', 'pdd-kit-review.md', 'LICENSE',
 ];
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 

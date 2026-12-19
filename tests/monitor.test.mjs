@@ -110,10 +110,10 @@ for (const fail of ['', 'verification']) {
         assert.match(call.input, /#9 after candidate review/);
         assert.match(call.input, /#12 after candidate review, #9 and #11/);
       }
-      assert.match(call.input, /^Assess NS-501 through NS-515:/m);
+      assert.match(call.input, /^Assess NS-501 through NS-516:/m);
       assert.match(call.input, /^ADR-004 permits local validation, not hosted protection\./m);
       assert.ok(call.input.includes('docs/adr/004-protected-pdd-enforcement.md:1 Source'));
-      for (const path of ['docs/adr/005-experimental-release.md', 'scripts/release-gates.mjs',
+      for (const path of ['docs/adr/005-experimental-release.md', 'docs/adr/006-verus-assess.md', 'scripts/release-gates.mjs',
         '.github/workflows/pages.yml', 'scripts/portable-files.mjs', 'src/content/docs/index.mdx']) {
         assert.ok(call.input.includes(`${path}:1 Source`), path);
       }

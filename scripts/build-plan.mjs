@@ -1,5 +1,7 @@
 const node = process.execPath;
 export const steps = [
+  ['Rust format', 'cargo','fmt','--check'],
+  ['Rust lints', 'cargo','clippy','--locked','--all-targets','--','-D','warnings'],
   ['Rust tests', 'cargo','test','--locked'],
   ['Catalog', 'cargo','run','--locked','--release','--target=host-tuple','--target-dir=target','--','check','anti-slop-catalog.json'],
   ['Developer workflow (simulated)',node,'--test','tests/workflow.test.mjs'],
