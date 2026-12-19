@@ -1,16 +1,35 @@
-# No-Sheep
+<h1 id="no-sheep" align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/readme-hero.svg#still">
+    <img src="docs/readme-hero.svg" alt="No-Sheep — Catch the code you didn’t ask for." width="100%">
+  </picture>
+</h1>
 
-**Experimental — comparative effectiveness unverified.** No-Sheep is a local Git review tool. Check an AI-generated change against a pinned Proof-Driven Development (PDD) plan, or use the [review brief](no-sheep-agent.md) without installing anything.
+<p align="center">
+  <strong><a href="#try-it-on-your-next-change">Try it on a change</a></strong> ·
+  <a href="no-sheep-agent.md">Brief</a> ·
+  <a href="https://shyamsridhar123.github.io/no-sheep/present/">Present</a>
+</p>
 
-**Should formatting an order total update history?** In this [worked example](anti-slop-field-guide.md#review), a display-only request needs the formatter and zero writes. If the app must remember the last order opened, keep `saveRecentOrder` in the open handler. Open once and render twice: expect exactly one write.
+**No-Sheep** helps you review AI-generated Git diffs locally. What could you remove and still meet the request? Start with the agent brief, no installation needed. For a repeatable check, use the [CLI](#try-the-local-cli) with a pinned Proof-Driven Development (PDD) plan.
 
-[Try it on a change](#try-it-on-your-next-change) in your own repo, or use [Present](CONTRIBUTING.md#documentation--ns-406) to walk a team through the same diff under different requirements.
+**Experimental — comparative effectiveness unverified.**
 
-**[Draft vision · #13](https://github.com/shyamsridhar123/no-sheep/issues/13)**
+## Keep the last line?
 
-> Help developers use AI to make the smallest sufficient change that delivers their intent, fits the codebase, and preserves the behavior people rely on.
+In this [worked example](anti-slop-field-guide.md#review), you asked for a formatted order total. Your agent changed the render function:
 
-**What could we remove from this change and still meet the requirement?**
+```diff
+-showTotal(order.total)
++showTotal(formatMoney(order.total))
++saveRecentOrder(order.id)
+```
+
+**Display only?** Cut the history write. Render twice and expect `$3.50` both times, with zero writes.
+
+**Remember the last order opened?** Keep the write, but move it to the open handler. Open once, render twice, and expect exactly one write.
+
+[Try a different request →](https://shyamsridhar123.github.io/no-sheep/#example)
 
 ## Try the local CLI
 
@@ -156,6 +175,10 @@ Download or clone the repository and open [anti-slop-explorer.html](anti-slop-ex
 | [Hydo and OpenThesis](hydo-openthesis-comparison.md) | Supplementary comparison with a [probe](hydo-reservation-probe.py) and [visualization](visualizations/hydo-openthesis-evidence.html) |
 
 ## Project status
+
+**[Draft vision · #13](https://github.com/shyamsridhar123/no-sheep/issues/13)**
+
+> Help developers use AI to make the smallest sufficient change that delivers their intent, fits the codebase, and preserves the behavior people rely on.
 
 **Experimental v0.1.0 · Linux and Windows:** the [Rust CLI](#try-the-local-cli), the Markdown guide, copyable agent instructions, JSON catalog and standalone HTML explorer. No Rust or Node installation is needed for manual use. The 12 rules are candidates, not pilot-validated release decisions.
 
