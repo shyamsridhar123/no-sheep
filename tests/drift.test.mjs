@@ -61,9 +61,10 @@ test('NS-511 provisional worksheet covers each catalog candidate once, without p
   assert.deepEqual(candidates?.match(/\bNS\d+\b/g)?.sort(), [...ids].sort(), 'portable candidate IDs');
   // The setup excerpt and the checklist repeat the label. Check the reader's entry points.
   const label = '**Experimental — comparative effectiveness unverified.**';
-  for (const file of ['README.md', 'anti-slop-field-guide.md']) {
+  for (const file of ['README.md', 'anti-slop-field-guide.md', 'no-sheep-agent.md']) {
     assert.ok(read(file).split(/\r?\n## /)[0].includes(label), file);
   }
+  assert.ok(read('CONTRIBUTING.md').split('### Launch draft')[1]?.split('### ')[0].includes(`> ${label}`), 'launch draft');
   assert.ok(read('CHANGELOG.md').split('## Unreleased')[1]?.trimStart().startsWith(label), 'release notes');
   const worksheet = read('docs/release/0.1.0-readiness.md');
   const rows = worksheet.split(/\r?\n/).filter(line => line.startsWith('| [NS'));

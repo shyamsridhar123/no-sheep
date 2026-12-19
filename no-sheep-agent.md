@@ -1,5 +1,7 @@
 # No-Sheep · Coding instructions
 
+**Experimental — comparative effectiveness unverified.** Use NS01–NS12 as review prompts, not automatic findings.
+
 **What could we remove from this change and still meet the requirement?**
 
 > Help developers use AI to make the smallest sufficient change that delivers their intent, fits the codebase, and preserves the behavior people rely on.

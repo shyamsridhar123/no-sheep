@@ -241,7 +241,7 @@ The [order example](src/order.js) checks the guide hunk against the catalog duri
 
 For the local walkthrough only. Use the [homepage title and description](src/content/docs/index.mdx) with its [annotated order diff](src/pages/order-preview.png.js). Do not post.
 
-> Your agent formatted an order total and added a history write. Would you keep that line? Change the request in No-Sheep’s worked example and see why the same write belongs on open, not on every render. Choose **Try it on a change** to review your own diff locally, or **Present** to ask your team before revealing the caller check.
+> **Experimental — comparative effectiveness unverified.** Your agent formatted an order total and added a history write. Would you keep that line? Change the request in No-Sheep’s worked example and see why the same write belongs on open, not on every render. Choose **Try it on a change** to review your own diff locally, or **Present** to ask your team before revealing the caller check.
 
 Show a new reader the preview without coaching. Record starts, first useful decisions with a caller check, elapsed time and blockers, not private diffs. Keep this separate from the pilot. Remove claims about savings or effectiveness unless they cite [reviewed decisions](BACKLOG.md#ns-302), denominators and limitations. Agent timings are not human time saved.
 

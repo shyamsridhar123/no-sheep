@@ -5,6 +5,7 @@ import catalog from '../anti-slop-catalog.json' with {type:'json'};
 import {checkFilters, checkRule} from './rules.js';
 
 const brief = readFileSync('no-sheep-agent.md','utf8').replaceAll('\r\n','\n');
+const experimental = 'Experimental — comparative effectiveness unverified.';
 const order = catalog.framework.rules.find(r => r.id === 'NS01');
 const proposal = ['showTotal(order.total)', ...order.before.split('\n')];
 
@@ -40,7 +41,7 @@ for (const width of [320, 1280]) {
     await page.goto('./');
     await page.getByRole('link',{name:'See a sample diff'}).press('Enter');
     await expect(page.getByRole('heading',{name:'Would you keep line 21?'})).toBeInViewport();
-    await expect(page.getByText('Experimental — comparative effectiveness unverified.', {exact:true})).toBeVisible();
+    await expect(page.getByText(experimental, {exact:true})).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     await page.getByRole('link',{name:'Present to your team'}).focus();
     await page.keyboard.press('Tab');
@@ -109,7 +110,7 @@ for (const width of [320, 1280]) {
       await expect(page.locator('#optional-client-setup')).toBeInViewport();
       await expect(page.locator('#brief')).toBeVisible();
       expect(await page.locator('#brief').inputValue()).toBe(brief);
-      await expect(page.getByText('Experimental — comparative effectiveness unverified.', {exact:true})).toBeVisible();
+      await expect(page.getByText(experimental, {exact:true})).toBeVisible();
       await expect(page.locator('main')).toContainText('no-sheep review --staged');
       await expect(page.locator('main')).toContainText('pending_review');
       await expect(page.locator('main')).toContainText('no-sheep uninstall codex');
@@ -263,6 +264,7 @@ test('sheep follow reading progress across the docs', async ({page}) => {
   const pose = () => fill.evaluate(el => getComputedStyle(el,'::after').backgroundPositionX);
   for (const path of ['brief','implement','review','pilot','pdd','guide','explorer','rules']) {
     await page.goto(`./${path}/`);
+    await expect(page.getByText(experimental, {exact:true})).toBeVisible();
     if (path === 'explorer') await expect(page.locator('#ns-rule')).toBeVisible();
     await expect(scene.locator('.sheep')).toBeInViewport();
     await expect(rail).toBeHidden();
@@ -406,7 +408,7 @@ test.describe('static reference',()=>{
   test('playbooks and shared steps without JavaScript', async ({page,baseURL}) => {
     const root = new URL(baseURL).pathname;
     await page.goto('./');
-    await expect(page.getByText('Experimental — comparative effectiveness unverified.', {exact:true})).toBeVisible();
+    await expect(page.getByText(experimental, {exact:true})).toBeVisible();
     await page.getByRole('radio',{name:'Unclear'}).check();
     await expect(page.getByRole('heading',{name:'Ask who owns history'})).toBeVisible();
     await page.getByRole('radio',{name:'Track opens'}).check();
@@ -451,6 +453,7 @@ test.describe('static reference',()=>{
       await expect(page).toHaveURL(`./present/#${id}`);
       await expect(page.locator('.slide:visible')).toHaveAttribute('id',id);
       await expect(page.locator('.slide:visible')).toBeFocused();
+      await expect(page.locator('.slide:visible').getByText(experimental, {exact:true})).toBeVisible();
     }
     const step = page.locator('.slide:visible');
     await expect(step).toContainText(order.exception);
@@ -544,7 +547,7 @@ test('homepage references and preview', async ({page,baseURL}) => {
   await page.goto('./');
   await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('content', /order total.*history/i);
   await expect(page.locator('meta[property="og:description"]')).toHaveAttribute('content',
-    /worked example.*candidate rule NS01.*on render.*once per open/i);
+    /^Experimental — comparative effectiveness unverified\. .*worked example.*candidate rule NS01.*on render.*once per open/i);
   await expect(page.locator('meta[property="og:image:alt"]')).toHaveAttribute('content', /display-only.*history write/i);
   const hero = page.getByRole('region',{name:'Catch the code you didn’t ask for.'});
   await expect(hero.getByRole('heading',{level:1})).toBeInViewport();

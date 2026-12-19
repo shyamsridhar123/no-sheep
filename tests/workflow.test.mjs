@@ -40,6 +40,7 @@ test('NS-511: every CLI explanation identifies its candidate and protected excep
   for (const rule of framework.rules) {
     const text = run(cli, ['explain', rule.id]).replaceAll('\r\n', '\n');
     assert.ok(text.startsWith(`${rule.id} · ${rule.title} (candidate)\n`), rule.id);
+    assert.ok(text.includes('Experimental — comparative effectiveness unverified.'), rule.id);
     for (const key of ['symptom', 'remediation', 'exception', 'automation']) {
       assert.ok(text.includes(rule[key]), `${rule.id} ${key}`);
     }

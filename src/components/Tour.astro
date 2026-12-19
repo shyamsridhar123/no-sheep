@@ -44,6 +44,7 @@ const steps = [
           <div class="eyebrow"><Icon name="code-branch" /> Team review · {scenario?.caller ?? 'Your turn'}</div>
           <h2 id={`${id}-title`}>{title} <span>{focus}</span></h2>
           <p>{body}</p>
+          <small>Experimental — comparative effectiveness unverified.</small>
           {!scenario && (
             <div class="actions">
               <a class="action primary" href={base + 'review/'}>Review your diff <Icon name="right-arrow" class="forward" /></a>

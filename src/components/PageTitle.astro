@@ -7,7 +7,15 @@ import SheepRail from './SheepRail.astro';
 
 {Astro.locals.starlightRoute.hasSidebar ? (
   <div class="chapter">
-    <div class="heading"><Hero><StarlightTitle /></Hero></div>
+    <div class="heading">
+      <Hero>
+        <StarlightTitle />
+        {/* The setup and pilot excerpts already carry the notice. */}
+        {!['brief', 'pilot'].includes(Astro.locals.starlightRoute.entry.id) && (
+          <small>Experimental — comparative effectiveness unverified.</small>
+        )}
+      </Hero>
+    </div>
     <ReviewTrail />
     <div class="reading"><SheepRail /></div>
   </div>
