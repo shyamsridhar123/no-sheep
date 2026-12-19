@@ -21,6 +21,7 @@ The [backlog](BACKLOG.md#roadmap) owns detailed acceptance. These checks track r
 
 - `main` now builds `0.2.0-dev`, so bundles built from this change on, including CI review bundles, say **Development build only.** instead of looking like the release. Builds of `21d1f3b` and `046b4fc` still report `0.1.0`. The published v0.1.0 archives are unchanged (#12).
 - No-Sheep is now licensed under the [Apache License 2.0](LICENSE). Bundles, development archives and site builds include the license text; the live site gains it at its next approved deployment (#12).
+- `npm run verify` now starts with `cargo fmt --check` and clippy with warnings denied, so hosted verification enforces both. The pinned toolchain installs the two components (NS-407).
 
 ## [0.1.0 · Experimental](https://github.com/shyamsridhar123/no-sheep/releases/tag/v0.1.0) · December 19, 2026
 
