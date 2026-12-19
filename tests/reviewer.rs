@@ -533,14 +533,24 @@ fn ns710_preview_binds_the_client_and_the_exact_input_without_sending() {
         None,
         2,
     );
-    repo.stage("other\n", "repo/.git/index");
+    let controls = "other\u{202e}\u{2066}\x7f\u{85}end";
+    repo.stage(&format!("{controls}\n"), "repo/.git/index");
     send("codex", 1);
+    let flags = ["--intent", INTENT, "--preview-reviewer", "claude"];
+    let fresh = repo.review(&flags, None, 0);
+    assert!(fresh["input"].as_str().unwrap().contains(controls));
+    let preview = repo
+        .command(CLI)
+        .args(["review", "--staged"])
+        .args(flags)
+        .output()
+        .unwrap();
+    assert!(preview.status.success());
+    let text = String::from_utf8(preview.stdout).unwrap();
+    assert!(!text.contains(['\u{202e}', '\u{2066}', '\x7f', '\u{85}']));
+    assert!(text.contains(r"other\u{202e}\u{2066}\u{7f}\u{85}end"));
+    assert!(text.contains(fresh["disclosureId"].as_str().unwrap()));
     assert!(!repo.0.join("calls").exists());
-    let fresh = repo.review(
-        &["--intent", INTENT, "--preview-reviewer", "claude"],
-        None,
-        0,
-    );
     let result = repo.review(
         &[
             "--intent",

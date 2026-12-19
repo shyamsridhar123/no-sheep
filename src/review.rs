@@ -43,10 +43,27 @@ pub fn bounded(input: impl Read, kind: &str) -> Result<Vec<u8>, String> {
     Ok(bytes)
 }
 
-// Keep control characters out of terminal evidence without altering JSON or its identity.
-pub fn terminal(mut text: String) -> String {
-    text.retain(|c| !c.is_control() || matches!(c, '\n' | '\t'));
-    text
+// Only the rendered view changes. Keep the exact input for JSON, consent and delivery.
+pub fn terminal(text: String) -> String {
+    escaped(&text, true)
+}
+
+// Keep quotes and paths copyable, but don't let a field add terminal controls
+// or imitate another line of the report.
+fn readable(value: &str) -> String {
+    escaped(value, false)
+}
+
+fn escaped(value: &str, multiline: bool) -> String {
+    let mut out = String::with_capacity(value.len());
+    for c in value.chars() {
+        if c.is_ascii_graphic() || c == ' ' || (multiline && c == '\n') {
+            out.push(c);
+        } else {
+            out.extend(c.escape_debug());
+        }
+    }
+    out
 }
 
 #[derive(serde::Deserialize)]
@@ -116,20 +133,6 @@ pub fn guide(mut input: impl io::BufRead, mut out: impl Write) -> Result<Vec<OsS
     flags.push("--intent".into());
     flags.push(ask("What should change and what must stay the same? ")?.into());
     Ok(flags)
-}
-
-// Keep quotes and paths copyable, but don't let a field add terminal controls
-// or imitate another line of the report.
-fn readable(value: &str) -> String {
-    let mut out = String::with_capacity(value.len());
-    for c in value.chars() {
-        if c.is_ascii_graphic() || c == ' ' {
-            out.push(c);
-        } else {
-            out.extend(c.escape_debug());
-        }
-    }
-    out
 }
 
 fn decision_text(report: &Value, files: &[String]) -> Result<String, String> {
@@ -392,7 +395,7 @@ impl<'a> Review<'a> {
                 )
             } else {
                 format!(
-                    "Preview only · {client}\n{notice}\nClient input (untrusted data; use --json for exact bytes):\n{}\nEnd of preview. To send, repeat the same selection and intent with\n--reviewer {client} --allow-disclosure {id}\n",
+                    "Preview only · {client}\n{notice}\nClient input (untrusted; non-printing characters escaped, use --json for exact bytes):\n{}\nEnd of preview. To send, repeat the same selection and intent with\n--reviewer {client} --allow-disclosure {id}\n",
                     terminal(input)
                 )
             };
