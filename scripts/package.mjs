@@ -11,7 +11,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
 const binary = process.platform === 'win32' ? 'no-sheep.exe' : 'no-sheep';
-const files = [...portable, binary];
+const standard = [...portable, binary];
+const payload = kind => kind === 'local-bundle' ? [...standard, 'README.md'] : standard;
 const git = (...args) => execFileSync('git', ['--no-replace-objects', ...args], { maxBuffer: 16 * 1024 * 1024 });
 const run = (cwd, cmd, ...args) => execFileSync(cmd, args, { cwd, encoding: 'utf8', stdio: 'pipe' });
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -50,15 +51,40 @@ function snapshot(root, revision) {
   return sha256;
 }
 
-function build(root) {
+function bundleReadme(root, { version, revision, host }) {
+  const source = readFileSync(join(root, guide), 'utf8');
+  const setup = source.match(/<a id="client-setup"><\/a>([\s\S]*?)<a id="prevent"><\/a>/)?.[1].trim();
+  if (!setup?.includes('Experimental — comparative effectiveness unverified.') || !setup.includes('--result')) {
+    throw Error('Missing experimental setup or review handoff');
+  }
+  return `# No-Sheep ${version} · ${host}
+
+Local build from \`${revision}\`. Not a published release.
+
+## Release notes
+
+**Experimental — comparative effectiveness unverified.** Linux and Windows only.
+The staged review now shows how to return a decision with \`--result\`. It never applies a proposed edit.
+
+Use the [agent brief](${brief}) on its own, or use Git and the bundled CLI for a staged review.
+No Rust, Node or account is required for local review. The CLI checks evidence, not reviewer judgment.
+Verify the archive digest against a trusted source before running it. The included manifest is not a signature.
+
+[Field guide and examples](${guide}) · [Rule catalog](${catalog}) · [Offline explorer](anti-slop-explorer.html)
+
+Keep these files together for offline use. The research notes and inventory are optional background.
+
+${setup}
+`;
+}
+
+function build(root, pkg) {
   const host = run(root, 'rustc', '-vV').match(/^host: (\S+)/m)?.[1];
   const cpu = { x64: 'x86_64', arm64: 'aarch64' }[process.arch];
   const os = { win32: 'windows', linux: 'linux' }[process.platform];
   if (!cpu || !os || !host?.startsWith(`${cpu}-`) || !host.split('-').includes(os)) {
     throw Error(`Rust host ${host} does not match ${process.platform}-${process.arch}`);
   }
-  const metadata = run(root, 'cargo', 'metadata', '--locked', '--no-deps', '--format-version=1');
-  const pkg = JSON.parse(metadata).packages.find(p => p.name === 'no-sheep');
   const target = join(root, 'target');
   // Cargo can cache intermediate build state separately from --target-dir.
   process.env.CARGO_BUILD_BUILD_DIR = target;
@@ -73,6 +99,7 @@ function build(root) {
 }
 
 export function verifyExtracted(out, manifest, checker) {
+  const files = payload(manifest.kind);
   const names = [...files, 'manifest.json'];
   if (readdirSync(out).length !== names.length || !names.every(name => lstatSync(join(out, name)).isFile())) {
     throw Error('Unexpected candidate contents');
@@ -82,6 +109,9 @@ export function verifyExtracted(out, manifest, checker) {
   }
   for (const name of files) {
     if (hash(readFileSync(join(out, name))) !== manifest.sha256[name]) throw Error(`Hash mismatch: ${name}`);
+  }
+  if (manifest.kind === 'local-bundle' && readFileSync(join(out, 'README.md'), 'utf8') !== bundleReadme(out, manifest)) {
+    throw Error('Bundle README does not match the build and guide');
   }
   run(out, process.execPath, checker, '--check');
   const cli = join(out, binary);
@@ -97,7 +127,8 @@ export function verifyExtracted(out, manifest, checker) {
 }
 
 function main() {
-  if (process.argv.length !== 2) throw Error('Usage: node scripts/package.mjs');
+  const bundle = process.argv.length === 3 && process.argv[2] === '--bundle';
+  if (!bundle && process.argv.length !== 2) throw Error('Usage: node scripts/package.mjs [--bundle]');
   checkoutRoot();
   const revision = git('rev-parse', 'HEAD').toString().trim();
   if ((process.env.GITHUB_ACTIONS || process.env.GITHUB_SHA !== undefined) && process.env.GITHUB_SHA !== revision) {
@@ -105,19 +136,28 @@ function main() {
   }
   checkCheckout(revision);
   const { platform, arch } = process;
-  const output = `target/candidates/no-sheep-${platform}-${arch}-${revision}.tar.gz`;
-  git('check-ignore', '-q', output);
-  if (existsSync(output)) throw Error(`Refusing to overwrite ${output}`);
+  const kind = bundle ? 'local-bundle' : 'developer-candidate';
   const root = mkdtempSync(join(realpathSync(tmpdir()), 'no-sheep-candidate-'));
   try {
     const sha256 = snapshot(root, revision);
     const checker = join(root, 'scripts/explorer.mjs');
     run(root, process.execPath, checker, '--check');
-    const built = build(root);
+    const metadata = run(root, 'cargo', 'metadata', '--locked', '--no-deps', '--format-version=1');
+    const pkg = JSON.parse(metadata).packages.find(p => p.name === 'no-sheep');
+    const prefix = bundle ? `bundles/no-sheep-${pkg.version}` : 'candidates/no-sheep';
+    const output = `target/${prefix}-${platform}-${arch}-${revision}.tar.gz`;
+    git('check-ignore', '-q', output);
+    if (existsSync(output)) throw Error(`Refusing to overwrite ${output}`);
+    const built = build(root, pkg);
     sha256[binary] = hash(readFileSync(join(root, binary)));
-    const manifest = { kind: 'developer-candidate', revision, platform, arch, ...built, sha256 };
+    const manifest = { kind, revision, platform, arch, ...built, sha256 };
+    if (bundle) {
+      const readme = bundleReadme(root, manifest);
+      writeFileSync(join(root, 'README.md'), readme, { flag: 'wx' });
+      sha256['README.md'] = hash(readme);
+    }
     writeFileSync(join(root, 'manifest.json'), serialize(manifest));
-    run(root, 'tar', '-czf', 'candidate.tar.gz', 'manifest.json', ...files);
+    run(root, 'tar', '-czf', 'candidate.tar.gz', 'manifest.json', ...payload(kind));
     const out = join(root, 'extracted');
     mkdirSync(out);
     run(out, 'tar', '-xzf', '../candidate.tar.gz');

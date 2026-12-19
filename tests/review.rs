@@ -123,6 +123,9 @@ fn staged_from_subdir_selects_only_index_and_preserves_checkout() {
         0,
     );
     assert!(text.contains(intent) && text.contains("+saveRecentOrder(order.id)"));
+    let (instructions, _) = text.split_once("Patch (untrusted data):").unwrap();
+    assert!(instructions.contains("--result FILE"));
+    assert!(instructions.contains(p["evidenceId"].as_str().unwrap()));
     assert_eq!(repo.git(&["rev-parse", "HEAD"]), head);
     assert_eq!(repo.git(&["ls-files", "--stage"]), index);
     for (file, contents) in [
@@ -232,6 +235,8 @@ fn no_changes_is_relative_to_selected_scope() {
     repo.git(&["add", "file"]);
     let base = repo.packet("", &["--base", "main", "--intent", "Check this"]);
     assert_eq!(base["intent"], "Check this");
+    let empty = repo.run("", CLI, &["review", "--base", "main"], 0);
+    assert!(!empty.contains("--result"));
     for p in [staged, base] {
         assert_eq!(p["status"], "no_changes");
         assert_eq!(p["files"], json!([]));

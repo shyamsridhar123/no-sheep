@@ -34,7 +34,7 @@ For example, a request to display an order total calls for the existing money fo
 
 **Experimental — comparative effectiveness unverified.** The twelve rules are questions for review, not automatic findings. You can paste `no-sheep-agent.md` into a session on its own. The CLI, explorer and research files are optional.
 
-**Check the binary.** Use a trusted Git installation. Put the trusted executable on your PATH outside the project: `no-sheep` on Linux or `no-sheep.exe` on Windows. For a development archive, check the host, revision and file hashes in `manifest.json` before use. Compare `no-sheep --version` with the manifest. A version match does not authenticate a build.
+**Check the binary.** Use a trusted Git installation. Put the trusted executable on your PATH outside the project: `no-sheep` on Linux or `no-sheep.exe` on Windows. For a local bundle or development archive, check the host, revision and file hashes in `manifest.json` before use. Compare `no-sheep --version` with the manifest. A version match does not authenticate a build.
 
 **Enable one client.** In a trusted Git worktree, run these commands for Codex. For Claude Code, replace `codex` with `claude` throughout.
 
@@ -53,6 +53,29 @@ no-sheep review --staged --intent "Format the total without changing history" --
 ```
 
 This command works without `init` or a client and calls no model. Keep the packet private: it contains the staged patch. `no_changes` means the selection is empty. `pending_review` still needs a reviewer, even with exit 0. Use **Review only** to check the diff against the caller. Here, opening once and rendering twice should display the formatted total and produce **zero** history writes.
+
+**Return a decision.** Keep the original packet. Ask the reviewer for one UTF-8 JSON object (at most 1 MiB) with `version`, the packet’s exact `evidenceId`, `outcome` and the matching fields below. Save the reply in a private file outside the worktree. For example, if a caller is missing, replace the placeholder with the original ID and use the reviewer’s actual question:
+
+```json
+{"version":1,"evidenceId":"COPY_THE_ORIGINAL_ID","outcome":"ask","question":"Where is the formatter called when the order is opened?"}
+```
+
+| Outcome | Include only this payload |
+| --- | --- |
+| `ask` | `question` about a missing fact |
+| `keep` | `behavior` that would be lost |
+| `no_findings` | `reviewedScope` describing what was checked |
+| `findings` | A nonempty `findings` array, one object per fix |
+
+For each finding supply `path`, `side` (`old` or `new`), `line` (one-based integer on that side of the diff), `rule` (such as `NS01`), `requirement`, `precedent`, `cost`, `alternative`, `preserve` and `check`. Cite a changed line. Use nonblank strings except for the line number. Add `observed` only for a check actually run.
+
+Repeat the **same selection and intent** with `--result`, replacing the example path with your reply file:
+
+```sh
+no-sheep review --staged --intent "Format the total without changing history" --json --result "../reply.json"
+```
+
+The returned `status` should match the outcome. `ask` needs an answer. Inspect any proposed change and run the caller check yourself. Exit 0 is not approval. If the reply is stale, collect a fresh packet and review again. Never paste a new ID onto an old decision.
 
 **Undo.** Preview `no-sheep uninstall codex`, then run `no-sheep uninstall codex --apply` to remove the intact managed content. Check your original instructions and staged change. If the block was edited, stop and inspect it. The brief stays; remove it only if you created it, `verify` still matches and no client references it.
 

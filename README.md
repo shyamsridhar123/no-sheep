@@ -16,6 +16,12 @@
 
 The v0.1.0 CLI targets Linux and Windows. Run `cargo build --locked --release` in this checkout. Put `target/release/no-sheep` (`.exe` on Windows) on your PATH. Run `no-sheep --version` to check which version you are about to use, even outside Git. Use a trusted Git installation and worktree. Review works without `init`. Default review runs locally without a model. Only the explicit reviewer mode below sends the selected change to an external client. Neither mode stages changes or applies fixes.
 
+### Build a portable bundle
+
+From a clean checkout on Linux or Windows, run `npm run bundle` with Node 24, Git, tar and the pinned Rust toolchain. No site build or `npm ci` needed. Extract the printed archive outside your project and open its `README.md`. For the [local walkthrough](anti-slop-field-guide.md#client-setup), the recipient needs only the trusted CLI and Git. Collect a staged review, return a decision with `--result`, then remove the client integration without losing the change. No model is called by default.
+
+The archive is a local build, not a published release. Verify its origin before running the binary. See [bundle checks](CONTRIBUTING.md#pr-checks-and-development-packages).
+
 ### Enforce a PDD plan locally
 
 **Would the smaller change still work?** `no-sheep gate` checks measurements from your trusted test harness instead of assuming that passing tests justify every edit. To try the [working example](tests/workflow.test.mjs) in this checkout after `cargo build --locked --release`:
