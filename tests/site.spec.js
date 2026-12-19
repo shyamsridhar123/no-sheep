@@ -6,6 +6,7 @@ import {checkFilters, checkRule} from './rules.js';
 
 const brief = readFileSync('no-sheep-agent.md','utf8').replaceAll('\r\n','\n');
 const experimental = 'Experimental — comparative effectiveness unverified.';
+const release = 'https://github.com/shyamsridhar123/no-sheep/releases/tag/v0.1.0';
 const order = catalog.framework.rules.find(r => r.id === 'NS01');
 const proposal = ['showTotal(order.total)', ...order.before.split('\n')];
 
@@ -107,6 +108,7 @@ for (const width of [320, 1280]) {
       await expect(page.locator('#ns02')).toBeInViewport();
       for (const rule of catalog.framework.rules) await checkRule(page.locator('#'+rule.id.toLowerCase()),rule);
       await page.goto('./brief/#optional-client-setup');
+      await expect(page.getByRole('link',{name:'Download No-Sheep v0.1.0'})).toHaveAttribute('href',release);
       await expect(page.locator('#optional-client-setup')).toBeInViewport();
       await expect(page.locator('#brief')).toBeVisible();
       expect(await page.locator('#brief').inputValue()).toBe(brief);
@@ -410,6 +412,7 @@ test.describe('static reference',()=>{
     const root = new URL(baseURL).pathname;
     await page.goto('./');
     await expect(page.getByText(experimental, {exact:true})).toBeVisible();
+    await expect(page.getByRole('link',{name:'Download No-Sheep v0.1.0'})).toHaveAttribute('href',release);
     await page.getByRole('radio',{name:'Unclear'}).check();
     await expect(page.getByRole('heading',{name:'Ask who owns history'})).toBeVisible();
     await page.getByRole('radio',{name:'Track opens'}).check();

@@ -123,9 +123,9 @@ Apply the four questions in [the vision issue](https://github.com/shyamsridhar12
 - [x] Maintainer accepted [ADR-005](docs/adr/005-experimental-release.md) on December 18, 2026, for experimental v0.1.0 on Linux and Windows only. This supersedes ADR-003’s release exception, not its research protocol.
 - [x] Review public guidance for **Experimental — comparative effectiveness unverified** and remove unsupported claims.
 - [x] Obtain maintainer review of all twelve Hold rows for candidate-only use, harm, regressions and agreement across the catalog, brief, guide, CLI, site and offline explorer. Unresolved harm or regression blocks release.
-- [ ] Verify exceptions (#9) against those candidates. After candidate review, #9 and #11, verify both live clients and the fresh versioned user bundle (#12). Require the remaining [release gates](CHANGELOG.md#release-gates) and independent approval.
+- [x] Verified scoped exceptions (#9) against the reviewed candidates. Offline explorer drift and navigation checks passed (#11). Both live clients and the versioned bundles passed #12 on `be39b49`. The release owner cleared the [release gates](CHANGELOG.md#release-gates).
 
-**Evidence:** [Twelve-rule worksheet and named responsibilities](docs/release/0.1.0-readiness.md). Neither the interrupted comparison nor simulations satisfy [#7](#ns-301) or [#8](#ns-302). Both remain open for research after release. [Candidate checks](CHANGELOG.md#backlog-reconciliation) do not promote a rule.
+**Evidence:** [v0.1.0 release record](CHANGELOG.md#release-gates). For [PR #29](https://github.com/shyamsridhar123/no-sheep/pull/29) only, the maintainer authorized merging without the independent approval normally required by [change control](CONTRIBUTING.md#change-control--v010). [Twelve-rule worksheet and named responsibilities](docs/release/0.1.0-readiness.md). Neither the interrupted comparison nor simulations satisfy [#7](#ns-301) or [#8](#ns-302). Both remain open for research after release. [Candidate checks](CHANGELOG.md#backlog-reconciliation) do not promote a rule.
 
 **PDD proof:** Missing evidence is not zero failures. Verify the decision record against [the pilot](PILOT.md) and [release gates](CHANGELOG.md#release-gates); no automatic promotion.
 
@@ -409,7 +409,7 @@ A rule that generates more review work than it saves needs revision.
 
 ### NS-401 · P1 · [Support repository-specific exceptions](https://github.com/shyamsridhar123/no-sheep/issues/9)
 
-The [project note](anti-slop-field-guide.md#project-note) and [caller check](CHANGELOG.md#backlog-reconciliation) demonstrate candidate NS04 locally. This is not a CLI waiver. Release verification against the maintainer-reviewed set remains open under [NS-511](#ns-511).
+The [project note](anti-slop-field-guide.md#project-note) and [caller check](CHANGELOG.md#backlog-reconciliation) demonstrate candidate NS04 locally. This is not a CLI waiver. See the [v0.1.0 exception checks](docs/release/0.1.0-readiness.md#candidate-preflight) for the reviewed set.
 
 - [x] Define a short optional project note keyed by rule ID, affected paths, and a concrete reason.
 - [x] Document precedence with existing project instructions and show the default behavior when no note exists.
@@ -456,11 +456,11 @@ The standalone explorer embeds a copy of the catalog that can drift as rules cha
 
 ### NS-404 · P2 · [Publish installation examples and a release bundle](https://github.com/shyamsridhar123/no-sheep/issues/12)
 
-The [client instructions](README.md#optional-client-setup) and [development trials](CHANGELOG.md#developer-workflow-checkpoint) are available. Repeat both trials on the approved candidate; do not substitute a development archive for the bundle.
+The [client instructions](README.md#optional-client-setup) and [v0.1.0 release](https://github.com/shyamsridhar123/no-sheep/releases/tag/v0.1.0) are available. See the [release evidence](CHANGELOG.md#release-gates) for the live trials and bundle checks.
 
 - [x] Document enablement and removal for Codex and Claude Code using a single maintained instruction source.
-- [ ] Walk through a first change and a review in a clean checkout on each client.
-- [ ] Package the versioned guide, rules, agent instructions, examples, and explorer together with working relative links.
+- [x] Walk through a first change and a review in a clean checkout on each client.
+- [x] Package the versioned guide, rules, agent instructions, examples, and explorer together with working relative links.
 
 **Required PDD acceptance** ([#14](https://github.com/shyamsridhar123/no-sheep/issues/14), guided by [#13](https://github.com/shyamsridhar123/no-sheep/issues/13)) — Use the published instructions in a clean checkout. Demonstrate that the installed guidance requires PDD and distinguish required files from optional research material.
 
@@ -586,7 +586,7 @@ Checks here record local implementation, not sign-off. See [how to rehearse the 
 
 - [x] Preview the [Astro/Starlight build](#ns-406) at both the root and the `/no-sheep/` project path. Check navigation, search, assets, shared steps, rule anchors and portable downloads.
 - [x] Document [version, revision and rollback checks](CONTRIBUTING.md#github-pages--ns-605) for the release owner. Keep PRs and pushes review-only.
-- [ ] Verify the matching approved [bundle](#ns-404) before linking it, never a CI artifact or an old local ZIP. The brief must work without a bundle.
+- [x] Verify the matching approved [bundle](#ns-404) before linking it, never a CI artifact or an old local ZIP. The brief must work without a bundle.
 
 **Required PDD acceptance** ([NS-104](#ns-104)) — A root-only preview can hide a broken `/brief/` link under a project path. An unavailable bundle must not block copying the brief.
 
