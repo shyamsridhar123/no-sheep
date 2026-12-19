@@ -840,3 +840,33 @@ fn ns709_readable_decisions_and_pending_are_distinct() {
         }
     }
 }
+
+#[test]
+fn ns709_same_printable_paths_in_pending_and_decided_reviews() {
+    let repo = Repo::new();
+    let path = "reader's cafe\u{301} हिन्दी.rs";
+    repo.write(path, "showTotal(order.total)\n");
+    repo.write("AGENTS.md", "Display only\n");
+    repo.git(&["add", "-A"]);
+    let packet = repo.packet("", &STAGED);
+    let answer = decision(&packet, json!({"outcome":"ask", "question":"Which total?"}));
+    repo.write("reply.json", &answer.to_string());
+    let pending = repo.run("", CLI, &["review", "--staged", "--intent", FORMAT], 0);
+    let result = repo.run(
+        "",
+        CLI,
+        &[
+            "review",
+            "--staged",
+            "--intent",
+            FORMAT,
+            "--result",
+            "reply.json",
+        ],
+        0,
+    );
+    for text in [&pending, &result] {
+        assert!(text.contains(&format!("  {path}\n")), "{text}");
+    }
+    assert!(pending.contains(&format!("Instructions for {path}:")));
+}

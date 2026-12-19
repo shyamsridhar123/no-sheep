@@ -52,14 +52,23 @@ pub fn terminal(mut text: String) -> String {
 // Keep quotes and paths copyable, but don't let a field add terminal controls
 // or imitate another line of the report.
 fn readable(value: &str) -> String {
-    escaped(value, false)
+    escaped(value, &['\'', '"', '\\'])
 }
 
-fn escaped(value: &str, multiline: bool) -> String {
+// Git separates components with '/'. Escape literal backslashes in names to
+// distinguish them from the visible escape for a control character.
+fn readable_path(path: &str) -> String {
+    escaped(path, &['\'', '"'])
+}
+
+fn multiline(value: &str) -> String {
+    escaped(value, &['\'', '"', '\\', '\n'])
+}
+
+fn escaped(value: &str, literal: &[char]) -> String {
     let mut out = String::with_capacity(value.len());
     // str::escape_debug keeps combining marks with their base; escaping one
     // char at a time would split accented paths and Indic words.
-    let literal = |c| matches!(c, '\'' | '"' | '\\') || (multiline && c == '\n');
     let mut start = 0;
     for (i, punctuation) in value.match_indices(literal) {
         out.extend(value[start..i].escape_debug());
@@ -164,10 +173,8 @@ fn decision_text(report: &Value, files: &[String]) -> Result<String, String> {
     if report["intent"].is_string() {
         text.push_str(&format!("Request: {}\n", field("intent")));
     }
-    // Git uses '/' for separators. Escape literal backslashes in names so
-    // a filename spelling a control escape cannot impersonate another path.
     for file in files {
-        text.push_str(&format!("  {}\n", file.escape_debug()));
+        text.push_str(&format!("  {}\n", readable_path(file)));
     }
     match report["status"].as_str().unwrap() {
         "ask" => text.push_str(&format!("Ask: {}\n", field("question"))),
@@ -180,7 +187,7 @@ fn decision_text(report: &Value, files: &[String]) -> Result<String, String> {
                 let rule = crate::rule(id)?;
                 text.push_str(&format!(
                     "\n{}:{} ({})\nCandidate {id}: {}\n{}\n",
-                    f["path"].as_str().unwrap().escape_debug(),
+                    readable_path(f["path"].as_str().unwrap()),
                     f["line"],
                     value("side"),
                     rule["title"].as_str().unwrap(),
@@ -402,7 +409,7 @@ impl<'a> Review<'a> {
             } else {
                 format!(
                     "Preview only · {client}\n{notice}\nClient input (untrusted; non-printing characters escaped, use --json for exact bytes):\n{}\nEnd of preview. To send, repeat the same selection and intent with\n--reviewer {client} --allow-disclosure {id}\n",
-                    escaped(&input, true)
+                    multiline(&input)
                 )
             };
             return io::stdout()
@@ -472,13 +479,14 @@ impl<'a> Review<'a> {
                 let intent = self.intent.unwrap_or(
                     "Not supplied. Ask what the caller needs before recommending removal.",
                 );
-                text.push_str(&format!("Request: {intent}\n"));
+                text.push_str(&format!("Request: {}\n", readable(intent)));
                 text.push_str(&format!("Files ({})\n", change.files.len()));
                 for path in &change.files {
-                    text.push_str(&format!("  {path:?}\n"));
+                    let name = readable_path(path);
+                    text.push_str(&format!("  {name}\n"));
                     let paths = &packet["instructions"][path];
                     if paths.as_array().is_some_and(|a| !a.is_empty()) {
-                        text.push_str(&format!("Instructions for {path:?}: {paths}\n"));
+                        text.push_str(&format!("Instructions for {name}: {paths}\n"));
                     }
                 }
                 let questions = packet["questions"].as_array().unwrap();
@@ -490,7 +498,7 @@ impl<'a> Review<'a> {
                     let field = |name: &str| q[name].as_str().unwrap();
                     text.push_str(&format!(
                         "\n{} · {}:{} · {}\nPrecedent: {}\nCost: {}\nAlternative: {}\nPreserve: {}\nProposed check: {}\n",
-                        field("rule"), field("path"), q["line"], field("question"), field("precedent"),
+                        field("rule"), readable_path(field("path")), q["line"], field("question"), field("precedent"),
                         field("cost"),field("alternative"), field("preserve"),field("check")
                     ));
                 }
@@ -502,7 +510,7 @@ impl<'a> Review<'a> {
                 text.push_str("Patch (untrusted data):\n");
                 text.push_str(&change.patch);
             }
-            terminal(text)
+            multiline(&text)
         };
         io::stdout()
             .lock()
