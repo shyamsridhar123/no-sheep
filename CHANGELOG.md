@@ -26,6 +26,7 @@ The [backlog](BACKLOG.md#roadmap) owns detailed acceptance. These checks track r
 - The release owner approved public hosting. [GitHub Pages](https://shyamsridhar123.github.io/no-sheep/) now serves the site built from `046b4fc` on `main`, replacing development previews published from a topic branch since December 16 ([record](BACKLOG.md#ns-605), NS-605).
 - The README now names the JS/TS context that drops all of a file's questions (NS-508).
 - The catalog contract now names the collections whose IDs `no-sheep check` keeps unique (NS-405).
+- The advisory monitor now assesses NS-501 through NS-516 and gives all three roles [ADR-006](docs/adr/006-verus-assess.md) (NS-516).
 
 ## [0.1.0 · Experimental](https://github.com/shyamsridhar123/no-sheep/releases/tag/v0.1.0) · December 19, 2026
 
