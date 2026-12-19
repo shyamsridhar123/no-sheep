@@ -607,7 +607,7 @@ Checks here record local implementation, not sign-off. See [how to rehearse the 
 
 **Product test:** A developer keeps their editor, agent and Git workflow. They state the request, inspect a proposed change, decide what to keep, cut or ask about, and verify the decision before committing. The brief works without software installation. The CLI works locally without a model. A team can inspect the evidence without trusting a score.
 
-**Proposed work, not shipped behavior.** Follow [NS-104](#ns-104) throughout. Formal verification is required for the improvement claim below, not for every contribution. New architecture, verifier scope or distribution channels need a maintainer decision before implementation. This plan authorizes no proof run, pilot, disclosure, hosted enforcement or release.
+**Development queue, not a release record.** Checks below record implementation evidence only. Follow [NS-104](#ns-104) throughout. Formal verification is required for the improvement claim below, not for every contribution. New architecture, verifier scope or distribution channels need a maintainer decision before implementation. This plan authorizes no proof run, pilot, disclosure, hosted enforcement or release.
 
 **Proof objective:** A reviewer can replay a machine-checked argument that a specific No-Sheep recommendation strictly improved a patch under an independently specified contract. A passing test suite or a green gate is not that argument.
 
@@ -634,7 +634,7 @@ Checks here record local implementation, not sign-off. See [how to rehearse the 
 
 ### NS-703 · P0 · Machine-check a before/after improvement on real code
 
-**Depends on:** [NS-701](#ns-701) and a separately accepted proof scope beyond ADR-006. This is independent of whether NS-702 succeeds.
+**Depends on:** [NS-701](#ns-701) and a separately accepted proof scope beyond ADR-006 (see [proposed ADR-007](docs/adr/007-recommendation-proofs.md)). This is independent of whether NS-702 succeeds.
 
 - [ ] Start with the [order-history example](anti-slop-field-guide.md#review) as a control. For display only, prove the same formatted output and zero history writes for every allowed render sequence. Exhibit B’s unwanted write. Under the tracking contract, require exactly one write per open and none on re-render. Deleting every write must fail; missing intent calls for **Ask**.
 - [ ] To complete NS-703, prove one correctness improvement and one behavior-preserving cost improvement on pinned, non-demo implementations. Connect each theorem to the actual before/after executable bodies and caller contract. A proof of a model alone is not a proof of the implementation. Record any trusted libraries, bounds and excluded behavior.
@@ -657,15 +657,19 @@ Checks here record local implementation, not sign-off. See [how to rehearse the 
 
 ### NS-705 · P0 · Reach a useful decision in the first five minutes
 
-- [ ] Connect [README](README.md), [interactive example](#ns-601), [playbooks](#ns-602) and [Present](#ns-603). Let a new reader change the request, then choose **Implement**, **Review only** or a team walkthrough. Keep the brief copyable without a download, signup or code upload.
+- [x] Connect [README](README.md), [interactive example](#ns-601), [playbooks](#ns-602) and [Present](#ns-603). Let a new reader change the request, then choose **Implement**, **Review only** or a team walkthrough. Keep the brief copyable without a download, signup or code upload.
 - [ ] Complete the outstanding [NS-604 walkthrough](#ns-604). Record uncoached time to a correct keep, cut or question with a caller check, plus failures and blockers. Five minutes is a target, not a measured result. A click or copy is not success.
+
+**Evidence:** [Entry points](README.md#keep-the-last-line) lead to the existing [no-JavaScript playbooks and shared steps](tests/site.spec.js). These browser checks do not measure a new reader’s time.
 
 <a id="ns-706"></a>
 
 ### NS-706 · P0 · Install, verify, upgrade and remove in one supported path
 
-- [ ] Build on [NS-510](#ns-510). Provide a documented one-command install per supported platform, with a verified archive fallback. Check version, platform, provenance and digest before use. No Rust or Node prerequisite for a prebuilt CLI.
-- [ ] In a clean environment, verify the binary on PATH outside Git, upgrade and roll back. Reject a corrupt or wrong-platform archive without damaging an existing install. Uninstall without touching project instructions or user changes.
+- [x] Build on [NS-510](#ns-510). Provide a documented one-command install per supported platform, with a verified archive fallback. Check version, platform, provenance and digest before use. No Rust or Node prerequisite for a prebuilt CLI.
+- [x] In a clean environment, verify the binary on PATH outside Git, upgrade and roll back. Reject a corrupt or wrong-platform archive without damaging an existing install. Uninstall without touching project instructions or user changes.
+
+**Evidence:** [Installer](scripts/install.py) and [offline controls](tests/install_bundle.py). On Windows x64 the pinned public v0.1.0 CLI resolved on a temporary PATH outside Git and was removed. The fresh development bundle passed an upgrade from a fixture and rollback to it. This is not a two-release production upgrade. Both host jobs repeat the development check; only published pins are selectable by users.
 
 <a id="ns-707"></a>
 
@@ -674,6 +678,8 @@ Checks here record local implementation, not sign-off. See [how to rehearse the 
 - [ ] After NS-706, decide supported architectures, signing and distribution ownership. Evaluate Homebrew without advertising an unavailable formula. Build and smoke-test natively on every claimed architecture, including install, staged review, upgrade and removal.
 - [ ] Retain Linux and Windows coverage. An untested architecture is unsupported; do not relabel v0.1.0 or reuse its tag.
 
+**Decision requested:** Start with an arm64 archive on a native Apple Silicon host, signed and notarized by the release owner. Defer Intel until a native x64 run passes. Reuse the archive checks before considering a Homebrew tap: a formula adds a second package definition and needs an owner for checksums, upgrades and withdrawals. No macOS binary, signing identity or formula is approved here.
+
 <a id="ns-708"></a>
 
 ### NS-708 · P0 · Set up Codex or Claude Code without taking over the repo
@@ -681,20 +687,24 @@ Checks here record local implementation, not sign-off. See [how to rehearse the 
 - [ ] After NS-705–706, streamline [NS-505](#ns-505). Preview a single setup flow such as `no-sheep init --agent codex` or `--agent claude`. Show exactly what changes, require explicit application and verify which brief the client actually loads. Keep manual setup and review without initialization.
 - [ ] Rehearse both clients with authorized synthetic work. Preserve existing instructions through repeated setup, partial failure, upgrade and removal. Refuse ambiguous ownership. Confirm the agent follows nearby precedent, preserves named behavior and challenges a plausible mistake before editing.
 
+**Local progress:** [Combined setup tests](tests/install.rs) cover both clients, previews, ambiguous ownership, edited briefs, read-only instructions, repeated application and removal. A matching file does not prove that a live client loaded it. Fresh per-client authorization is still required.
+
 <a id="ns-709"></a>
 
 ### NS-709 · P0 · Make the terminal review understandable at a glance
 
-- [ ] Reuse [NS-502–504](#ns-502) and [NS-508](#ns-508). Let a proposed bare `no-sheep review` guide an interactive user to an explicit scope and intent. Never guess, stage files or prompt indefinitely in scripts. Preserve explicit staged/base modes, JSON and exit semantics.
-- [ ] Show intent, scope, changed files and exact locations. Separate local questions and pending packets from **Keep**, **Ask**, **No findings** and actionable findings returned by a reviewer. For a proposed cut, show the smaller edit, protected behavior, rule explanation and how to verify it. Distinguish proposed checks from observations.
-- [ ] Exercise an empty diff, a valid zero-finding review, incomplete context, stale evidence and a failed reviewer in a narrow, colorless terminal. Never show “review complete” for a pending packet or treat exit 0 as approval.
+- [x] Reuse [NS-502–504](#ns-502) and [NS-508](#ns-508). Let bare `no-sheep review` guide an interactive user to an explicit scope and intent. Never guess, stage files or prompt indefinitely in scripts. Preserve explicit staged/base modes, JSON and exit semantics.
+- [x] Show intent, scope, changed files and exact locations. Separate local questions and pending packets from **Keep**, **Ask**, **No findings** and actionable findings returned by a reviewer. For a proposed cut, show the smaller edit, protected behavior, rule explanation and how to verify it. Distinguish proposed checks from observations.
+- [x] Exercise an empty diff, a valid zero-finding review, incomplete context, stale evidence and a failed reviewer in a narrow, colorless terminal. Never show “review complete” for a pending packet or treat exit 0 as approval.
 
 <a id="ns-710"></a>
 
 ### NS-710 · P0 · Streamline reviewer consent and handoff
 
-- [ ] After NS-709, preview the exact patch and data leaving the machine, named client and potential cost. Bind explicit per-call consent to the inspected packet. Keep the [local file handoff](#ns-509) available. No implicit model, fallback, background calls or model use in CI.
-- [ ] Show that cancellation or a changed selection sends nothing. Reject a stale, malformed or interrupted reply without reporting a clean review or applying edits.
+- [x] After NS-709, preview the exact patch and data leaving the machine, named client and potential cost. Bind explicit per-call consent to the inspected packet. Keep the [local file handoff](#ns-509) available. No implicit model, fallback, background calls or model use in CI.
+- [x] Show that cancellation or a changed selection sends nothing. Reject a stale, malformed or interrupted reply without reporting a clean review or applying edits.
+
+**NS-709–710 evidence:** [Terminal and result checks](tests/review.rs), [plain 40-column environment and client doubles](tests/reviewer.rs). The staged prompt was exercised in a disposable worktree. Fake clients capture the exact previewed stdin and check changed selections, consent and failure behavior without disclosing code to a provider.
 
 <a id="ns-711"></a>
 
