@@ -19,6 +19,8 @@ The [backlog](BACKLOG.md#roadmap) owns detailed acceptance. These checks track r
 
 **Experimental — comparative effectiveness unverified.** The homepage and brief now link to the verified v0.1.0 release. The brief remains available without installing the CLI.
 
+- `main` now builds `0.2.0-dev`, so bundles built from this change on, including CI review bundles, say **Development build only.** instead of looking like the release. Builds of `21d1f3b` and `046b4fc` still report `0.1.0`. The published v0.1.0 archives are unchanged (#12).
+
 ## [0.1.0 · Experimental](https://github.com/shyamsridhar123/no-sheep/releases/tag/v0.1.0) · December 19, 2026
 
 **Experimental — comparative effectiveness unverified.** Linux and Windows only. Review staged changes or a base revision locally, return a decision with `--result`, and check trusted measurements with `gate`. The twelve rules remain prompts, not findings. The CLI can omit questions in ambiguous contexts, including private wrappers beside exports. Inspect the full patch.
