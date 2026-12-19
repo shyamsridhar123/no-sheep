@@ -563,3 +563,39 @@ fn ns710_preview_binds_the_client_and_the_exact_input_without_sending() {
         "claude\n"
     );
 }
+
+#[test]
+fn ns709_plain_terminal_does_not_turn_an_error_or_pending_packet_into_a_verdict() {
+    let repo = Repo::new();
+    let text = |args: &[&str], code| {
+        let output = repo
+            .command(CLI)
+            .env("COLUMNS", "40")
+            .env("TERM", "dumb")
+            .env("NO_COLOR", "1")
+            .args(["review", "--staged"])
+            .args(args)
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(code), "{output:?}");
+        if code != 0 {
+            assert!(output.stdout.is_empty() && !output.stderr.is_empty());
+        }
+        let stdout = String::from_utf8(output.stdout).unwrap();
+        assert!(!stdout.contains('\x1b') && !stdout.contains("review complete"));
+        stdout
+    };
+    assert!(text(&[], 0).contains("no_changes"));
+    repo.stage("display(order)\n", "repo/.git/index");
+    assert!(text(&[], 0).contains("Not supplied"));
+    assert!(text(&["--intent", INTENT], 0).contains("pending_review"));
+    let packet = repo.review(&["--intent", INTENT], None, 0);
+    fs::write(repo.0.join("repo/result.json"), reply(&packet)).unwrap();
+    let result = ["--intent", INTENT, "--result", "result.json"];
+    assert!(text(&result, 0).contains("No findings: order"));
+    repo.stage("changed\n", "repo/.git/index");
+    text(&result, 1);
+    assert!(!repo.0.join("calls").exists());
+    fs::write(repo.0.join("mode"), "nonzero").unwrap();
+    text(&approved("codex"), 1);
+}
