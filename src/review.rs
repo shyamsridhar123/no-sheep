@@ -118,20 +118,36 @@ pub fn guide(mut input: impl io::BufRead, mut out: impl Write) -> Result<Vec<OsS
     Ok(flags)
 }
 
+// Keep quotes and paths copyable, but don't let a field add terminal controls
+// or imitate another line of the report.
+fn readable(value: &str) -> String {
+    let mut out = String::with_capacity(value.len());
+    for c in value.chars() {
+        if c.is_ascii_graphic() || c == ' ' {
+            out.push(c);
+        } else {
+            out.extend(c.escape_debug());
+        }
+    }
+    out
+}
+
 fn decision_text(report: &Value, files: &[String]) -> String {
-    let field = |key: &str| {
-        report[key]
-            .as_str()
-            .unwrap_or_default()
-            .escape_debug()
-            .to_string()
-    };
+    let field = |key: &str| readable(report[key].as_str().unwrap());
     let mut text = format!(
-        "Reviewer response · evidence matched, not approval\nScope: {} · {} file(s)\nEvidence: {}\n",
+        "Reviewer response · evidence matched, not approval\nScope: {} · {} file(s)\n{} → {}\nEvidence: {}\n",
         field("scope"),
         files.len(),
+        field("from"),
+        field("to"),
         field("evidenceId")
     );
+    if let Some(base) = report["baseTip"].as_str() {
+        text.push_str(&format!("Base tip: {base}\n"));
+    }
+    if let Some(index) = report["indexFingerprint"].as_str() {
+        text.push_str(&format!("Index fingerprint: {index}\n"));
+    }
     if let Some(pr) = report.get("pullRequest") {
         text.push_str(&format!("PR #{pr}\n"));
     }
@@ -142,7 +158,7 @@ fn decision_text(report: &Value, files: &[String]) -> String {
         text.push_str(&format!("Request: {}\n", field("intent")));
     }
     for file in files {
-        text.push_str(&format!("  {file:?}\n"));
+        text.push_str(&format!("  {}\n", readable(file)));
     }
     match report["status"].as_str().unwrap() {
         "ask" => text.push_str(&format!("Ask: {}\n", field("question"))),
@@ -150,7 +166,7 @@ fn decision_text(report: &Value, files: &[String]) -> String {
         "no_findings" => text.push_str(&format!("No findings: {}\n", field("reviewedScope"))),
         "findings" => {
             for f in report["findings"].as_array().unwrap() {
-                let value = |key: &str| f[key].as_str().unwrap().escape_debug().to_string();
+                let value = |key: &str| readable(f[key].as_str().unwrap());
                 text.push_str(&format!(
                     "\n{}:{} ({}) · {}\n",
                     value("path"),

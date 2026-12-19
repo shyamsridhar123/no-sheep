@@ -633,6 +633,16 @@ fn ns504_base_accepts_deleted_lines_and_distinguishes_zero_findings_from_no_chan
     let report = repo.accept_result(&args, &decision(&packet, body));
     assert_eq!(report["findings"], json!([finding]));
 
+    let text = repo.run(
+        "",
+        CLI,
+        &[&["review"][..], &args, &["--result", "result.json"]].concat(),
+        0,
+    );
+    assert!(text.contains(&format!("Base tip: {base}")));
+    assert!(text.contains(&format!("{base} → {}", packet["to"].as_str().unwrap())));
+    assert!(!text.contains("Index fingerprint:"));
+
     let display = ["--base", &base, "--intent", FORMAT];
     let empty = ["--base", "HEAD", "--intent", FORMAT];
     let clean = json!({"outcome": "no_findings", "reviewedScope": "ui/order.ts render"});
@@ -762,11 +772,11 @@ fn ns709_readable_decisions_and_pending_are_distinct() {
     );
     let packet = repo.packet("", &STAGED);
     let mut finding = history_finding();
-    finding["observed"] = json!("Two writes");
+    finding["observed"] = json!(r#"Two writes to "C:\order.log""#);
     for (body, expected) in [
         (
-            json!({"outcome":"ask","question":"On open?"}),
-            "Ask: On open?",
+            json!({"outcome":"ask","question":"What's \"open\"?\n\x1b\u{202e}"}),
+            r#"Ask: What's "open"?\n\u{1b}\u{202e}"#,
         ),
         (
             json!({"outcome":"keep","behavior":"Track opens"}),
@@ -778,7 +788,7 @@ fn ns709_readable_decisions_and_pending_are_distinct() {
         ),
         (
             json!({"outcome":"findings","findings":[finding]}),
-            "Observed: Two writes",
+            r#"Observed: Two writes to "C:\order.log""#,
         ),
     ] {
         repo.write("decision.json", &decision(&packet, body).to_string());
@@ -802,6 +812,12 @@ fn ns709_readable_decisions_and_pending_are_distinct() {
                 && !text.contains('\x1b'),
             "{text}"
         );
+        assert!(text.contains(&format!("{} → index", packet["from"].as_str().unwrap())));
+        assert!(text.contains(&format!(
+            "Index fingerprint: {}",
+            packet["indexFingerprint"].as_str().unwrap()
+        )));
+        assert!(!text.contains("Base tip:"));
         if expected.starts_with("Observed") {
             for part in [
                 "ui/order.ts:3",
