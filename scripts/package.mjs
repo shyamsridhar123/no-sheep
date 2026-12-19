@@ -51,7 +51,7 @@ function snapshot(root, revision) {
   return sha256;
 }
 
-function bundleReadme(root, { version, revision, host }) {
+export function bundleReadme(root, { version, revision, host }) {
   const source = readFileSync(join(root, guide), 'utf8');
   const setup = source.match(/<a id="client-setup"><\/a>([\s\S]*?)<a id="prevent"><\/a>/)?.[1].trim();
   if (!setup?.includes('Experimental — comparative effectiveness unverified.') || !setup.includes('--result')) {

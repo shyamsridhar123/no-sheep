@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { treeEntry, verifyExtracted } from '../scripts/package.mjs';
+import { bundleReadme, treeEntry, verifyExtracted } from '../scripts/package.mjs';
 
 const script = resolve('scripts/package.mjs');
 const binary = process.platform === 'win32' ? 'no-sheep.exe' : 'no-sheep';
@@ -192,6 +192,13 @@ test('packages just HEAD blobs and a new locked host build; the extracted files 
   assert.throws(verify, /Hash mismatch: no-sheep/);
   writeFileSync(join(out, 'manifest.json'), JSON.stringify({ ...manifest, revision: 'other' }, null, 2) + '\n');
   assert.throws(verify, /manifest changed/);
+});
+
+test('bundle README distinguishes development and release versions regardless of HEAD', () => {
+  const build = { revision: 'a'.repeat(40), host: 'x86_64-unknown-linux-gnu' };
+  const warning = 'Development build only.';
+  assert.ok(bundleReadme('.', { ...build, version: '0.1.0-dev' }).includes(warning));
+  assert.ok(!bundleReadme('.', { ...build, version: '0.1.0' }).includes(warning));
 });
 
 test('versioned local bundle: extracted CLI completes a manual handoff and rejects a stale reply', t => {
