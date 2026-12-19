@@ -498,3 +498,68 @@ fn ns509_pinned_consent_is_checked_before_launch() {
     args[5] = current["evidenceId"].as_str().unwrap();
     assert_eq!(repo.review(&args, None, 0)["status"], "ask");
 }
+
+#[test]
+fn ns710_preview_binds_the_client_and_the_exact_input_without_sending() {
+    let repo = Repo::staged();
+    let preview = repo.review(
+        &["--intent", INTENT, "--preview-reviewer", "codex"],
+        None,
+        0,
+    );
+    assert_eq!(preview["status"], "preview_only");
+    assert_eq!(preview["reviewer"], "codex");
+    assert!(preview["notice"].as_str().unwrap().contains("charge"));
+    let pin = preview["disclosureId"].as_str().unwrap();
+    let send = |client, code| {
+        repo.review(
+            &["--intent", INTENT, "--reviewer", client, ALLOW, pin],
+            None,
+            code,
+        )
+    };
+    send("claude", 1);
+    repo.review(
+        &[
+            "--intent",
+            INTENT,
+            "--preview-reviewer",
+            "codex",
+            "--reviewer",
+            "claude",
+            ALLOW,
+            "current",
+        ],
+        None,
+        2,
+    );
+    repo.stage("other\n", "repo/.git/index");
+    send("codex", 1);
+    assert!(!repo.0.join("calls").exists());
+    let fresh = repo.review(
+        &["--intent", INTENT, "--preview-reviewer", "claude"],
+        None,
+        0,
+    );
+    let result = repo.review(
+        &[
+            "--intent",
+            INTENT,
+            "--reviewer",
+            "claude",
+            ALLOW,
+            fresh["disclosureId"].as_str().unwrap(),
+        ],
+        None,
+        0,
+    );
+    assert_eq!(result["status"], "ask");
+    assert_eq!(
+        fs::read_to_string(repo.0.join("input")).unwrap(),
+        fresh["input"]
+    );
+    assert_eq!(
+        fs::read_to_string(repo.0.join("calls")).unwrap(),
+        "claude\n"
+    );
+}

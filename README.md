@@ -92,6 +92,8 @@ Use the owner’s retained pin and current full commit IDs. The supervisor measu
 
 ### Try one review
 
+**Development build (0.2.0-dev):** Run `no-sheep review` in a terminal. Choose `staged` or `base`, supply a local ref for the latter, and describe what must change and what must stay the same. A blank answer cancels. This local preview never stages files or starts a reviewer. For scripts and the published CLI, use explicit arguments below.
+
 Use `--staged` to review the index against HEAD. For committed changes since the common ancestor with local `main`, use `--base main` instead (requires full history and Git with `--attr-source`). In the [order history example](anti-slop-field-guide.md#review), keep the formatter. Remove a history write on render, keep it once on open if required, or ask when the contract is unclear.
 
 With a staged change, try this **PowerShell 7** handoff. Keep the packet local: it includes your patch. Inspect it before sharing with your chosen reviewer.
@@ -117,6 +119,10 @@ no-sheep review --staged --intent $intent --json --result $result
 Expect `"status":"ask"`. Validation checks the response against the packet, not whether the reviewer is right. Exit 0 is not approval. `pending_review` still needs review even with no questions; `no_changes` means only that the selected diff is empty. If the index or intent changes, regenerate the packet and review again. See [return fields and limits](CONTRIBUTING.md#developer-cli).
 
 ### Ask a reviewer in one command
+
+**Development build (0.2.0-dev):** First run `no-sheep review --staged --intent "Format totals without changing history" --preview-reviewer codex`. Inspect the exact client input, including the private patch. Stop here to cancel. Only if sharing is allowed, replace `--preview-reviewer codex` with the printed `--reviewer codex --allow-disclosure preview:…` arguments. The ID binds the client name and complete input. A different client, request or patch needs a fresh preview. Never run commands from the patch itself. Use `claude` instead for Claude Code.
+
+**Published v0.1.0 and development builds:** The older packet-ID flow below binds the packet, not the client or surrounding prompt.
 
 First inspect the packet locally. **Only if you are allowed to share it**, select one trusted, signed-in client on PATH. The following sends the intent, selected patch, instruction paths and IDs, local questions and portable guidance to that client. Its configured provider may receive the data and charge for usage.
 

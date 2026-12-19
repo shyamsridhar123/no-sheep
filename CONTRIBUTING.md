@@ -8,6 +8,8 @@ The [eight-stage PDD mandate](BACKLOG.md#ns-104) applies to every change. See [A
 
 ### Select evidence · NS-502–503
 
+In 0.2.0-dev, bare `review` prompts for staged or base scope and intent only if stdin, stdout and stderr are terminals outside CI. It never selects a reviewer. Redirected and CI calls still require explicit flags (usage exit 2). Terminal decisions name the reviewed files and separate proposed checks from observations. Use `--json` for the full machine-readable record.
+
 Choose exactly one scope. Git runs without fetching, replacement objects, external diff or text conversion. Renames appear as deletion plus addition.
 
 - `review --staged` compares HEAD (empty tree before the first commit) to the index. It uses index attributes and needs a temporary directory outside the repository. If set, `GIT_INDEX_FILE` must be absolute. The CLI rejects index drift detected between the start and end of collection. This is not an atomic snapshot; avoid concurrent staging.
@@ -24,6 +26,8 @@ Use `--json` for literal patch data; terminal text filters control characters ex
 Additional JS/TS questions: NS07 checks an added catch that only rethrows the same binding around one unchanged call. NS09 checks an added `//` comment that literally repeats the next unchanged call. Error translation and explanatory prose are controls. Both are limited to simple calls, 160-byte snippets and 32 additional questions combined. Required notices, cleanup and supported interfaces override apparent redundancy. A missing question is not a pass.
 
 ### Explicit reviewer · NS-509
+
+**Development preview (NS-710).** Use `--preview-reviewer codex` or `--preview-reviewer claude` with an explicit scope and intent, without `--result`, `--reviewer` or consent. No client launches. With `--json`, a nonempty selection returns `status: preview_only`, `reviewer`, `notice`, the exact stdin string `input` and a `disclosureId` prefixed with `preview:`. Empty selections return the existing `no_changes` packet. Keep the preview private. To consent once, supply the same scope and intent with `--reviewer NAME --allow-disclosure DISCLOSURE_ID`. The ID covers the client name, portable brief, contract and packet, not the executable, provider or local PR label. It is a content check, not an expiring credential. Review the executable and account separately. The following older forms remain supported.
 
 Use `--reviewer codex` or `--reviewer claude` with `--intent` and `--allow-disclosure <evidenceId>` **instead of** `--result`. The inspected ID must match before launch. The literal `current` authorizes the current selection without prior ID matching; it does not pin an earlier preview. This opt-in is for authorized local use on a trusted machine. Inspect `--json` first: the packet includes source and may contain private data. The child receives the evidence packet (minus the PR label), bundled portable instructions and response contract via stdin, not a request to read your worktree. It sees instruction paths and Git identities, not their file contents unless included in the patch. If the reviewer needs additional context, use a manual handoff.
 

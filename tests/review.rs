@@ -750,3 +750,69 @@ fn ns504_rejects_malformed_contradictory_or_unsupported_decisions() {
         reject(json!([finding]));
     }
 }
+
+#[test]
+fn ns709_readable_decisions_and_pending_are_distinct() {
+    let repo = staged_order();
+    let pending = repo.run("", CLI, &["review", "--staged", "--intent", FORMAT], 0);
+    assert!(
+        pending.contains("pending_review")
+            && pending.contains("Files (1)")
+            && !pending.contains("Reviewer response")
+    );
+    let packet = repo.packet("", &STAGED);
+    let mut finding = history_finding();
+    finding["observed"] = json!("Two writes");
+    for (body, expected) in [
+        (
+            json!({"outcome":"ask","question":"On open?"}),
+            "Ask: On open?",
+        ),
+        (
+            json!({"outcome":"keep","behavior":"Track opens"}),
+            "Keep: Track opens",
+        ),
+        (
+            json!({"outcome":"no_findings","reviewedScope":"Display"}),
+            "No findings: Display",
+        ),
+        (
+            json!({"outcome":"findings","findings":[finding]}),
+            "Observed: Two writes",
+        ),
+    ] {
+        repo.write("decision.json", &decision(&packet, body).to_string());
+        let text = repo.run(
+            "",
+            CLI,
+            &[
+                "review",
+                "--staged",
+                "--intent",
+                FORMAT,
+                "--result",
+                "decision.json",
+            ],
+            0,
+        );
+        assert!(
+            text.contains(expected)
+                && text.contains(FORMAT)
+                && text.contains("not approval")
+                && !text.contains('\x1b'),
+            "{text}"
+        );
+        if expected.starts_with("Observed") {
+            for part in [
+                "ui/order.ts:3",
+                "NS01",
+                "Remove saveRecentOrder",
+                "Keep the formatted total",
+                "Proposed check:",
+                "no-sheep explain NS01",
+            ] {
+                assert!(text.contains(part), "{text}");
+            }
+        }
+    }
+}
