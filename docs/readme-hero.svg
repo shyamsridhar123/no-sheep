@@ -99,7 +99,7 @@
     <text id="tagline" x="33" y="129" font-family="Arial, sans-serif" font-size="15" font-weight="bold" fill="#f4fff6">Catch the code you didn’t ask for.</text>
     <g transform="translate(448 154)">
       <g id="run">
-        <ellipse id="shadow" rx="22" ry="2" opacity=".25" fill="#071925"/>
+        <ellipse id="shadow" rx="22" ry="2" transform="scale(.5 1)" opacity=".25" fill="#071925"/>
         <g id="hop" transform="translate(0 -54)">
           <g id="face">
             <g transform="scale(1.35) translate(-48 -40)" clip-path="url(#cell)">
