@@ -210,3 +210,7 @@ npm run preview
 ```
 
 Open `http://127.0.0.1:4387/`. Choose **Try it on a change** for the three playbooks or **Present** for the [team walkthrough](CONTRIBUTING.md#documentation--ns-406). For independent architecture, verification and release assessments, see the [optional local monitor](CONTRIBUTING.md#independent-monitoring-pipeline). It uses model quota and cannot approve a release.
+
+## License
+
+No-Sheep is licensed under the [Apache License 2.0](LICENSE). Bundles and site builds from revisions that contain this file include it; the v0.1.0 archives predate it. The site's [Geist font](public/fonts/OFL.txt) ships under the SIL Open Font License 1.1.

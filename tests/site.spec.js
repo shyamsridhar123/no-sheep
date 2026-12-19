@@ -118,7 +118,7 @@ for (const width of [320, 1280]) {
       await expect(page.locator('main')).toContainText('--result "../reply.json"');
       await expect(page.locator('main')).toContainText('no-sheep uninstall codex');
       await expect(page.locator('main')).toContainText('Claude Code');
-      for (const file of ['no-sheep-agent.md','anti-slop-explorer.html','anti-slop-catalog.json']) {
+      for (const file of ['no-sheep-agent.md','anti-slop-explorer.html','anti-slop-catalog.json','LICENSE']) {
         const response = await page.request.get(file);
         expect((await response.body()).equals(readFileSync(file)),file).toBe(true);
       }
