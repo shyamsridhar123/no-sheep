@@ -197,7 +197,8 @@ test('packages just HEAD blobs and a new locked host build; the extracted files 
 test('versioned local bundle: extracted CLI completes a manual handoff and rejects a stale reply', t => {
   const { dir, cwd, env, revision, archive, pack } = fixture(t);
   pack({}, /Usage/, '--bundle', '0.1.0'); // No caller-supplied version.
-  const path = pack({}, null, '--bundle');
+  pack({ GITHUB_ACTIONS: 'true', GITHUB_SHA: revision.slice(0, -1) }, /GITHUB_SHA/, '--bundle');
+  const path = pack({ GITHUB_ACTIONS: 'true', GITHUB_SHA: revision }, null, '--bundle');
   assert.ok(!existsSync(archive));
   const version = JSON.parse(execFileSync('cargo', ['metadata', '--locked', '--no-deps', '--format-version=1'], { cwd })).packages[0].version;
   assert.equal(path, `target/bundles/no-sheep-${version}-${process.platform}-${process.arch}-${revision}.tar.gz`);
@@ -216,6 +217,10 @@ test('versioned local bundle: extracted CLI completes a manual handoff and rejec
   const start = read('README.md').toString();
   const setup = read('anti-slop-field-guide.md').toString().split('<a id="client-setup"></a>')[1].split('<a id="prevent"></a>')[0].trim();
   assert.ok(start.includes(setup));
+  assert.ok(start.includes(`Built from \`${revision}\`.`));
+  assert.equal(start.includes('Development build only.'), version.endsWith('-dev'));
+  assert.ok(start.includes('archive SHA-256'));
+  assert.doesNotMatch(start, /Not a published release/i);
   for (const value of [revision, version, manifest.host, 'Experimental — comparative effectiveness unverified.', '--result', 'uninstall codex --apply']) {
     assert.ok(start.includes(value), value);
   }

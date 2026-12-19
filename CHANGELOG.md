@@ -19,6 +19,7 @@ The [backlog](BACKLOG.md#roadmap) owns detailed acceptance. These checks track r
 
 **Experimental — comparative effectiveness unverified.** Target: v0.1.0 on Linux and Windows. Development build only; no tag or published bundle.
 
+- Linux and Windows verification now retains versioned bundles separately from developer archives. The bundled README identifies the source revision without claiming publication status. No release or tag is created by CI (NS-404).
 - `npm run bundle` builds a [versioned local archive](README.md#build-a-portable-bundle) with instructions for returning an offline review decision and undoing setup. A nonempty text review now points to `--result FILE`. The JSON evidence contract and development archive format are unchanged. Live-client release verification remains open (NS-404, NS-504).
 - The standalone brief, CLI rule explanations, documentation, shared presentation steps and launch preview now carry the experimental warning (NS-511). For an existing brief, follow the [upgrade steps](CONTRIBUTING.md#client-setup-and-proof--ns-505); `init` never overwrites it.
 - The site now builds the pasture backgrounds and jumping sheep from SVG sources. The same PNG URLs and pixel dimensions work at the root and under the Pages project path, without excluding binary changes from PR evidence (NS-507, NS-601).
