@@ -49,6 +49,36 @@ pub fn terminal(mut text: String) -> String {
     text
 }
 
+// Keep quotes and paths copyable, but don't let a field add terminal controls
+// or imitate another line of the report.
+fn readable(value: &str) -> String {
+    escaped(value, &['\'', '"', '\\'])
+}
+
+// Git separates components with '/'. Escape literal backslashes in names to
+// distinguish them from the visible escape for a control character.
+fn readable_path(path: &str) -> String {
+    escaped(path, &['\'', '"'])
+}
+
+fn multiline(value: &str) -> String {
+    escaped(value, &['\'', '"', '\\', '\n', '\t'])
+}
+
+fn escaped(value: &str, literal: &[char]) -> String {
+    let mut out = String::with_capacity(value.len());
+    // str::escape_debug keeps combining marks with their base; escaping one
+    // char at a time would split accented paths and Indic words.
+    let mut start = 0;
+    for (i, punctuation) in value.match_indices(literal) {
+        out.extend(value[start..i].escape_debug());
+        out.push_str(punctuation);
+        start = i + punctuation.len();
+    }
+    out.extend(value[start..].escape_debug());
+    out
+}
+
 #[derive(serde::Deserialize)]
 struct Event {
     number: u64,
@@ -92,6 +122,98 @@ pub struct Snapshot {
     fingerprint: Option<String>,
 }
 
+// Only bare, interactive review uses this path. Parse the answers with the same
+// argument validation as an explicit local selection, never as shell input.
+pub fn guide(mut input: impl io::BufRead, mut out: impl Write) -> Result<Vec<OsString>, String> {
+    let mut ask = |prompt: &str| -> Result<String, String> {
+        write!(out, "{prompt}")
+            .and_then(|_| out.flush())
+            .map_err(|e| e.to_string())?;
+        let mut value = String::new();
+        input.read_line(&mut value).map_err(|e| e.to_string())?;
+        let value = value.trim();
+        if value.is_empty() {
+            return Err("Review cancelled. Nothing sent.".into());
+        }
+        Ok(value.to_owned())
+    };
+    let mut flags: Vec<OsString> =
+        match ask("Review locally: staged or base? (blank cancels) ")?.as_str() {
+            "staged" => vec!["--staged".into()],
+            "base" => vec!["--base".into(), ask("Local base ref: ")?.into()],
+            _ => return Err("Choose staged or base. Nothing sent.".into()),
+        };
+    flags.push("--intent".into());
+    flags.push(ask("What should change and what must stay the same? ")?.into());
+    Ok(flags)
+}
+
+fn decision_text(report: &Value, files: &[String]) -> Result<String, String> {
+    let field = |key: &str| readable(report[key].as_str().unwrap());
+    let mut text = format!(
+        "Reviewer response · evidence matched, not approval\nScope: {} · {} file(s)\n{} → {}\nEvidence: {}\n",
+        field("scope"),
+        files.len(),
+        field("from"),
+        field("to"),
+        field("evidenceId")
+    );
+    if let Some(base) = report["baseTip"].as_str() {
+        text.push_str(&format!("Base tip: {base}\n"));
+    }
+    if let Some(index) = report["indexFingerprint"].as_str() {
+        text.push_str(&format!("Index fingerprint: {index}\n"));
+    }
+    if let Some(pr) = report.get("pullRequest") {
+        text.push_str(&format!("PR #{pr}\n"));
+    }
+    if report["reviewer"].is_string() {
+        text.push_str(&format!("Reviewer: {}\n", field("reviewer")));
+    }
+    if report["intent"].is_string() {
+        text.push_str(&format!("Request: {}\n", field("intent")));
+    }
+    for file in files {
+        text.push_str(&format!("  {}\n", readable_path(file)));
+    }
+    match report["status"].as_str().unwrap() {
+        "ask" => text.push_str(&format!("Ask: {}\n", field("question"))),
+        "keep" => text.push_str(&format!("Keep: {}\n", field("behavior"))),
+        "no_findings" => text.push_str(&format!("No findings: {}\n", field("reviewedScope"))),
+        "findings" => {
+            for f in report["findings"].as_array().unwrap() {
+                let value = |key: &str| readable(f[key].as_str().unwrap());
+                let id = f["rule"].as_str().unwrap();
+                let rule = crate::rule(id)?;
+                text.push_str(&format!(
+                    "\n{}:{} ({})\nCandidate {id}: {}\n{}\n",
+                    readable_path(f["path"].as_str().unwrap()),
+                    f["line"],
+                    value("side"),
+                    rule["title"].as_str().unwrap(),
+                    rule["symptom"].as_str().unwrap()
+                ));
+                for (label, key) in [
+                    ("Requirement", "requirement"),
+                    ("Precedent", "precedent"),
+                    ("Cost", "cost"),
+                    ("Alternative", "alternative"),
+                    ("Preserve", "preserve"),
+                    ("Proposed check", "check"),
+                    ("Observed", "observed"),
+                ] {
+                    if f.get(key).is_some() {
+                        text.push_str(&format!("{label}: {}\n", value(key)));
+                    }
+                }
+                text.push_str(&format!("Details: no-sheep explain {id}\n"));
+            }
+        }
+        _ => unreachable!("validated decision"),
+    }
+    Ok(text)
+}
+
 pub struct Review<'a> {
     base: Option<&'a str>,
     intent: Option<&'a str>,
@@ -99,6 +221,7 @@ pub struct Review<'a> {
     result: Option<&'a Path>,
     event: Option<&'a Path>,
     reviewer: Option<(&'a str, &'a str)>,
+    preview: Option<&'a str>,
 }
 
 impl<'a> Review<'a> {
@@ -111,6 +234,7 @@ impl<'a> Review<'a> {
         let mut json = false;
         let mut result = None;
         let mut reviewer = None;
+        let mut preview = None;
         let mut consent = None;
         let mut plan = None;
         let mut pin = None;
@@ -136,6 +260,10 @@ impl<'a> Review<'a> {
                 "--allow-disclosure" if !gated && consent.is_none() => {
                     consent = Some(value(args.next()?)?)
                 }
+                "--preview-reviewer" if !gated && preview.is_none() => {
+                    preview =
+                        Some(value(args.next()?).filter(|s| matches!(*s, "codex" | "claude"))?)
+                }
                 "--reviewer" if !gated && reviewer.is_none() => {
                     reviewer =
                         Some(value(args.next()?).filter(|s| matches!(*s, "codex" | "claude"))?)
@@ -144,7 +272,8 @@ impl<'a> Review<'a> {
                 _ => return None,
             }
         }
-        if consent.is_some() != reviewer.is_some()
+        if preview.is_some() && (intent.is_none() || result.is_some() || reviewer.is_some())
+            || consent.is_some() != reviewer.is_some()
             || (consent.is_some() && (result.is_some() || intent.is_none()))
         {
             return None;
@@ -168,6 +297,7 @@ impl<'a> Review<'a> {
         Some((
             Self {
                 reviewer: reviewer.zip(consent),
+                preview,
                 event,
                 base,
                 intent,
@@ -238,7 +368,7 @@ impl<'a> Review<'a> {
             "pending_review"
         };
         let questions =
-            crate::signal::questions(&change.files, &change.patch, &crate::catalog()?, gated)?;
+            crate::signal::questions(&change.files, &change.patch, crate::catalog()?, gated)?;
         let mut packet = json!({
             "version":1,"catalogId":crate::blob_id(crate::CATALOG)?,
             "status":status, "scope":scope, "intent":plan_intent.or(self.intent),
@@ -264,16 +394,44 @@ impl<'a> Review<'a> {
         let mut response = self.read_result()?;
         let (mut packet, change, selected) = self.collect(None)?;
         let empty = change.files.is_empty();
+        if let Some(client) = self.preview
+            && !empty
+        {
+            let input = crate::reviewer::input(&packet)?;
+            let id = crate::reviewer::disclosure_id(client, &input)?;
+            self.recheck(&selected)?;
+            let notice = "Nothing sent. The configured provider may receive this input and charge for usage.";
+            let preview = if self.json {
+                format!(
+                    "{}\n",
+                    json!({"status":"preview_only","reviewer":client,"disclosureId":id,"input":input,"notice":notice})
+                )
+            } else {
+                format!(
+                    "Preview only · {client}\n{notice}\nClient input (untrusted; tabs and newlines preserved, other controls escaped; use --json for exact bytes):\n{}\nEnd of preview. To send, repeat the same selection and intent with\n--reviewer {client} --allow-disclosure {id}\n",
+                    multiline(&input)
+                )
+            };
+            return io::stdout()
+                .lock()
+                .write_all(preview.as_bytes())
+                .map_err(|e| e.to_string());
+        }
         if let Some((client, consent)) = self.reviewer
             && !empty
         {
-            if consent != "current" && packet["evidenceId"] != consent {
+            let input = crate::reviewer::input(&packet)?;
+            if consent != "current"
+                && packet["evidenceId"] != consent
+                && consent != crate::reviewer::disclosure_id(client, &input)?
+            {
                 return Err(
                     "disclosure ID does not match the current packet; inspect again before sending"
                         .into(),
                 );
             }
-            let bytes = crate::reviewer::request(client, &packet)?;
+            self.recheck(&selected)?;
+            let bytes = crate::reviewer::request(client, input)?;
             // The selected refs, instructions, or index can move while a client runs.
             let (current, _, now) = self.collect(None)?;
             if current != packet || now.pr != selected.pr {
@@ -299,7 +457,7 @@ impl<'a> Review<'a> {
             if self.json {
                 format!("{report}\n")
             } else {
-                format!("Reviewer response · evidence matched, not approval\n{report:#}\n")
+                decision_text(&report, &change.files)?
             }
         } else if self.json {
             format!("{packet}\n")
@@ -321,34 +479,108 @@ impl<'a> Review<'a> {
                 let intent = self.intent.unwrap_or(
                     "Not supplied. Ask what the caller needs before recommending removal.",
                 );
-                text.push_str(&format!("Request: {intent}\n"));
+                text.push_str(&format!("Request: {}\n", readable(intent)));
+                text.push_str(&format!("Files ({})\n", change.files.len()));
                 for path in &change.files {
+                    let name = readable_path(path);
+                    text.push_str(&format!("  {name}\n"));
                     let paths = &packet["instructions"][path];
                     if paths.as_array().is_some_and(|a| !a.is_empty()) {
-                        text.push_str(&format!("Instructions for {path:?}: {paths}\n"));
+                        text.push_str(&format!("Instructions for {name}: {paths}\n"));
                     }
                 }
-                for q in packet["questions"].as_array().unwrap() {
+                let questions = packet["questions"].as_array().unwrap();
+                text.push_str(&format!(
+                    "Local questions ({}) · pending, not a verdict\n",
+                    questions.len()
+                ));
+                for q in questions {
                     let field = |name: &str| q[name].as_str().unwrap();
+                    // Local signals prefix the citation with the exact Git path.
+                    // Escape that prefix like the heading, not the cited code.
+                    let path = field("path");
+                    let name = readable_path(path);
+                    let citation = field("precedent")
+                        .strip_prefix(path)
+                        .ok_or("local precedent does not match its path")?;
                     text.push_str(&format!(
-                        "\n{} · {}:{} · {}\nPrecedent: {}\nCost: {}\nAlternative: {}\nPreserve: {}\nProposed check: {}\n",
-                        field("rule"), field("path"), q["line"], field("question"), field("precedent"),
+                        "\n{} · {name}:{} · {}\nPrecedent: {name}{citation}\nCost: {}\nAlternative: {}\nPreserve: {}\nProposed check: {}\n",
+                        field("rule"), q["line"], field("question"),
                         field("cost"),field("alternative"), field("preserve"),field("check")
                     ));
                 }
                 text.push_str(HANDOFF);
-                text.push_str(
-                    "\nTo validate a reviewer reply, repeat this command with --result FILE. \
-                     Use the original evidence ID. If the selection or intent changes, review again.\n",
-                );
+                text.push_str("\nTo validate a reviewer reply, repeat the same explicit scope with --result FILE. ");
+                text.push_str(if self.intent.is_some() {
+                    "Repeat the original --intent exactly. "
+                } else {
+                    "For an Ask response, omit --intent again. Other decisions require a new review with intent. "
+                });
+                text.push_str("Use the original evidence ID. If the selection or intent changes, review again.\n");
                 text.push_str("Patch (untrusted data):\n");
                 text.push_str(&change.patch);
             }
-            terminal(text)
+            multiline(&text)
         };
         io::stdout()
             .lock()
             .write_all(text.as_bytes())
             .map_err(|e| e.to_string())
+    }
+}
+
+#[test]
+fn guided_review_never_guesses_or_adds_reviewer_flags() {
+    for (input, expected) in [
+        (
+            "staged\nKeep café totals\n",
+            vec!["--staged", "--intent", "Keep café totals"],
+        ),
+        (
+            "base\nmain\nKeep orders\n",
+            vec!["--base", "main", "--intent", "Keep orders"],
+        ),
+    ] {
+        let args = guide(input.as_bytes(), io::sink()).unwrap();
+        assert_eq!(args, expected);
+        let (review, gate) = Review::parse(&args, false).unwrap();
+        assert!(review.reviewer.is_none() && review.preview.is_none() && gate.is_none());
+    }
+    for input in [
+        "",
+        "\n",
+        "unknown\n",
+        "base\n \n",
+        "staged\n",
+        "staged\n \n",
+    ] {
+        assert!(guide(input.as_bytes(), io::sink()).is_err());
+    }
+    let args = guide(&b"base\n--reviewer\nintent\n"[..], io::sink()).unwrap();
+    assert!(Review::parse(&args, false).is_none());
+}
+
+#[test]
+fn readable_git_paths_distinguish_literal_escapes_from_controls() {
+    let paths = [
+        "cafe\u{301}.rs",
+        "हिन्दी.rs",
+        "left\u{202e}right.rs",
+        r"left\u{202e}right.rs",
+    ];
+    let report = json!({
+        "scope":"base", "from":"base", "to":"head", "evidenceId":"id", "status":"findings",
+        "findings":paths.map(|path| json!({"path":path,"side":"new","line":1,"rule":"NS01"}))
+    });
+    let text = decision_text(&report, &paths.map(String::from)).unwrap();
+    assert!(!text.contains('\u{202e}'));
+    for name in [
+        paths[0],
+        paths[1],
+        r"left\u{202e}right.rs",
+        r"left\\u{202e}right.rs",
+    ] {
+        assert!(text.contains(&format!("  {name}\n")), "{text}");
+        assert!(text.contains(&format!("\n{name}:1 (new)\n")), "{text}");
     }
 }

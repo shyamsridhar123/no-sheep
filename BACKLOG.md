@@ -1,5 +1,7 @@
 # No-Sheep backlog
 
+**Next · [v0.2.0](#v020):** Review a real change inside the developer’s existing workflow. Show what a smaller patch preserves and prove exactly where it improves on the original.
+
 **v0.1.0 product test:** In an existing Git repo, a developer can enable No-Sheep, make an agent-assisted change, and get a contextual review that shows what to remove, keep or ask about without losing required behavior. Start with the [developer tool](#developer-tool), not the site build. The [brief](no-sheep-agent.md) also works manually.
 
 ## Draft vision [#13](https://github.com/shyamsridhar123/no-sheep/issues/13)
@@ -218,6 +220,9 @@ Proof-Driven Development (PDD) is mandatory for every backlog item, including ne
 | [4 · Adapt](#ns-401) | Tailor the rules, verify the offline explorer and share the framework | NS-401–404 |
 | [5 · Tooling and documentation](#ns-405) | Validate one catalog and publish consistent views for review | NS-405–407 |
 | [6 · Delivery and marketing](#ns-601) | Help a visitor try one change and show the decision to a team | NS-601–605 |
+| [7 · v0.2.0](#v020) | Review in place and prove a specific quality improvement | NS-701–713 |
+
+The v0.2.0 queue uses local IDs. Its P0 proof work starts with [NS-701](#ns-701); the developer workflow starts with [NS-705](#ns-705). Neither requires running a pilot.
 
 The manual P0 work alone does not deliver the executable product. P1 extends coverage, tooling and guided use. P2 covers packaging, CI and distribution. Follow the prerequisites rather than treating milestones as a strict sequence. The manual workflow and pilot do not depend on the CLI, site or CI.
 
@@ -595,6 +600,130 @@ Checks here record local implementation, not sign-off. See [how to rehearse the 
 **Prerequisites:** [NS-406](#ns-406) for local preview, [NS-407](#ns-407) and [NS-604](#ns-604) for the full rehearsal. Keep CI review-only.
 
 **Approved deployment · December 19, 2026.** After the v0.1.0 gates cleared, the release owner approved public hosting of the experimental v0.1.0 site built from `046b4fcf54b95cd7c32f4caa73c29dd105ff0b12` on `main`. The [Publish GitHub Pages run](https://github.com/shyamsridhar123/no-sheep/actions/runs/50516694845) verified that build and deployed it to the [project site](https://shyamsridhar123.github.io/no-sheep/) once the required reviewer approved the `github-pages` environment: “Maintainer explicitly approved publication of the verified No-Sheep website from main at 046b4fcf54b95cd7c32f4caa73c29dd105ff0b12.” [PR #31](https://github.com/shyamsridhar123/no-sheep/pull/31), which produced that SHA, has no independent approving review or recorded exception. From December 16 to 18, GitHub’s branch publishing had served five development previews of `codex/milestone-6-pages` (`bf84b54` to `4c4b33f`) at the same URL with no recorded approval; this deployment replaced them. No earlier deployment has a recorded approval, so there is no approved revision to restore: on failure, unpublish and follow [change control](CONTRIBUTING.md#change-control--v010). Each later deployment needs the same clearance for its own SHA. Outreach still requires separate authorization.
+
+<a id="v020"></a>
+
+## 7 · v0.2.0 · Developer experience and formal evidence
+
+**Product test:** A developer keeps their editor, agent and Git workflow. They state the request, inspect a proposed change, decide what to keep, cut or ask about, and verify the decision before committing. The brief works without software installation. The CLI works locally without a model. A team can inspect the evidence without trusting a score.
+
+**Development queue, not a release record.** Checks below record implementation evidence only. Follow [NS-104](#ns-104) throughout. Formal verification is required for the improvement claim below, not for every contribution. New architecture, verifier scope or distribution channels need a maintainer decision before implementation. This plan authorizes no proof run, pilot, disclosure, hosted enforcement or release.
+
+**Proof objective:** A reviewer can replay a machine-checked argument that a specific No-Sheep recommendation strictly improved a patch under an independently specified contract. A passing test suite or a green gate is not that argument.
+
+<a id="ns-701"></a>
+
+### NS-701 · P0 · Define the quality claim before inspecting results
+
+- [ ] Before review, have the requirement owner pin the original agent patch **B**, the input and initial-state domain **D**, and observable obligations: outputs, errors, allowed effects, ordering and termination where required. Record the exact No-Sheep recommendation and the resulting patch **C** against the same base. Isolate the recommended edit from unrelated fixes.
+- [ ] Define **V(P)** as the set of (input, obligation) pairs that program P violates on D. For a **correctness improvement**, prove **V(C) ⊊ V(B)**: no new violation anywhere and a concrete violation removed. Require **V(C) = ∅** before calling C correct under that contract. An unchanged bug is not a fix.
+- [ ] For a **simplification of already correct code**, prove both satisfy the contract, preserve required observations and do no more work on any input under a frozen cost measure, with a strict decrease on at least one witness. Name the unit, e.g. redundant traversals, not a composite quality score. A tie, fewer lines or an improvement on one example alone does not qualify.
+
+**[Formal obligations and counterexamples](docs/release/0.2.0-quality.md):** The definitions are specified; no owner-pinned production pair or machine-checked improvement yet. Reject a shorter formatter that loses a supported export or changes an error. Require a nonempty domain and reachable witnesses; do not narrow the domain after seeing a failure.
+
+<a id="ns-702"></a>
+
+### NS-702 · P0 · Establish what the review gate actually guarantees
+
+- [ ] Resume [NS-516](#ns-516) **only with fresh owner authorization**. Its Verus attempt stopped before verifying the production function; status remains **unproven**. Follow [ADR-006](docs/adr/006-verus-assess.md) without substituting a copy, weakening the contract or assuming valid evidence.
+- [ ] Check both directions of the assessment contract, preservation of earlier blockers and all mutation controls. Include valid zero-probe evidence and a missing observation that returns success but adds a blocker. Require independent review of the pinned source, assumptions and verifier results.
+
+**Limit:** This concerns the gate’s treatment of supplied measurements. It proves neither that they are genuine nor that a developer’s patch is better. It does not activate [NS-515](#ns-515).
+
+<a id="ns-703"></a>
+
+### NS-703 · P0 · Machine-check a before/after improvement on real code
+
+**Depends on:** [NS-701](#ns-701) and a separately accepted proof scope beyond ADR-006 (see [proposed ADR-007](docs/adr/007-recommendation-proofs.md)). This is independent of whether NS-702 succeeds.
+
+- [ ] Start with the [order-history example](anti-slop-field-guide.md#review) as a control. For display only, prove the same formatted output and zero history writes for every allowed render sequence. Exhibit B’s unwanted write. Under the tracking contract, require exactly one write per open and none on re-render. Deleting every write must fail; missing intent calls for **Ask**.
+- [ ] To complete NS-703, prove one correctness improvement and one behavior-preserving cost improvement on pinned, non-demo implementations. Connect each theorem to the actual before/after executable bodies and caller contract. A proof of a model alone is not a proof of the implementation. Record any trusted libraries, bounds and excluded behavior.
+- [ ] Prove a reusable rule for one class of simplification and check its preconditions at the real call site. For example, reusing a pure, deterministic traversal of unchanged input must preserve results and failures while reducing element visits from 2n to n. Include n = 0 (tie), n > 0 (strict gain) and a stateful traversal where reuse is unsound.
+- [ ] Have an independent reviewer reproduce each result from pinned inputs. Change the implementation, invalidate stale evidence and require a relevant mutant to fail at the intended obligation. Reject unchecked bodies, new axioms and proof gaps. A checked counterexample refutes the claim; a timeout, unsupported construct or missing result leaves it **unproven**.
+
+**Evidence:** Keep private, replayable records of revisions, recommendation, contract, verifier and options, proof artifacts, witnesses, mutation results, review and effort. State the exact property proved, never global minimality or universal benefit.
+
+<a id="ns-704"></a>
+
+### NS-704 · P0 · Separate proof of an edit from evidence about No-Sheep
+
+- [ ] Link each formal claim to a reviewed result from NS-702 or NS-703. Show **proved**, **refuted** and **unproven** separately from measured tests and reviewer opinions. Include the comparison baseline, coverage, failures and limitations. An always-blocking gate, more findings or a hand-picked success cannot establish effectiveness.
+- [ ] For comparative evidence, reuse [#7](#ns-301) → [#8](#ns-302), not a second pilot. Only after separate authorization and prerequisite checks, follow [ADR-005](docs/adr/005-experimental-release.md#one-post-release-comparison): six new frozen pairs, identical conditions except the released brief, two independent blinded reviews per submission, separate effort measurements and failures first. No restarts, pooling or replacements. Fewer than six eligible pairs, any guided-only miss or regression, or unresolved harm stops advancement.
+- [ ] Report paired wins, ties, losses and unknowns with denominators and reviewer dissent. Do not infer human savings from agent time or attribute a brief-only comparison to the CLI. Require developer validation for developer-outcome claims. Keep NS01–NS12 on Hold pending the separate rule decisions. Publish only an authorized, scrubbed summary.
+
+**Developer workflow:** Try the brief → set up an existing repo → implement → review the staged diff → check the evidence → commit through the usual Git workflow.
+
+<a id="ns-705"></a>
+
+### NS-705 · P0 · Reach a useful decision in the first five minutes
+
+- [x] Connect [README](README.md), [interactive example](#ns-601), [playbooks](#ns-602) and [Present](#ns-603). Let a new reader change the request, then choose **Implement**, **Review only** or a team walkthrough. Keep the brief copyable without a download, signup or code upload.
+- [ ] Complete the outstanding [NS-604 walkthrough](#ns-604). Record uncoached time to a correct keep, cut or question with a caller check, plus failures and blockers. Five minutes is a target, not a measured result. A click or copy is not success.
+
+**Evidence:** [Entry points](README.md#keep-the-last-line) lead to the existing [no-JavaScript playbooks and shared steps](tests/site.spec.js). These browser checks do not measure a new reader’s time.
+
+<a id="ns-706"></a>
+
+### NS-706 · P0 · Install, verify, upgrade and remove in one supported path
+
+- [x] Build on [NS-510](#ns-510). Provide a documented one-command install per supported platform, with a verified archive fallback. Check version, platform, provenance and digest before use. No Rust or Node prerequisite for a prebuilt CLI.
+- [x] In a clean environment, verify the binary on PATH outside Git, upgrade and roll back. Reject a corrupt or wrong-platform archive without damaging an existing install. Uninstall without touching project instructions or user changes.
+
+**Evidence:** [Installer](scripts/install.py) and [offline controls](tests/install_bundle.py). On Windows x64, installed the pinned public 0.1.0 CLI, upgraded to the locally verified `d7e0474` development bundle and rolled back. Checked each version on a temporary PATH outside Git and removed the CLI. Only the isolated test process added a development pin. Both hosted jobs check a fixture upgrade and rollback; neither is a two-release production upgrade.
+
+<a id="ns-707"></a>
+
+### NS-707 · P0 · Add verified macOS distribution
+
+- [ ] After NS-706, decide supported architectures, signing and distribution ownership. Evaluate Homebrew without advertising an unavailable formula. Build and smoke-test natively on every claimed architecture, including install, staged review, upgrade and removal.
+- [ ] Retain Linux and Windows coverage. An untested architecture is unsupported; do not relabel v0.1.0 or reuse its tag.
+
+**Decision requested:** Start with an arm64 archive on a native Apple Silicon host, signed and notarized by the release owner. Defer Intel until a native x64 run passes. Reuse the archive checks before considering a Homebrew tap: a formula adds a second package definition and needs an owner for checksums, upgrades and withdrawals. No macOS binary, signing identity or formula is approved here.
+
+<a id="ns-708"></a>
+
+### NS-708 · P0 · Set up Codex or Claude Code without taking over the repo
+
+- [ ] After NS-705–706, streamline [NS-505](#ns-505). Preview a single setup flow such as `no-sheep init --agent codex` or `--agent claude`. Show exactly what changes, require explicit application and verify which brief the client actually loads. Keep manual setup and review without initialization.
+- [ ] Rehearse both clients with authorized synthetic work. Preserve existing instructions through repeated setup, partial failure, upgrade and removal. Refuse ambiguous ownership. Confirm the agent follows nearby precedent, preserves named behavior and challenges a plausible mistake before editing.
+
+**Local progress:** [Combined setup tests](tests/install.rs) cover both clients, previews, ambiguous ownership, edited briefs, read-only instructions, repeated application and removal. On Windows x64, both instruction formats survived the `0.1.0 → d7e0474 → 0.1.0` round trip with the exact original bytes and staged index restored. A forced rename failure left the brief usable and the original instructions intact; retry and removal succeeded. A matching file does not prove that a live client loaded it. Fresh per-client authorization is still required.
+
+<a id="ns-709"></a>
+
+### NS-709 · P0 · Make the terminal review understandable at a glance
+
+- [x] Reuse [NS-502–504](#ns-502) and [NS-508](#ns-508). Let bare `no-sheep review` guide an interactive user to an explicit scope and intent. Never guess, stage files or prompt indefinitely in scripts. Preserve explicit staged/base modes, JSON and exit semantics.
+- [x] Show intent, scope, changed files and exact locations. Separate local questions and pending packets from **Keep**, **Ask**, **No findings** and actionable findings returned by a reviewer. For a proposed cut, show the smaller edit, protected behavior, rule explanation and how to verify it. Distinguish proposed checks from observations.
+- [x] Exercise an empty diff, a valid zero-finding review, incomplete context, stale evidence and a failed reviewer in a narrow, colorless terminal. Never show “review complete” for a pending packet or treat exit 0 as approval.
+
+<a id="ns-710"></a>
+
+### NS-710 · P0 · Streamline reviewer consent and handoff
+
+- [x] After NS-709, preview the exact patch and data leaving the machine, named client and potential cost. Bind explicit per-call consent to the inspected packet. Keep the [local file handoff](#ns-509) available. No implicit model, fallback, background calls or model use in CI.
+- [x] Show that cancellation or a changed selection sends nothing. Reject a stale, malformed or interrupted reply without reporting a clean review or applying edits.
+
+**NS-709–710 evidence:** [Terminal and result checks](tests/review.rs), [plain 40-column environment and client doubles](tests/reviewer.rs). The staged prompt was exercised in a disposable worktree. Fake clients capture the exact previewed stdin and check changed selections, consent and failure behavior without disclosing code to a provider.
+
+<a id="ns-711"></a>
+
+### NS-711 · P1 · Make a PDD plan practical to author
+
+- [ ] After NS-701 and NS-709, guide an owner from intent to a [pinned plan](#ns-512): baseline, expected result, preserved behavior, counterexample and smaller variants. Keep plan ownership and trusted measurements separate from the patch author.
+- [ ] Demonstrate a necessary edit, a redundant edit and a regression. Distinguish a satisfied measurement plan from a machine-checked theorem, global minimality or permission to merge.
+
+<a id="ns-712"></a>
+
+### NS-712 · P1 · Show the next review action on a pull request
+
+- [ ] After NS-709, extend [NS-507](#ns-507) with a concise read-only summary tied to the exact head and base. Surface the next check or missing fact without raw patches, automatic comments or merge authority. Invalidate stale results and preserve fork isolation.
+
+<a id="ns-713"></a>
+
+### NS-713 · P2 · Bring the same review into the editor
+
+- [ ] After NS-709–710, prototype an opt-in view that navigates to the same file, line, rule and evidence as the CLI. Reuse its JSON, not a second review engine. Test changed files, unavailable CLI and removal. No hidden uploads or edits.
 
 ## Scope
 

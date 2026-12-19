@@ -334,3 +334,80 @@ fn invalid_client_or_arguments_are_usage_errors() {
     }
     assert!(!repo.0.join("AGENTS.md").exists() && !repo.0.join("CLAUDE.md").exists());
 }
+
+#[test]
+fn ns708_setup_previews_both_files_and_preserves_user_content() {
+    for (client, name) in [("codex", "AGENTS.md"), ("claude", "CLAUDE.md")] {
+        let repo = Repo::new();
+        let path = repo.0.join(name);
+        let brief = repo.0.join(BRIEF);
+        let user = "User instructions\r\n";
+        fs::write(&path, user).unwrap();
+        let preview = repo.run(CLI, &["init", "--agent", client], 0);
+        assert!(preview.contains(BRIEF) && preview.contains(name) && preview.contains("--apply"));
+        assert!(!brief.exists());
+        assert_eq!(fs::read_to_string(&path).unwrap(), user);
+        let apply = ["init", "--agent", client, "--apply"];
+        fs::write(&path, "manual NO-SHEEP.md reference").unwrap();
+        repo.run(CLI, &apply, 1);
+        assert!(!brief.exists());
+        fs::write(&path, user).unwrap();
+        fs::write(&brief, "local edits").unwrap();
+        repo.run(CLI, &apply, 1);
+        assert_eq!(fs::read_to_string(&path).unwrap(), user);
+        assert_eq!(fs::read_to_string(&brief).unwrap(), "local edits");
+        fs::remove_file(&brief).unwrap();
+        let original = path.metadata().unwrap().permissions();
+        let mut readonly = original.clone();
+        readonly.set_readonly(true);
+        fs::set_permissions(&path, readonly).unwrap();
+        repo.run(CLI, &apply, 1);
+        fs::set_permissions(&path, original).unwrap();
+        assert!(
+            !brief.exists(),
+            "a known write failure must not create the brief"
+        );
+        assert_eq!(fs::read_to_string(&path).unwrap(), user);
+        repo.run(CLI, &apply, 0);
+        repo.run(CLI, &["verify"], 0);
+        let installed = fs::read_to_string(&path).unwrap();
+        assert!(installed.starts_with(user) && installed.contains(BRIEF));
+        repo.run(CLI, &apply, 0);
+        assert_eq!(fs::read_to_string(&path).unwrap(), installed);
+        repo.run(CLI, &["uninstall", client, "--apply"], 0);
+        assert_eq!(fs::read_to_string(&path).unwrap(), user);
+        assert!(brief.exists());
+    }
+}
+
+#[cfg(any(unix, windows))]
+#[test]
+fn ns708_refuses_inaccessible_writes_even_when_mode_looks_writable() {
+    let repo = Repo::new();
+    let path = repo.0.join("AGENTS.md");
+    fs::write(&path, "Keep this").unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        // A group write bit does not grant the owner write access.
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o464)).unwrap();
+        if fs::File::options().write(true).open(&path).is_ok() {
+            return; // Privileged test user, e.g. root in a container.
+        }
+    }
+    #[cfg(windows)]
+    let _lock = {
+        use std::os::windows::fs::OpenOptionsExt;
+        // Allow reads and renames but not a write open.
+        fs::File::options()
+            .read(true)
+            .share_mode(1 | 4)
+            .open(&path)
+            .unwrap()
+    };
+    assert!(!path.metadata().unwrap().permissions().readonly());
+    repo.run(CLI, &["init", "--agent", "codex"], 0);
+    repo.run(CLI, &["init", "--agent", "codex", "--apply"], 1);
+    assert!(!repo.0.join(BRIEF).exists());
+    assert_eq!(fs::read_to_string(path).unwrap(), "Keep this");
+}

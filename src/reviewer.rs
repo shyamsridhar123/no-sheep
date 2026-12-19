@@ -7,7 +7,21 @@ Return exactly one JSON object, no markdown: version (integer 1), evidenceId (co
 ask: question (a focused question); keep: behavior (a justified requirement); no_findings: reviewedScope (what was reviewed); findings: findings (nonempty array).
 Each finding object requires path, side (new for addition, old for deletion), line (1-based integer on that side of the patch), rule (NSxx), requirement, precedent, cost, alternative, preserve, check. Use nonempty strings except for line. Cite only changed lines and supported local precedents. No other keys. Zero findings is valid."#;
 
-pub fn request(client: &str, packet: &Value) -> Result<Vec<u8>, String> {
+pub fn input(packet: &Value) -> Result<String, String> {
+    let brief = crate::portable()?;
+    let input = format!("{brief}\n{CONTRACT}\n{packet}\n");
+    if input.len() > 256 * 1024 {
+        return Err("reviewer input exceeds 256 KiB; narrow the change or review manually".into());
+    }
+    Ok(input)
+}
+
+pub fn disclosure_id(client: &str, input: &str) -> Result<String, String> {
+    let id = crate::blob_id(format!("{client}\n{input}").as_bytes())?;
+    Ok(format!("preview:{id}"))
+}
+
+pub fn request(client: &str, input: String) -> Result<Vec<u8>, String> {
     if env::var_os("CI").is_some() || env::var_os("GITHUB_ACTIONS").is_some() {
         return Err("reviewer execution is local only".into());
     }
@@ -55,11 +69,6 @@ pub fn request(client: &str, packet: &Value) -> Result<Vec<u8>, String> {
         ][..],
         _ => return Err("unknown reviewer".into()),
     };
-    let brief = crate::portable()?;
-    let input = format!("{brief}\n{CONTRACT}\n{packet}\n");
-    if input.len() > 256 * 1024 {
-        return Err("reviewer input exceeds 256 KiB; narrow the change or review manually".into());
-    }
     // Avoid loading the target's client configuration or resolving a local executable.
     let root = crate::root()?.canonicalize().map_err(|e| e.to_string())?;
     let program = format!("{client}{}", env::consts::EXE_SUFFIX);

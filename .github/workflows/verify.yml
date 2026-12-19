@@ -127,6 +127,10 @@ jobs:
           retention-days: 7
       - name: Rebuild and verify the versioned bundle for review
         run: node scripts/package.mjs --bundle
+      - name: Exercise offline install and rollback with the verified host build
+        env:
+          NS_TEST_BUNDLE_REVISION: ${{ github.sha }}
+        run: python -I tests/install_bundle.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: bundle-review-${{ matrix.os }}-${{ runner.arch }}-${{ github.sha }}

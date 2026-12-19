@@ -368,6 +368,36 @@ fn staged_questions_follow_bundled_rules_without_a_verdict() {
     }
 }
 
+#[cfg(unix)] // A literal backslash is a separator on Windows.
+#[test]
+fn local_precedents_keep_distinct_git_names_and_unchanged_json() {
+    let repo = Repo::new();
+    let paths = ["left\u{202e}right.js", r"left\u{202e}right.js"];
+    for path in paths {
+        repo.write(path, "save(item);\n");
+    }
+    repo.commit();
+    for path in paths {
+        repo.write(path, "// save(item);\nsave(item);\n");
+    }
+    repo.git(&["add", "-A"]);
+    let packet = repo.packet("", &["--staged"]);
+    let text = repo.run("", CLI, &["review", "--staged"], 0);
+    for (path, name) in paths
+        .into_iter()
+        .zip([r"left\u{202e}right.js", r"left\\u{202e}right.js"])
+    {
+        assert!(
+            packet["questions"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|q| q["path"] == path && q["precedent"] == format!("{path}:2 save(item);"))
+        );
+        assert!(text.contains(&format!("Precedent: {name}:2 save(item);")));
+    }
+}
+
 #[test]
 fn init_at_root_is_repeatable_and_never_repairs_over_user_data() {
     let repo = Repo::empty();
@@ -426,17 +456,21 @@ fn version_identifies_the_installed_cli_outside_git() {
     assert_eq!(fs::read_dir(&repo.0).unwrap().count(), 0);
 }
 
-#[test]
-fn explain_uses_bundled_rule_and_exception_outside_git() {
-    let repo = Repo::empty();
-    let catalog: serde_json::Value =
-        serde_json::from_str(include_str!("../anti-slop-catalog.json")).unwrap();
-    let rule = catalog["framework"]["rules"]
+fn bundled_rule(id: &str) -> Value {
+    let catalog: Value = serde_json::from_str(include_str!("../anti-slop-catalog.json")).unwrap();
+    catalog["framework"]["rules"]
         .as_array()
         .unwrap()
         .iter()
-        .find(|r| r["id"] == "NS04")
-        .unwrap();
+        .find(|r| r["id"] == id)
+        .unwrap()
+        .clone()
+}
+
+#[test]
+fn explain_uses_bundled_rule_and_exception_outside_git() {
+    let repo = Repo::empty();
+    let rule = bundled_rule("NS04");
     let text = repo.run("", CLI, &["explain", "NS04"], 0);
     for key in ["title", "exception", "remediation"] {
         assert!(text.contains(rule[key].as_str().unwrap()));
@@ -592,7 +626,11 @@ fn ns504_same_patch_supports_remove_keep_and_ask_but_not_swapped_results() {
     let unclear = ["--staged", "--intent", "Show total"];
     repo.accept_result(&unclear, &decision(&repo.packet("", &unclear), ask.clone()));
     let unspecified = repo.packet("", &["--staged"]);
-    repo.accept_result(&["--staged"], &decision(&unspecified, ask));
+    let pending = repo.run("", CLI, &["review", "--staged"], 0);
+    assert!(pending.contains("omit --intent again"));
+    let response = decision(&unspecified, ask);
+    repo.accept_result(&["--staged"], &response);
+    repo.reject_result(&unclear, response);
     for body in [
         edits,
         retain,
@@ -632,6 +670,16 @@ fn ns504_base_accepts_deleted_lines_and_distinguishes_zero_findings_from_no_chan
     let body = json!({"outcome": "findings", "findings": [finding]});
     let report = repo.accept_result(&args, &decision(&packet, body));
     assert_eq!(report["findings"], json!([finding]));
+
+    let text = repo.run(
+        "",
+        CLI,
+        &[&["review"][..], &args, &["--result", "result.json"]].concat(),
+        0,
+    );
+    assert!(text.contains(&format!("Base tip: {base}")));
+    assert!(text.contains(&format!("{base} → {}", packet["to"].as_str().unwrap())));
+    assert!(!text.contains("Index fingerprint:"));
 
     let display = ["--base", &base, "--intent", FORMAT];
     let empty = ["--base", "HEAD", "--intent", FORMAT];
@@ -749,4 +797,116 @@ fn ns504_rejects_malformed_contradictory_or_unsupported_decisions() {
         finding[field] = value;
         reject(json!([finding]));
     }
+}
+
+#[test]
+fn ns709_readable_decisions_and_pending_are_distinct() {
+    let repo = staged_order();
+    let pending = repo.run("", CLI, &["review", "--staged", "--intent", FORMAT], 0);
+    assert!(
+        pending.contains("pending_review")
+            && pending.contains("Files (1)")
+            && !pending.contains("Reviewer response")
+    );
+    let packet = repo.packet("", &STAGED);
+    let mut finding = history_finding();
+    finding["observed"] = json!(r#"Two writes to "C:\order.log""#);
+    for (body, expected) in [
+        (
+            json!({"outcome":"ask","question":"What's \"open\"?\n\x1b\u{202e}"}),
+            r#"Ask: What's "open"?\n\u{1b}\u{202e}"#,
+        ),
+        (
+            json!({"outcome":"keep","behavior":"Track opens in cafe\u{301}.rs — हिन्दी"}),
+            "Keep: Track opens in cafe\u{301}.rs — हिन्दी",
+        ),
+        (
+            json!({"outcome":"no_findings","reviewedScope":"Display"}),
+            "No findings: Display",
+        ),
+        (
+            json!({"outcome":"findings","findings":[finding]}),
+            r#"Observed: Two writes to "C:\order.log""#,
+        ),
+    ] {
+        repo.write("decision.json", &decision(&packet, body).to_string());
+        let text = repo.run(
+            "",
+            CLI,
+            &[
+                "review",
+                "--staged",
+                "--intent",
+                FORMAT,
+                "--result",
+                "decision.json",
+            ],
+            0,
+        );
+        assert!(
+            text.contains(expected)
+                && text.contains(FORMAT)
+                && text.contains("not approval")
+                && !text.contains('\x1b'),
+            "{text}"
+        );
+        assert!(text.contains(&format!("{} → index", packet["from"].as_str().unwrap())));
+        assert!(text.contains(&format!(
+            "Index fingerprint: {}",
+            packet["indexFingerprint"].as_str().unwrap()
+        )));
+        assert!(!text.contains("Base tip:"));
+        if expected.starts_with("Observed") {
+            let rule = bundled_rule("NS01");
+            for part in [
+                "ui/order.ts:3",
+                "NS01",
+                "Remove saveRecentOrder",
+                "Keep the formatted total",
+                "Proposed check:",
+                "Candidate NS01:",
+                rule["title"].as_str().unwrap(),
+                rule["symptom"].as_str().unwrap(),
+                "no-sheep explain NS01",
+            ] {
+                assert!(text.contains(part), "{text}");
+            }
+        }
+    }
+}
+
+#[test]
+fn ns709_same_printable_paths_in_pending_and_decided_reviews() {
+    let repo = Repo::new();
+    let path = "reader's cafe\u{301} हिन्दी.rs";
+    repo.write(path, "\tshowTotal(order.total)\n");
+    repo.write("AGENTS.md", "Display only\n");
+    repo.git(&["add", "-A"]);
+    let packet = repo.packet("", &STAGED);
+    let answer = decision(&packet, json!({"outcome":"ask", "question":"Which total?"}));
+    repo.write("reply.json", &answer.to_string());
+    let pending = repo.run("", CLI, &["review", "--staged", "--intent", FORMAT], 0);
+    let result = repo.run(
+        "",
+        CLI,
+        &[
+            "review",
+            "--staged",
+            "--intent",
+            FORMAT,
+            "--result",
+            "reply.json",
+        ],
+        0,
+    );
+    for text in [&pending, &result] {
+        assert!(text.contains(&format!("  {path}\n")), "{text}");
+    }
+    assert!(pending.contains(&format!("Instructions for {path}:")));
+    assert!(pending.contains("Repeat the original --intent exactly"));
+    assert!(
+        pending
+            .lines()
+            .any(|line| line == "+\tshowTotal(order.total)")
+    );
 }

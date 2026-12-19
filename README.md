@@ -29,11 +29,21 @@ In this [worked example](anti-slop-field-guide.md#review), you asked for a forma
 
 **Remember the last order opened?** Keep the write, but move it to the open handler. Open once, render twice, and expect exactly one write.
 
-[Try a different request →](https://shyamsridhar123.github.io/no-sheep/#example)
+[Change the request](https://shyamsridhar123.github.io/no-sheep/#example), then choose your next step:
+
+- [Implement](https://shyamsridhar123.github.io/no-sheep/implement/) — give your agent a local precedent and name what must not change.
+- [Review only](https://shyamsridhar123.github.io/no-sheep/review/) — inspect an existing diff without editing it. Keep your code in your editor.
+- [Present](https://shyamsridhar123.github.io/no-sheep/present/#keep) — show a team when the same write belongs in the open handler.
+
+No download or account required. [Copy the brief](no-sheep-agent.md) and try one decision before installing the CLI.
 
 ## Try the local CLI
 
 [Open the website](https://shyamsridhar123.github.io/no-sheep/) or [download the experimental v0.1.0 CLI](https://github.com/shyamsridhar123/no-sheep/releases/tag/v0.1.0) for Linux or Windows (x64). Verify the archive against `SHA256SUMS` before extracting it, then follow the bundled README.
+
+**One-command install from a trusted checkout** (Python 3.9+ standard library, no Rust or Node): run `python3 -I scripts/install.py` on Linux or `python -I scripts/install.py` on Windows. This downloads the **published 0.1.0 CLI**, not the new development commands below. The [installer](scripts/install.py) checks the pinned archive digest, source revision, OS, architecture, version and executable digest before replacing a known binary. It never runs archive code. Use `--archive PATH` with an already downloaded tarball for offline installation.
+
+Put `~/.local/bin` on PATH (Windows: `%USERPROFILE%\.local\bin`), or select a trusted, user-owned directory already on PATH with `--bin-dir DIR`. Check `no-sheep --version` outside Git. To upgrade or roll back, use a reviewed installer containing both version pins and pass `--version VERSION`. Only 0.1.0 is pinned today. Repeat with `--uninstall` and the same directory to remove the known CLI, not project instructions. Modified files are refused. Keep the archive for the offline guide and explorer.
 
 To build from source instead, run `cargo build --locked --release` in this checkout. Put `target/release/no-sheep` (`.exe` on Windows) on your PATH. Run `no-sheep --version` to check which version you are about to use, even outside Git. Use a trusted Git installation and worktree. Review works without `init`. Default review runs locally without a model. Only the explicit reviewer mode below sends the selected change to an external client. Neither mode stages changes or applies fixes.
 
@@ -82,6 +92,8 @@ Use the owner’s retained pin and current full commit IDs. The supervisor measu
 
 ### Try one review
 
+**Development build (0.2.0-dev):** Run `no-sheep review` in a terminal. Choose `staged` or `base`, supply a local ref for the latter, and describe what must change and what must stay the same. A blank answer cancels. This local preview never stages files or starts a reviewer. For scripts and the published CLI, use explicit arguments below.
+
 Use `--staged` to review the index against HEAD. For committed changes since the common ancestor with local `main`, use `--base main` instead (requires full history and Git with `--attr-source`). In the [order history example](anti-slop-field-guide.md#review), keep the formatter. Remove a history write on render, keep it once on open if required, or ask when the contract is unclear.
 
 With a staged change, try this **PowerShell 7** handoff. Keep the packet local: it includes your patch. Inspect it before sharing with your chosen reviewer.
@@ -108,6 +120,10 @@ Expect `"status":"ask"`. Validation checks the response against the packet, not 
 
 ### Ask a reviewer in one command
 
+**Development build (0.2.0-dev):** First run `no-sheep review --staged --intent "Format totals without changing history" --preview-reviewer codex`. Inspect the exact client input, including the private patch. Stop here to cancel. Only if sharing is allowed, replace `--preview-reviewer codex` with the printed `--reviewer codex --allow-disclosure preview:…` arguments. The ID binds the client name and complete input. A different client, request or patch needs a fresh preview. Never run commands from the patch itself. Use `claude` instead for Claude Code.
+
+**Published v0.1.0 and development builds:** The older packet-ID flow below binds the packet, not the client or surrounding prompt.
+
 First inspect the packet locally. **Only if you are allowed to share it**, select one trusted, signed-in client on PATH. The following sends the intent, selected patch, instruction paths and IDs, local questions and portable guidance to that client. Its configured provider may receive the data and charge for usage.
 
 ```powershell
@@ -127,6 +143,8 @@ Substitute `claude` for `codex` to use Claude Code. Each invocation needs its ow
 Check out the event's exact head with full history. Run `no-sheep review --pr-event event.json --json` against a GitHub pull request payload. The [advisory workflow](.github/workflows/pr-evidence.yml) compares this packet with local `--base` evidence for same-repository PRs. It reports counts, not the patch, and never invokes a reviewer or posts comments.
 
 ### Optional client setup
+
+**Development build (0.2.0-dev):** In a trusted Git worktree, run `no-sheep init --agent codex` or `no-sheep init --agent claude` to preview both the brief and the client instructions. Repeat with `--apply` to create the missing brief and install the reference. This does not launch a client. Run `no-sheep verify` and check that your next session actually loads the instructions. If the second write fails, inspect both files; the standalone brief can remain. Fix the conflict and preview again. Use `no-sheep uninstall codex` or `no-sheep uninstall claude` to preview removal; add `--apply` to remove just the managed reference.
 
 Follow [enable → change → review → removal](anti-slop-field-guide.md#client-setup) for Codex or Claude Code. The walkthrough is in the development archive’s field guide. After `no-sheep init` and `no-sheep verify`, preview `no-sheep install codex` or `no-sheep install claude` before using `--apply`. [Upgrading an existing installation?](CONTRIBUTING.md#client-setup-and-proof--ns-505)
 

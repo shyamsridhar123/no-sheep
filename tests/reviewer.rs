@@ -40,6 +40,9 @@ fn main() {
         let status = Command::new(env!("REAL_GIT")).args(env::args_os().skip(1)).status().unwrap();
         process::exit(status.code().unwrap_or(1));
     }
+    // Record process entry even if an argument or environment assertion fails.
+    let mut calls = fs::OpenOptions::new().create(true).append(true).open(dir.join("calls")).unwrap();
+    writeln!(calls, "{name}").unwrap();
     assert!(!env::current_dir().unwrap().starts_with(dir.join("repo")));
     assert_eq!(env::var_os("HOME").as_deref(), Some(dir.as_os_str()));
     for (key, _) in env::vars_os() {
@@ -53,8 +56,6 @@ fn main() {
     let pair=|a:&str,b:&str| args.windows(2).any(|p| p==[a,b]);
     if name=="codex" {assert!(pair("--sandbox", "read-only") && pair("--disable", "shell_tool"));}
     else {assert!(pair("--tools", "") && pair("--permission-mode", "dontAsk"));}
-    let mut calls = fs::OpenOptions::new().create(true).append(true).open(dir.join("calls")).unwrap();
-    writeln!(calls, "{name}").unwrap();
     let input = io::read_to_string(io::stdin()).unwrap();
     fs::write(dir.join("input"), &input).unwrap();
     let packet = input.lines().last().unwrap();
@@ -421,6 +422,24 @@ fn ns509_usage_errors_never_launch_a_reviewer() {
         &["--reviewer", "codex", "--intent", INTENT][..],
         &["--reviewer", "claude", ALLOW, "current"],
         &["--reviewer", "codex", "--intent", INTENT, ALLOW],
+        &["--preview-reviewer", "codex"],
+        &["--intent", INTENT, "--preview-reviewer", "other"],
+        &[
+            "--intent",
+            INTENT,
+            "--preview-reviewer",
+            "claude",
+            ALLOW,
+            "current",
+        ],
+        &[
+            "--intent",
+            INTENT,
+            "--preview-reviewer",
+            "codex",
+            "--result",
+            "result.json",
+        ],
         &["--intent", INTENT, ALLOW, "current"],
         &[
             "--intent",
@@ -497,4 +516,120 @@ fn ns509_pinned_consent_is_checked_before_launch() {
     let current = repo.review(&["--intent", INTENT], None, 0);
     args[5] = current["evidenceId"].as_str().unwrap();
     assert_eq!(repo.review(&args, None, 0)["status"], "ask");
+}
+
+#[test]
+fn ns710_preview_binds_the_client_and_the_exact_input_without_sending() {
+    let repo = Repo::staged();
+    let preview = repo.review(
+        &["--intent", INTENT, "--preview-reviewer", "codex"],
+        None,
+        0,
+    );
+    assert_eq!(preview["status"], "preview_only");
+    assert_eq!(preview["reviewer"], "codex");
+    assert!(preview["notice"].as_str().unwrap().contains("charge"));
+    let pin = preview["disclosureId"].as_str().unwrap();
+    let send = |client, code| {
+        repo.review(
+            &["--intent", INTENT, "--reviewer", client, ALLOW, pin],
+            None,
+            code,
+        )
+    };
+    assert!(!repo.0.join("calls").exists());
+    send("claude", 1);
+    assert!(!repo.0.join("calls").exists());
+    repo.review(
+        &[
+            "--intent",
+            INTENT,
+            "--preview-reviewer",
+            "codex",
+            "--reviewer",
+            "claude",
+            ALLOW,
+            "current",
+        ],
+        None,
+        2,
+    );
+    assert!(!repo.0.join("calls").exists());
+    let controls = "cafe\u{301}.rs हिन्दी other\u{202e}\u{2066}\x7f\u{85}end";
+    repo.stage(&format!("{controls}\n"), "repo/.git/index");
+    send("codex", 1);
+    assert!(!repo.0.join("calls").exists());
+    let flags = ["--intent", INTENT, "--preview-reviewer", "claude"];
+    let fresh = repo.review(&flags, None, 0);
+    assert!(fresh["input"].as_str().unwrap().contains(controls));
+    let preview = repo
+        .command(CLI)
+        .args(["review", "--staged"])
+        .args(flags)
+        .output()
+        .unwrap();
+    assert!(preview.status.success());
+    let text = String::from_utf8(preview.stdout).unwrap();
+    assert!(!text.contains(['\u{202e}', '\u{2066}', '\x7f', '\u{85}']));
+    assert!(text.contains("cafe\u{301}.rs हिन्दी "));
+    assert!(text.contains(r"other\u{202e}\u{2066}\u{7f}\u{85}end"));
+    assert!(text.contains(fresh["disclosureId"].as_str().unwrap()));
+    assert!(!repo.0.join("calls").exists());
+    let result = repo.review(
+        &[
+            "--intent",
+            INTENT,
+            "--reviewer",
+            "claude",
+            ALLOW,
+            fresh["disclosureId"].as_str().unwrap(),
+        ],
+        None,
+        0,
+    );
+    assert_eq!(result["status"], "ask");
+    assert_eq!(
+        fs::read_to_string(repo.0.join("input")).unwrap(),
+        fresh["input"]
+    );
+    assert_eq!(
+        fs::read_to_string(repo.0.join("calls")).unwrap(),
+        "claude\n"
+    );
+}
+
+#[test]
+fn ns709_plain_terminal_does_not_turn_an_error_or_pending_packet_into_a_verdict() {
+    let repo = Repo::new();
+    let text = |args: &[&str], code| {
+        let output = repo
+            .command(CLI)
+            .env("COLUMNS", "40")
+            .env("TERM", "dumb")
+            .env("NO_COLOR", "1")
+            .args(["review", "--staged"])
+            .args(args)
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(code), "{output:?}");
+        if code != 0 {
+            assert!(output.stdout.is_empty() && !output.stderr.is_empty());
+        }
+        let stdout = String::from_utf8(output.stdout).unwrap();
+        assert!(!stdout.contains('\x1b') && !stdout.contains("review complete"));
+        stdout
+    };
+    assert!(text(&[], 0).contains("no_changes"));
+    repo.stage("display(order)\n", "repo/.git/index");
+    assert!(text(&[], 0).contains("Not supplied"));
+    assert!(text(&["--intent", INTENT], 0).contains("pending_review"));
+    let packet = repo.review(&["--intent", INTENT], None, 0);
+    fs::write(repo.0.join("repo/result.json"), reply(&packet)).unwrap();
+    let result = ["--intent", INTENT, "--result", "result.json"];
+    assert!(text(&result, 0).contains("No findings: order"));
+    repo.stage("changed\n", "repo/.git/index");
+    text(&result, 1);
+    assert!(!repo.0.join("calls").exists());
+    fs::write(repo.0.join("mode"), "nonzero").unwrap();
+    text(&approved("codex"), 1);
 }

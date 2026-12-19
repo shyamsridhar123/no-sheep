@@ -11,12 +11,12 @@ mod signal;
 
 use std::{
     env, fs,
-    io::{self, Read, Write},
+    io::{self, IsTerminal, Read, Write},
     path::Path,
     process::{Command, ExitCode, Stdio},
 };
 
-const USAGE: &str = "usage: no-sheep init | verify | explain <rule-id> | check <catalog-path> | --version\n       no-sheep review (--staged | --base <ref> | --pr-event <file>) [--intent <request>] [--json]\n           [--result <file> | --reviewer (codex | claude) --allow-disclosure (<evidence-id> | current)]\n       Reviewer mode requires --intent and sends the patch and metadata to the selected client.\n       no-sheep plan <plan.json>   (prints the pre-change plan ID)\n       no-sheep gate (--staged | --base <ref> | --pr-event <file>) --plan <plan.json> --pin <plan-id>\n           [--proof <file|->] [--result <file>] [--json]   (exit 3 if blocked; never runs tests)\n           --json --review-packet   (initial request only; includes private patch if review needed)\n       no-sheep (install | uninstall) (codex | claude) [--apply]";
+const USAGE: &str = "usage: no-sheep init [--agent (codex | claude) [--apply]] | verify | explain <rule-id> | check <catalog-path> | --version\n       no-sheep review   (interactive scope and intent; no model)\n       no-sheep review (--staged | --base <ref> | --pr-event <file>) [--intent <request>] [--json]\n           [--result <file> | --preview-reviewer (codex | claude)\n            | --reviewer (codex | claude) --allow-disclosure (<disclosure-id> | <evidence-id> | current)]\n       Reviewer mode requires --intent and sends the patch and metadata to the selected client.\n       no-sheep plan <plan.json>   (prints the pre-change plan ID)\n       no-sheep gate (--staged | --base <ref> | --pr-event <file>) --plan <plan.json> --pin <plan-id>\n           [--proof <file|->] [--result <file>] [--json]   (exit 3 if blocked; never runs tests)\n           --json --review-packet   (initial request only; includes private patch if review needed)\n       no-sheep (install | uninstall) (codex | claude) [--apply]";
 const CATALOG: &[u8] = include_bytes!("../anti-slop-catalog.json");
 const BRIEF: &[u8] = include_bytes!("../no-sheep-agent.md");
 const MAX_GIT_BYTES: u64 = 2 * 1024 * 1024;
@@ -140,20 +140,28 @@ fn verify_brief(path: &Path) -> Result<(), String> {
     Ok(())
 }
 
-fn catalog() -> Result<serde_json::Value, String> {
-    let value = serde_json::from_slice(CATALOG).map_err(|e| e.to_string())?;
-    no_sheep::validate(&value)?;
-    Ok(value)
+// Signals, validation and readable decisions use the same immutable bundled rules.
+fn catalog() -> Result<&'static serde_json::Value, String> {
+    static PARSED: std::sync::LazyLock<Result<serde_json::Value, String>> =
+        std::sync::LazyLock::new(|| {
+            let value = serde_json::from_slice(CATALOG).map_err(|e| e.to_string())?;
+            no_sheep::validate(&value)?;
+            Ok(value)
+        });
+    PARSED.as_ref().map_err(Clone::clone)
 }
 
-fn explain(id: &str) -> Result<(), String> {
-    let catalog = catalog()?;
-    let rule = catalog["framework"]["rules"]
+fn rule(id: &str) -> Result<&'static serde_json::Value, String> {
+    catalog()?["framework"]["rules"]
         .as_array()
         .unwrap()
         .iter()
         .find(|r| r["id"] == id)
-        .ok_or_else(|| format!("unknown rule: {id}"))?;
+        .ok_or_else(|| format!("unknown rule: {id}"))
+}
+
+fn explain(id: &str) -> Result<(), String> {
+    let rule = rule(id)?;
     let field = |name: &str| rule[name].as_str().unwrap();
     println!(
         "{id} · {} (candidate)\n{}\nAlternative: {}\nException: {}\nCheck: {}\n\nExperimental — comparative effectiveness unverified.",
@@ -194,6 +202,14 @@ fn run(args: &[std::ffi::OsString]) -> Result<ExitCode, String> {
             Ok(())
         }
         [cmd] if cmd == "init" || cmd == "verify" => setup(cmd == "init"),
+        [cmd, flag, client, flags @ ..]
+            if cmd == "init"
+                && flag == "--agent"
+                && (client == "codex" || client == "claude")
+                && (flags.is_empty() || matches!(flags,[flag] if flag == "--apply")) =>
+        {
+            install::run(client.to_str().unwrap(), "init", !flags.is_empty())
+        }
         [cmd, client, flags @ ..]
             if (cmd == "install" || cmd == "uninstall")
                 && (client == "codex" || client == "claude")
@@ -201,12 +217,26 @@ fn run(args: &[std::ffi::OsString]) -> Result<ExitCode, String> {
         {
             install::run(
                 client.to_str().unwrap(),
-                cmd == "install",
+                cmd.to_str().unwrap(),
                 !flags.is_empty(),
             )
         }
         [cmd, file] if cmd == "plan" => gate::plan(Path::new(file)),
         [cmd, flags @ ..] if cmd == "review" || cmd == "gate" => {
+            let guided;
+            let flags = if cmd == "review"
+                && flags.is_empty()
+                && io::stdin().is_terminal()
+                && io::stdout().is_terminal()
+                && io::stderr().is_terminal()
+                && env::var_os("CI").is_none()
+                && env::var_os("GITHUB_ACTIONS").is_none()
+            {
+                guided = review::guide(io::stdin().lock(), io::stderr().lock())?;
+                &guided[..]
+            } else {
+                flags
+            };
             let Some((review, gate)) = review::Review::parse(flags, cmd == "gate") else {
                 eprintln!("{USAGE}");
                 return Ok(ExitCode::from(2));
