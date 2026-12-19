@@ -132,7 +132,7 @@ fn readable(value: &str) -> String {
     out
 }
 
-fn decision_text(report: &Value, files: &[String]) -> String {
+fn decision_text(report: &Value, files: &[String]) -> Result<String, String> {
     let field = |key: &str| readable(report[key].as_str().unwrap());
     let mut text = format!(
         "Reviewer response · evidence matched, not approval\nScope: {} · {} file(s)\n{} → {}\nEvidence: {}\n",
@@ -167,12 +167,15 @@ fn decision_text(report: &Value, files: &[String]) -> String {
         "findings" => {
             for f in report["findings"].as_array().unwrap() {
                 let value = |key: &str| readable(f[key].as_str().unwrap());
+                let id = f["rule"].as_str().unwrap();
+                let rule = crate::rule(id)?;
                 text.push_str(&format!(
-                    "\n{}:{} ({}) · {}\n",
+                    "\n{}:{} ({})\nCandidate {id}: {}\n{}\n",
                     value("path"),
                     f["line"],
                     value("side"),
-                    value("rule")
+                    rule["title"].as_str().unwrap(),
+                    rule["symptom"].as_str().unwrap()
                 ));
                 for (label, key) in [
                     ("Requirement", "requirement"),
@@ -187,12 +190,12 @@ fn decision_text(report: &Value, files: &[String]) -> String {
                         text.push_str(&format!("{label}: {}\n", value(key)));
                     }
                 }
-                text.push_str(&format!("Rule: no-sheep explain {}\n", value("rule")));
+                text.push_str(&format!("Details: no-sheep explain {id}\n"));
             }
         }
         _ => unreachable!("validated decision"),
     }
-    text
+    Ok(text)
 }
 
 pub struct Review<'a> {
@@ -349,7 +352,7 @@ impl<'a> Review<'a> {
             "pending_review"
         };
         let questions =
-            crate::signal::questions(&change.files, &change.patch, &crate::catalog()?, gated)?;
+            crate::signal::questions(&change.files, &change.patch, crate::catalog()?, gated)?;
         let mut packet = json!({
             "version":1,"catalogId":crate::blob_id(crate::CATALOG)?,
             "status":status, "scope":scope, "intent":plan_intent.or(self.intent),
@@ -438,7 +441,7 @@ impl<'a> Review<'a> {
             if self.json {
                 format!("{report}\n")
             } else {
-                decision_text(&report, &change.files)
+                decision_text(&report, &change.files)?
             }
         } else if self.json {
             format!("{packet}\n")

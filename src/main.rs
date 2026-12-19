@@ -140,20 +140,28 @@ fn verify_brief(path: &Path) -> Result<(), String> {
     Ok(())
 }
 
-fn catalog() -> Result<serde_json::Value, String> {
-    let value = serde_json::from_slice(CATALOG).map_err(|e| e.to_string())?;
-    no_sheep::validate(&value)?;
-    Ok(value)
+// Signals, validation and readable decisions use the same immutable bundled rules.
+fn catalog() -> Result<&'static serde_json::Value, String> {
+    static PARSED: std::sync::LazyLock<Result<serde_json::Value, String>> =
+        std::sync::LazyLock::new(|| {
+            let value = serde_json::from_slice(CATALOG).map_err(|e| e.to_string())?;
+            no_sheep::validate(&value)?;
+            Ok(value)
+        });
+    PARSED.as_ref().map_err(Clone::clone)
 }
 
-fn explain(id: &str) -> Result<(), String> {
-    let catalog = catalog()?;
-    let rule = catalog["framework"]["rules"]
+fn rule(id: &str) -> Result<&'static serde_json::Value, String> {
+    catalog()?["framework"]["rules"]
         .as_array()
         .unwrap()
         .iter()
         .find(|r| r["id"] == id)
-        .ok_or_else(|| format!("unknown rule: {id}"))?;
+        .ok_or_else(|| format!("unknown rule: {id}"))
+}
+
+fn explain(id: &str) -> Result<(), String> {
+    let rule = rule(id)?;
     let field = |name: &str| rule[name].as_str().unwrap();
     println!(
         "{id} · {} (candidate)\n{}\nAlternative: {}\nException: {}\nCheck: {}\n\nExperimental — comparative effectiveness unverified.",

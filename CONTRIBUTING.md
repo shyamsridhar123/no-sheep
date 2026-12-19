@@ -8,7 +8,7 @@ The [eight-stage PDD mandate](BACKLOG.md#ns-104) applies to every change. See [A
 
 ### Select evidence · NS-502–503
 
-In 0.2.0-dev, bare `review` prompts for staged or base scope and intent only if stdin, stdout and stderr are terminals outside CI. It never selects a reviewer. Redirected and CI calls still require explicit flags (usage exit 2). Terminal decisions name the reviewed files and separate proposed checks from observations. Use `--json` for the full machine-readable record.
+In 0.2.0-dev, bare `review` prompts for staged or base scope and intent only if stdin, stdout and stderr are terminals outside CI. It never selects a reviewer. Redirected and CI calls still require explicit flags (usage exit 2). Terminal decisions identify the reviewed range and files, show the candidate rule and its symptom alongside each finding, and separate proposed checks from observations. Use `--json` for the full machine-readable record.
 
 Choose exactly one scope. Git runs without fetching, replacement objects, external diff or text conversion. Renames appear as deletion plus addition.
 

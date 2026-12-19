@@ -426,17 +426,21 @@ fn version_identifies_the_installed_cli_outside_git() {
     assert_eq!(fs::read_dir(&repo.0).unwrap().count(), 0);
 }
 
-#[test]
-fn explain_uses_bundled_rule_and_exception_outside_git() {
-    let repo = Repo::empty();
-    let catalog: serde_json::Value =
-        serde_json::from_str(include_str!("../anti-slop-catalog.json")).unwrap();
-    let rule = catalog["framework"]["rules"]
+fn bundled_rule(id: &str) -> Value {
+    let catalog: Value = serde_json::from_str(include_str!("../anti-slop-catalog.json")).unwrap();
+    catalog["framework"]["rules"]
         .as_array()
         .unwrap()
         .iter()
-        .find(|r| r["id"] == "NS04")
-        .unwrap();
+        .find(|r| r["id"] == id)
+        .unwrap()
+        .clone()
+}
+
+#[test]
+fn explain_uses_bundled_rule_and_exception_outside_git() {
+    let repo = Repo::empty();
+    let rule = bundled_rule("NS04");
     let text = repo.run("", CLI, &["explain", "NS04"], 0);
     for key in ["title", "exception", "remediation"] {
         assert!(text.contains(rule[key].as_str().unwrap()));
@@ -819,12 +823,16 @@ fn ns709_readable_decisions_and_pending_are_distinct() {
         )));
         assert!(!text.contains("Base tip:"));
         if expected.starts_with("Observed") {
+            let rule = bundled_rule("NS01");
             for part in [
                 "ui/order.ts:3",
                 "NS01",
                 "Remove saveRecentOrder",
                 "Keep the formatted total",
                 "Proposed check:",
+                "Candidate NS01:",
+                rule["title"].as_str().unwrap(),
+                rule["symptom"].as_str().unwrap(),
                 "no-sheep explain NS01",
             ] {
                 assert!(text.contains(part), "{text}");
