@@ -1,6 +1,6 @@
 # No-Sheep
 
-**Experimental — comparative effectiveness unverified.** No-Sheep is a local Git review tool in development. Check an AI-generated change against a pinned Proof-Driven Development (PDD) plan, or use the [review brief](no-sheep-agent.md) without installing anything.
+**Experimental — comparative effectiveness unverified.** No-Sheep is a local Git review tool. Check an AI-generated change against a pinned Proof-Driven Development (PDD) plan, or use the [review brief](no-sheep-agent.md) without installing anything.
 
 **Should formatting an order total update history?** In this [worked example](anti-slop-field-guide.md#review), a display-only request needs the formatter and zero writes. If the app must remember the last order opened, keep `saveRecentOrder` in the open handler. Open once and render twice: expect exactly one write.
 
@@ -155,9 +155,11 @@ Download or clone the repository and open [anti-slop-explorer.html](anti-slop-ex
 
 ## Project status
 
-**Available in the development checkout:** the [Rust CLI](#try-the-local-cli), the Markdown guide, copyable agent instructions, JSON catalog and standalone HTML explorer. No Rust or Node installation is needed for manual use. The 12 rules are candidates, not pilot-validated release decisions.
+**Experimental v0.1.0 candidate · Linux and Windows:** the [Rust CLI](#try-the-local-cli), the Markdown guide, copyable agent instructions, JSON catalog and standalone HTML explorer. No Rust or Node installation is needed for manual use. The 12 rules are candidates, not pilot-validated release decisions.
 
-[Release readiness](docs/release/0.1.0-readiness.md) remains on hold. The maintainer accepted [ADR-005](docs/adr/005-experimental-release.md) for experimental v0.1.0 on Linux and Windows only. The maintainer must review all twelve rules as prompts, check for harmful guidance and verify that the different views agree. Neither a passing build nor this decision approves a release.
+Check `no-sheep --version` for `no-sheep 0.1.0`. The [release checklist](CHANGELOG.md#release-gates) tracks publication separately from the build. Under [ADR-005](docs/adr/005-experimental-release.md), all twelve rules stay on Hold as review prompts only.
+
+Read the full patch even if the CLI raises no questions. For example, a visible export can suppress forwarding questions elsewhere in the file. A [supported public import](anti-slop-field-guide.md#project-note) may need to stay even when a private wrapper beside it does not.
 
 The [pilot plan](PILOT.md) records starting behavior, not comparative results. [Comparison](BACKLOG.md#ns-301) and [rule decisions](BACKLOG.md#ns-302) remain open for research after release. One separately authorized study can inform v0.2.0. Agent reviews do not establish human savings.
 

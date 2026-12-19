@@ -121,8 +121,8 @@ Apply the four questions in [the vision issue](https://github.com/shyamsridhar12
 - [x] Account for all twelve candidates and flag missing exposure and unresolved decisions. [Check worksheet coverage](tests/drift.test.mjs) without promoting rules.
 - [x] Maintainer confirmed the technical prerequisites for #1–5 and #14 on December 16, 2026.
 - [x] Maintainer accepted [ADR-005](docs/adr/005-experimental-release.md) on December 18, 2026, for experimental v0.1.0 on Linux and Windows only. This supersedes ADR-003’s release exception, not its research protocol.
-- [ ] Review public guidance for **Experimental — comparative effectiveness unverified** and remove unsupported claims.
-- [ ] Obtain maintainer review of all twelve Hold rows for candidate-only use, harm, regressions and agreement across the catalog, brief, guide, CLI, site and offline explorer. Unresolved harm or regression blocks release.
+- [x] Review public guidance for **Experimental — comparative effectiveness unverified** and remove unsupported claims.
+- [x] Obtain maintainer review of all twelve Hold rows for candidate-only use, harm, regressions and agreement across the catalog, brief, guide, CLI, site and offline explorer. Unresolved harm or regression blocks release.
 - [ ] Verify exceptions (#9) against those candidates. After candidate review, #9 and #11, verify both live clients and the fresh versioned user bundle (#12). Require the remaining [release gates](CHANGELOG.md#release-gates) and independent approval.
 
 **Evidence:** [Twelve-rule worksheet and named responsibilities](docs/release/0.1.0-readiness.md). Neither the interrupted comparison nor simulations satisfy [#7](#ns-301) or [#8](#ns-302). Both remain open for research after release. [Candidate checks](CHANGELOG.md#backlog-reconciliation) do not promote a rule.
