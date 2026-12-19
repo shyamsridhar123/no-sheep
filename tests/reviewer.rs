@@ -40,6 +40,9 @@ fn main() {
         let status = Command::new(env!("REAL_GIT")).args(env::args_os().skip(1)).status().unwrap();
         process::exit(status.code().unwrap_or(1));
     }
+    // Record process entry even if an argument or environment assertion fails.
+    let mut calls = fs::OpenOptions::new().create(true).append(true).open(dir.join("calls")).unwrap();
+    writeln!(calls, "{name}").unwrap();
     assert!(!env::current_dir().unwrap().starts_with(dir.join("repo")));
     assert_eq!(env::var_os("HOME").as_deref(), Some(dir.as_os_str()));
     for (key, _) in env::vars_os() {
@@ -53,8 +56,6 @@ fn main() {
     let pair=|a:&str,b:&str| args.windows(2).any(|p| p==[a,b]);
     if name=="codex" {assert!(pair("--sandbox", "read-only") && pair("--disable", "shell_tool"));}
     else {assert!(pair("--tools", "") && pair("--permission-mode", "dontAsk"));}
-    let mut calls = fs::OpenOptions::new().create(true).append(true).open(dir.join("calls")).unwrap();
-    writeln!(calls, "{name}").unwrap();
     let input = io::read_to_string(io::stdin()).unwrap();
     fs::write(dir.join("input"), &input).unwrap();
     let packet = input.lines().last().unwrap();
@@ -421,6 +422,24 @@ fn ns509_usage_errors_never_launch_a_reviewer() {
         &["--reviewer", "codex", "--intent", INTENT][..],
         &["--reviewer", "claude", ALLOW, "current"],
         &["--reviewer", "codex", "--intent", INTENT, ALLOW],
+        &["--preview-reviewer", "codex"],
+        &["--intent", INTENT, "--preview-reviewer", "other"],
+        &[
+            "--intent",
+            INTENT,
+            "--preview-reviewer",
+            "claude",
+            ALLOW,
+            "current",
+        ],
+        &[
+            "--intent",
+            INTENT,
+            "--preview-reviewer",
+            "codex",
+            "--result",
+            "result.json",
+        ],
         &["--intent", INTENT, ALLOW, "current"],
         &[
             "--intent",
@@ -518,7 +537,9 @@ fn ns710_preview_binds_the_client_and_the_exact_input_without_sending() {
             code,
         )
     };
+    assert!(!repo.0.join("calls").exists());
     send("claude", 1);
+    assert!(!repo.0.join("calls").exists());
     repo.review(
         &[
             "--intent",
@@ -533,9 +554,11 @@ fn ns710_preview_binds_the_client_and_the_exact_input_without_sending() {
         None,
         2,
     );
+    assert!(!repo.0.join("calls").exists());
     let controls = "cafe\u{301}.rs हिन्दी other\u{202e}\u{2066}\x7f\u{85}end";
     repo.stage(&format!("{controls}\n"), "repo/.git/index");
     send("codex", 1);
+    assert!(!repo.0.join("calls").exists());
     let flags = ["--intent", INTENT, "--preview-reviewer", "claude"];
     let fresh = repo.review(&flags, None, 0);
     assert!(fresh["input"].as_str().unwrap().contains(controls));
