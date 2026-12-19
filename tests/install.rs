@@ -379,3 +379,35 @@ fn ns708_setup_previews_both_files_and_preserves_user_content() {
         assert!(brief.exists());
     }
 }
+
+#[cfg(any(unix, windows))]
+#[test]
+fn ns708_refuses_inaccessible_writes_even_when_mode_looks_writable() {
+    let repo = Repo::new();
+    let path = repo.0.join("AGENTS.md");
+    fs::write(&path, "Keep this").unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        // A group write bit does not grant the owner write access.
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o464)).unwrap();
+        if fs::File::options().write(true).open(&path).is_ok() {
+            return; // Privileged test user, e.g. root in a container.
+        }
+    }
+    #[cfg(windows)]
+    let _lock = {
+        use std::os::windows::fs::OpenOptionsExt;
+        // Allow reads and renames but not a write open.
+        fs::File::options()
+            .read(true)
+            .share_mode(1 | 4)
+            .open(&path)
+            .unwrap()
+    };
+    assert!(!path.metadata().unwrap().permissions().readonly());
+    repo.run(CLI, &["init", "--agent", "codex"], 0);
+    repo.run(CLI, &["init", "--agent", "codex", "--apply"], 1);
+    assert!(!repo.0.join(BRIEF).exists());
+    assert_eq!(fs::read_to_string(path).unwrap(), "Keep this");
+}

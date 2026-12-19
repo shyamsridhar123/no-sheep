@@ -183,16 +183,21 @@ pub fn run(client: &str, action: &str, apply: bool) -> Result<(), String> {
     if install && text.len() + suffix.len() > 1024 * 1024 {
         return Err("installed instructions would exceed 1 MiB".into());
     }
-    if create
-        && apply
-        && current.is_some()
-        && path
+    if apply && current.is_some() {
+        // A writable directory can permit a rename over a file we cannot write.
+        // Check effective access without truncating it or creating the brief.
+        let file = fs::File::options()
+            .write(true)
+            .open(&path)
+            .map_err(|e| format!("cannot write {name}: {e}"))?;
+        if file
             .metadata()
             .map_err(|e| e.to_string())?
             .permissions()
             .readonly()
-    {
-        return Err("read-only instructions".into());
+        {
+            return Err("read-only instructions".into());
+        }
     }
     prepare_brief()?;
     let action = if install { "append to" } else { "remove from" };
