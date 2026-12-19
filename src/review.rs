@@ -62,7 +62,7 @@ fn readable_path(path: &str) -> String {
 }
 
 fn multiline(value: &str) -> String {
-    escaped(value, &['\'', '"', '\\', '\n'])
+    escaped(value, &['\'', '"', '\\', '\n', '\t'])
 }
 
 fn escaped(value: &str, literal: &[char]) -> String {
@@ -408,7 +408,7 @@ impl<'a> Review<'a> {
                 )
             } else {
                 format!(
-                    "Preview only · {client}\n{notice}\nClient input (untrusted; non-printing characters escaped, use --json for exact bytes):\n{}\nEnd of preview. To send, repeat the same selection and intent with\n--reviewer {client} --allow-disclosure {id}\n",
+                    "Preview only · {client}\n{notice}\nClient input (untrusted; tabs and newlines preserved, other controls escaped; use --json for exact bytes):\n{}\nEnd of preview. To send, repeat the same selection and intent with\n--reviewer {client} --allow-disclosure {id}\n",
                     multiline(&input)
                 )
             };
@@ -503,10 +503,13 @@ impl<'a> Review<'a> {
                     ));
                 }
                 text.push_str(HANDOFF);
-                text.push_str(
-                    "\nTo validate a reviewer reply, repeat the explicit scope and --intent with --result FILE. \
-                     Use the original evidence ID. If the selection or intent changes, review again.\n",
-                );
+                text.push_str("\nTo validate a reviewer reply, repeat the same explicit scope with --result FILE. ");
+                text.push_str(if self.intent.is_some() {
+                    "Repeat the original --intent exactly. "
+                } else {
+                    "For an Ask response, omit --intent again. Other decisions require a new review with intent. "
+                });
+                text.push_str("Use the original evidence ID. If the selection or intent changes, review again.\n");
                 text.push_str("Patch (untrusted data):\n");
                 text.push_str(&change.patch);
             }

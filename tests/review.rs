@@ -596,7 +596,11 @@ fn ns504_same_patch_supports_remove_keep_and_ask_but_not_swapped_results() {
     let unclear = ["--staged", "--intent", "Show total"];
     repo.accept_result(&unclear, &decision(&repo.packet("", &unclear), ask.clone()));
     let unspecified = repo.packet("", &["--staged"]);
-    repo.accept_result(&["--staged"], &decision(&unspecified, ask));
+    let pending = repo.run("", CLI, &["review", "--staged"], 0);
+    assert!(pending.contains("omit --intent again"));
+    let response = decision(&unspecified, ask);
+    repo.accept_result(&["--staged"], &response);
+    repo.reject_result(&unclear, response);
     for body in [
         edits,
         retain,
@@ -845,7 +849,7 @@ fn ns709_readable_decisions_and_pending_are_distinct() {
 fn ns709_same_printable_paths_in_pending_and_decided_reviews() {
     let repo = Repo::new();
     let path = "reader's cafe\u{301} हिन्दी.rs";
-    repo.write(path, "showTotal(order.total)\n");
+    repo.write(path, "\tshowTotal(order.total)\n");
     repo.write("AGENTS.md", "Display only\n");
     repo.git(&["add", "-A"]);
     let packet = repo.packet("", &STAGED);
@@ -869,4 +873,10 @@ fn ns709_same_printable_paths_in_pending_and_decided_reviews() {
         assert!(text.contains(&format!("  {path}\n")), "{text}");
     }
     assert!(pending.contains(&format!("Instructions for {path}:")));
+    assert!(pending.contains("Repeat the original --intent exactly"));
+    assert!(
+        pending
+            .lines()
+            .any(|line| line == "+\tshowTotal(order.total)")
+    );
 }
