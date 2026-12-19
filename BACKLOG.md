@@ -669,7 +669,7 @@ Checks here record local implementation, not sign-off. See [how to rehearse the 
 - [x] Build on [NS-510](#ns-510). Provide a documented one-command install per supported platform, with a verified archive fallback. Check version, platform, provenance and digest before use. No Rust or Node prerequisite for a prebuilt CLI.
 - [x] In a clean environment, verify the binary on PATH outside Git, upgrade and roll back. Reject a corrupt or wrong-platform archive without damaging an existing install. Uninstall without touching project instructions or user changes.
 
-**Evidence:** [Installer](scripts/install.py) and [offline controls](tests/install_bundle.py). On Windows x64 the pinned public v0.1.0 CLI resolved on a temporary PATH outside Git and was removed. The fresh development bundle passed an upgrade from a fixture and rollback to it. This is not a two-release production upgrade. Both host jobs repeat the development check; only published pins are selectable by users.
+**Evidence:** [Installer](scripts/install.py) and [offline controls](tests/install_bundle.py). On Windows x64, installed the pinned public 0.1.0 CLI, upgraded to the locally verified `d7e0474` development bundle and rolled back. Checked each version on a temporary PATH outside Git and removed the CLI. Only the isolated test process added a development pin. Both hosted jobs check a fixture upgrade and rollback; neither is a two-release production upgrade.
 
 <a id="ns-707"></a>
 
@@ -687,7 +687,7 @@ Checks here record local implementation, not sign-off. See [how to rehearse the 
 - [ ] After NS-705–706, streamline [NS-505](#ns-505). Preview a single setup flow such as `no-sheep init --agent codex` or `--agent claude`. Show exactly what changes, require explicit application and verify which brief the client actually loads. Keep manual setup and review without initialization.
 - [ ] Rehearse both clients with authorized synthetic work. Preserve existing instructions through repeated setup, partial failure, upgrade and removal. Refuse ambiguous ownership. Confirm the agent follows nearby precedent, preserves named behavior and challenges a plausible mistake before editing.
 
-**Local progress:** [Combined setup tests](tests/install.rs) cover both clients, previews, ambiguous ownership, edited briefs, read-only instructions, repeated application and removal. A matching file does not prove that a live client loaded it. Fresh per-client authorization is still required.
+**Local progress:** [Combined setup tests](tests/install.rs) cover both clients, previews, ambiguous ownership, edited briefs, read-only instructions, repeated application and removal. On Windows x64, both instruction formats survived the `0.1.0 → d7e0474 → 0.1.0` round trip with the exact original bytes and staged index restored. A forced rename failure left the brief usable and the original instructions intact; retry and removal succeeded. A matching file does not prove that a live client loaded it. Fresh per-client authorization is still required.
 
 <a id="ns-709"></a>
 
