@@ -43,9 +43,10 @@ pub fn bounded(input: impl Read, kind: &str) -> Result<Vec<u8>, String> {
     Ok(bytes)
 }
 
-// Only the rendered view changes. Keep the exact input for JSON, consent and delivery.
-pub fn terminal(text: String) -> String {
-    escaped(&text, true)
+// Keep control characters out of terminal evidence without altering JSON or its identity.
+pub fn terminal(mut text: String) -> String {
+    text.retain(|c| !c.is_control() || matches!(c, '\n' | '\t'));
+    text
 }
 
 // Keep quotes and paths copyable, but don't let a field add terminal controls
@@ -396,7 +397,7 @@ impl<'a> Review<'a> {
             } else {
                 format!(
                     "Preview only · {client}\n{notice}\nClient input (untrusted; non-printing characters escaped, use --json for exact bytes):\n{}\nEnd of preview. To send, repeat the same selection and intent with\n--reviewer {client} --allow-disclosure {id}\n",
-                    terminal(input)
+                    escaped(&input, true)
                 )
             };
             return io::stdout()
