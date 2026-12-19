@@ -183,6 +183,17 @@ pub fn run(client: &str, action: &str, apply: bool) -> Result<(), String> {
     if install && text.len() + suffix.len() > 1024 * 1024 {
         return Err("installed instructions would exceed 1 MiB".into());
     }
+    if create
+        && apply
+        && current.is_some()
+        && path
+            .metadata()
+            .map_err(|e| e.to_string())?
+            .permissions()
+            .readonly()
+    {
+        return Err("read-only instructions".into());
+    }
     prepare_brief()?;
     let action = if install { "append to" } else { "remove from" };
     if !apply {

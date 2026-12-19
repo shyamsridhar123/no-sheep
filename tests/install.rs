@@ -357,6 +357,17 @@ fn ns708_setup_previews_both_files_and_preserves_user_content() {
         assert_eq!(fs::read_to_string(&path).unwrap(), user);
         assert_eq!(fs::read_to_string(&brief).unwrap(), "local edits");
         fs::remove_file(&brief).unwrap();
+        let original = path.metadata().unwrap().permissions();
+        let mut readonly = original.clone();
+        readonly.set_readonly(true);
+        fs::set_permissions(&path, readonly).unwrap();
+        repo.run(CLI, &apply, 1);
+        fs::set_permissions(&path, original).unwrap();
+        assert!(
+            !brief.exists(),
+            "a known write failure must not create the brief"
+        );
+        assert_eq!(fs::read_to_string(&path).unwrap(), user);
         repo.run(CLI, &apply, 0);
         repo.run(CLI, &["verify"], 0);
         let installed = fs::read_to_string(&path).unwrap();
