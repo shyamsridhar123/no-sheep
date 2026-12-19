@@ -592,7 +592,9 @@ Checks here record local implementation, not sign-off. See [how to rehearse the 
 
 **Verify:** Serve only the project subpath, open a launch link in a fresh browser, reach the exact Markdown brief and open the downloaded explorer offline. Repeat at the root and reject a mismatched bundle revision.
 
-**Prerequisites:** [NS-406](#ns-406) for local preview, [NS-407](#ns-407) and [NS-604](#ns-604) for the full rehearsal. GitHub Pages is a proposed destination. Keep CI review-only. Public hosting and outreach require the [release gates](CHANGELOG.md#release-gates) and separate authorization under [change control](CONTRIBUTING.md#change-control--v010).
+**Prerequisites:** [NS-406](#ns-406) for local preview, [NS-407](#ns-407) and [NS-604](#ns-604) for the full rehearsal. Keep CI review-only.
+
+**Approved deployment · December 19, 2026.** After the v0.1.0 gates cleared, the release owner approved public hosting of the experimental v0.1.0 site built from `046b4fcf54b95cd7c32f4caa73c29dd105ff0b12` on `main`. The [Publish GitHub Pages run](https://github.com/shyamsridhar123/no-sheep/actions/runs/50516694845) verified that build and deployed it to the [project site](https://shyamsridhar123.github.io/no-sheep/) once the required reviewer approved the `github-pages` environment: “Maintainer explicitly approved publication of the verified No-Sheep website from main at 046b4fcf54b95cd7c32f4caa73c29dd105ff0b12.” [PR #31](https://github.com/shyamsridhar123/no-sheep/pull/31), which produced that SHA, has no independent approving review or recorded exception. From December 16 to 18, GitHub’s branch publishing had served five development previews of `codex/milestone-6-pages` (`bf84b54` to `4c4b33f`) at the same URL with no recorded approval; this deployment replaced them. No earlier deployment has a recorded approval, so there is no approved revision to restore: on failure, unpublish and follow [change control](CONTRIBUTING.md#change-control--v010). Each later deployment needs the same clearance for its own SHA. Outreach still requires separate authorization.
 
 ## Scope
 

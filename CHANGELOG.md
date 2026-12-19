@@ -23,6 +23,7 @@ The [backlog](BACKLOG.md#roadmap) owns detailed acceptance. These checks track r
 - No-Sheep is now licensed under the [Apache License 2.0](LICENSE). Bundles, development archives and site builds include the license text; the live site gains it at its next approved deployment (#12).
 - `npm run verify` now starts with `cargo fmt --check` and clippy with warnings denied, so hosted verification enforces both. The pinned toolchain installs the two components (NS-407).
 - Pull requests and pushes to `main` now run the full verification on Windows Server 2025 as well as Ubuntu, including the protected PDD fixtures and both browser surfaces. Host packaging waits for both. Windows previously ran only Cargo tests and packaging (NS-407).
+- The release owner approved public hosting. [GitHub Pages](https://shyamsridhar123.github.io/no-sheep/) now serves the site built from `046b4fc` on `main`, replacing development previews published from a topic branch since December 16 ([record](BACKLOG.md#ns-605), NS-605).
 
 ## [0.1.0 · Experimental](https://github.com/shyamsridhar123/no-sheep/releases/tag/v0.1.0) · December 19, 2026
 
