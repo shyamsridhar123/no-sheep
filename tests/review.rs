@@ -368,6 +368,36 @@ fn staged_questions_follow_bundled_rules_without_a_verdict() {
     }
 }
 
+#[cfg(unix)] // A literal backslash is a separator on Windows.
+#[test]
+fn local_precedents_keep_distinct_git_names_and_unchanged_json() {
+    let repo = Repo::new();
+    let paths = ["left\u{202e}right.js", r"left\u{202e}right.js"];
+    for path in paths {
+        repo.write(path, "save(item);\n");
+    }
+    repo.commit();
+    for path in paths {
+        repo.write(path, "// save(item);\nsave(item);\n");
+    }
+    repo.git(&["add", "-A"]);
+    let packet = repo.packet("", &["--staged"]);
+    let text = repo.run("", CLI, &["review", "--staged"], 0);
+    for (path, name) in paths
+        .into_iter()
+        .zip([r"left\u{202e}right.js", r"left\\u{202e}right.js"])
+    {
+        assert!(
+            packet["questions"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|q| q["path"] == path && q["precedent"] == format!("{path}:2 save(item);"))
+        );
+        assert!(text.contains(&format!("Precedent: {name}:2 save(item);")));
+    }
+}
+
 #[test]
 fn init_at_root_is_repeatable_and_never_repairs_over_user_data() {
     let repo = Repo::empty();

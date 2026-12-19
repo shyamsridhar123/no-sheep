@@ -496,9 +496,16 @@ impl<'a> Review<'a> {
                 ));
                 for q in questions {
                     let field = |name: &str| q[name].as_str().unwrap();
+                    // Local signals prefix the citation with the exact Git path.
+                    // Escape that prefix like the heading, not the cited code.
+                    let path = field("path");
+                    let name = readable_path(path);
+                    let citation = field("precedent")
+                        .strip_prefix(path)
+                        .ok_or("local precedent does not match its path")?;
                     text.push_str(&format!(
-                        "\n{} · {}:{} · {}\nPrecedent: {}\nCost: {}\nAlternative: {}\nPreserve: {}\nProposed check: {}\n",
-                        field("rule"), readable_path(field("path")), q["line"], field("question"), field("precedent"),
+                        "\n{} · {name}:{} · {}\nPrecedent: {name}{citation}\nCost: {}\nAlternative: {}\nPreserve: {}\nProposed check: {}\n",
+                        field("rule"), q["line"], field("question"),
                         field("cost"),field("alternative"), field("preserve"),field("check")
                     ));
                 }
