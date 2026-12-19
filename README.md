@@ -29,7 +29,13 @@ In this [worked example](anti-slop-field-guide.md#review), you asked for a forma
 
 **Remember the last order opened?** Keep the write, but move it to the open handler. Open once, render twice, and expect exactly one write.
 
-[Try a different request →](https://shyamsridhar123.github.io/no-sheep/#example)
+[Change the request](https://shyamsridhar123.github.io/no-sheep/#example), then choose your next step:
+
+- [Implement](https://shyamsridhar123.github.io/no-sheep/implement/) — give your agent a local precedent and name what must not change.
+- [Review only](https://shyamsridhar123.github.io/no-sheep/review/) — inspect an existing diff without editing it. Keep your code in your editor.
+- [Present](https://shyamsridhar123.github.io/no-sheep/present/#keep) — show a team when the same write belongs in the open handler.
+
+No download or account required. [Copy the brief](no-sheep-agent.md) and try one decision before installing the CLI.
 
 ## Try the local CLI
 
@@ -127,6 +133,8 @@ Substitute `claude` for `codex` to use Claude Code. Each invocation needs its ow
 Check out the event's exact head with full history. Run `no-sheep review --pr-event event.json --json` against a GitHub pull request payload. The [advisory workflow](.github/workflows/pr-evidence.yml) compares this packet with local `--base` evidence for same-repository PRs. It reports counts, not the patch, and never invokes a reviewer or posts comments.
 
 ### Optional client setup
+
+**Development build (0.2.0-dev):** In a trusted Git worktree, run `no-sheep init --agent codex` or `no-sheep init --agent claude` to preview both the brief and the client instructions. Repeat with `--apply` to create the missing brief and install the reference. This does not launch a client. Run `no-sheep verify` and check that your next session actually loads the instructions. If the second write fails, inspect both files; the standalone brief can remain. Fix the conflict and preview again. Use `no-sheep uninstall codex` or `no-sheep uninstall claude` to preview removal; add `--apply` to remove just the managed reference.
 
 Follow [enable → change → review → removal](anti-slop-field-guide.md#client-setup) for Codex or Claude Code. The walkthrough is in the development archive’s field guide. After `no-sheep init` and `no-sheep verify`, preview `no-sheep install codex` or `no-sheep install claude` before using `--apply`. [Upgrading an existing installation?](CONTRIBUTING.md#client-setup-and-proof--ns-505)
 

@@ -16,7 +16,7 @@ use std::{
     process::{Command, ExitCode, Stdio},
 };
 
-const USAGE: &str = "usage: no-sheep init | verify | explain <rule-id> | check <catalog-path> | --version\n       no-sheep review (--staged | --base <ref> | --pr-event <file>) [--intent <request>] [--json]\n           [--result <file> | --reviewer (codex | claude) --allow-disclosure (<evidence-id> | current)]\n       Reviewer mode requires --intent and sends the patch and metadata to the selected client.\n       no-sheep plan <plan.json>   (prints the pre-change plan ID)\n       no-sheep gate (--staged | --base <ref> | --pr-event <file>) --plan <plan.json> --pin <plan-id>\n           [--proof <file|->] [--result <file>] [--json]   (exit 3 if blocked; never runs tests)\n           --json --review-packet   (initial request only; includes private patch if review needed)\n       no-sheep (install | uninstall) (codex | claude) [--apply]";
+const USAGE: &str = "usage: no-sheep init [--agent (codex | claude) [--apply]] | verify | explain <rule-id> | check <catalog-path> | --version\n       no-sheep review (--staged | --base <ref> | --pr-event <file>) [--intent <request>] [--json]\n           [--result <file> | --reviewer (codex | claude) --allow-disclosure (<evidence-id> | current)]\n       Reviewer mode requires --intent and sends the patch and metadata to the selected client.\n       no-sheep plan <plan.json>   (prints the pre-change plan ID)\n       no-sheep gate (--staged | --base <ref> | --pr-event <file>) --plan <plan.json> --pin <plan-id>\n           [--proof <file|->] [--result <file>] [--json]   (exit 3 if blocked; never runs tests)\n           --json --review-packet   (initial request only; includes private patch if review needed)\n       no-sheep (install | uninstall) (codex | claude) [--apply]";
 const CATALOG: &[u8] = include_bytes!("../anti-slop-catalog.json");
 const BRIEF: &[u8] = include_bytes!("../no-sheep-agent.md");
 const MAX_GIT_BYTES: u64 = 2 * 1024 * 1024;
@@ -194,6 +194,14 @@ fn run(args: &[std::ffi::OsString]) -> Result<ExitCode, String> {
             Ok(())
         }
         [cmd] if cmd == "init" || cmd == "verify" => setup(cmd == "init"),
+        [cmd, flag, client, flags @ ..]
+            if cmd == "init"
+                && flag == "--agent"
+                && (client == "codex" || client == "claude")
+                && (flags.is_empty() || matches!(flags,[flag] if flag == "--apply")) =>
+        {
+            install::run(client.to_str().unwrap(), "init", !flags.is_empty())
+        }
         [cmd, client, flags @ ..]
             if (cmd == "install" || cmd == "uninstall")
                 && (client == "codex" || client == "claude")
@@ -201,7 +209,7 @@ fn run(args: &[std::ffi::OsString]) -> Result<ExitCode, String> {
         {
             install::run(
                 client.to_str().unwrap(),
-                cmd == "install",
+                cmd.to_str().unwrap(),
                 !flags.is_empty(),
             )
         }

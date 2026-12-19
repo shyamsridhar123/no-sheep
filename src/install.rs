@@ -103,15 +103,19 @@ fn replace(path: &Path, previous: &str, next: &str) -> Result<(), String> {
     })
 }
 
-pub fn run(client: &str, install: bool, apply: bool) -> Result<(), String> {
+pub fn run(client: &str, action: &str, apply: bool) -> Result<(), String> {
+    let install = action != "uninstall";
     let name = if client == "codex" {
         "AGENTS.md"
     } else {
         "CLAUDE.md"
     };
     let root = crate::root()?;
-    if install {
-        crate::verify_brief(&root.join("NO-SHEEP.md"))?;
+    let brief = root.join("NO-SHEEP.md");
+    let create = action == "init"
+        && matches!(brief.symlink_metadata(), Err(e) if e.kind()==io::ErrorKind::NotFound);
+    if install && !create {
+        crate::verify_brief(&brief)?;
     }
     let path = root.join(name);
     let current = read(&path)?;
@@ -147,7 +151,21 @@ pub fn run(client: &str, install: bool, apply: bool) -> Result<(), String> {
     if ambiguous(original.unwrap_or_default()) {
         return Err(conflict);
     }
+    // Validate both files before writing either. A successfully created brief is
+    // independently usable if a later instruction-file write fails.
+    let prepare_brief = || -> Result<(), String> {
+        if create && !apply {
+            println!(
+                "Preview only: create NO-SHEEP.md from the bundled brief (use --apply to confirm)\n{}",
+                include_str!("../no-sheep-agent.md")
+            );
+        } else if action == "init" && apply {
+            crate::setup(true)?;
+        }
+        Ok(())
+    };
     if installed == install {
+        prepare_brief()?;
         println!("{name}: no change needed");
         return Ok(());
     }
@@ -165,6 +183,7 @@ pub fn run(client: &str, install: bool, apply: bool) -> Result<(), String> {
     if install && text.len() + suffix.len() > 1024 * 1024 {
         return Err("installed instructions would exceed 1 MiB".into());
     }
+    prepare_brief()?;
     let action = if install { "append to" } else { "remove from" };
     if !apply {
         println!("Preview only: {action} {name} (use --apply to confirm)\n{suffix}");

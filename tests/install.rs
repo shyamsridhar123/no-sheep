@@ -334,3 +334,37 @@ fn invalid_client_or_arguments_are_usage_errors() {
     }
     assert!(!repo.0.join("AGENTS.md").exists() && !repo.0.join("CLAUDE.md").exists());
 }
+
+#[test]
+fn ns708_setup_previews_both_files_and_preserves_user_content() {
+    for (client, name) in [("codex", "AGENTS.md"), ("claude", "CLAUDE.md")] {
+        let repo = Repo::new();
+        let path = repo.0.join(name);
+        let brief = repo.0.join(BRIEF);
+        let user = "User instructions\r\n";
+        fs::write(&path, user).unwrap();
+        let preview = repo.run(CLI, &["init", "--agent", client], 0);
+        assert!(preview.contains(BRIEF) && preview.contains(name) && preview.contains("--apply"));
+        assert!(!brief.exists());
+        assert_eq!(fs::read_to_string(&path).unwrap(), user);
+        let apply = ["init", "--agent", client, "--apply"];
+        fs::write(&path, "manual NO-SHEEP.md reference").unwrap();
+        repo.run(CLI, &apply, 1);
+        assert!(!brief.exists());
+        fs::write(&path, user).unwrap();
+        fs::write(&brief, "local edits").unwrap();
+        repo.run(CLI, &apply, 1);
+        assert_eq!(fs::read_to_string(&path).unwrap(), user);
+        assert_eq!(fs::read_to_string(&brief).unwrap(), "local edits");
+        fs::remove_file(&brief).unwrap();
+        repo.run(CLI, &apply, 0);
+        repo.run(CLI, &["verify"], 0);
+        let installed = fs::read_to_string(&path).unwrap();
+        assert!(installed.starts_with(user) && installed.contains(BRIEF));
+        repo.run(CLI, &apply, 0);
+        assert_eq!(fs::read_to_string(&path).unwrap(), installed);
+        repo.run(CLI, &["uninstall", client, "--apply"], 0);
+        assert_eq!(fs::read_to_string(&path).unwrap(), user);
+        assert!(brief.exists());
+    }
+}
