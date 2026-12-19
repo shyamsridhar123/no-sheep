@@ -41,6 +41,10 @@ No download or account required. [Copy the brief](no-sheep-agent.md) and try one
 
 [Open the website](https://shyamsridhar123.github.io/no-sheep/) or [download the experimental v0.1.0 CLI](https://github.com/shyamsridhar123/no-sheep/releases/tag/v0.1.0) for Linux or Windows (x64). Verify the archive against `SHA256SUMS` before extracting it, then follow the bundled README.
 
+**One-command install from a trusted checkout** (Python 3.9+ standard library, no Rust or Node): run `python3 -I scripts/install.py` on Linux or `python -I scripts/install.py` on Windows. This downloads the **published 0.1.0 CLI**, not the new development commands below. The [installer](scripts/install.py) checks the pinned archive digest, source revision, OS, architecture, version and executable digest before replacing a known binary. It never runs archive code. Use `--archive PATH` with an already downloaded tarball for offline installation.
+
+Put `~/.local/bin` on PATH (Windows: `%USERPROFILE%\.local\bin`), or select a trusted, user-owned directory already on PATH with `--bin-dir DIR`. Check `no-sheep --version` outside Git. To upgrade or roll back, use a reviewed installer containing both version pins and pass `--version VERSION`. Only 0.1.0 is pinned today. Repeat with `--uninstall` and the same directory to remove the known CLI, not project instructions. Modified files are refused. Keep the archive for the offline guide and explorer.
+
 To build from source instead, run `cargo build --locked --release` in this checkout. Put `target/release/no-sheep` (`.exe` on Windows) on your PATH. Run `no-sheep --version` to check which version you are about to use, even outside Git. Use a trusted Git installation and worktree. Review works without `init`. Default review runs locally without a model. Only the explicit reviewer mode below sends the selected change to an external client. Neither mode stages changes or applies fixes.
 
 ### Build a portable bundle
