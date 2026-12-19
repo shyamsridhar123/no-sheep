@@ -184,7 +184,7 @@ Download or clone the repository and open [anti-slop-explorer.html](anti-slop-ex
 
 Check `no-sheep --version`. The v0.1.0 release prints `no-sheep 0.1.0`. Later builds of `main` print `no-sheep 0.2.0-dev`, and their bundle READMEs say **Development build only.** The exceptions are `21d1f3b` and `046b4fc`: they came after the tag but before the version change, so they still print `0.1.0`. To identify the release, check that a bundle README says it was built from `be39b49`. The [release checklist](CHANGELOG.md#release-gates) tracks publication separately from the build. Under [ADR-005](docs/adr/005-experimental-release.md), all twelve rules stay on Hold as review prompts only.
 
-Read the full patch even if the CLI raises no questions. For example, a visible export can suppress forwarding questions elsewhere in the file. A [supported public import](anti-slop-field-guide.md#project-note) may need to stay even when a private wrapper beside it does not.
+Read the full patch even if the CLI raises no questions. For example, an `export`, a template literal or a block comment on any added or unchanged line of a file's diff drops all of that file's questions, not only forwarding ones. A [supported public import](anti-slop-field-guide.md#project-note) may need to stay even when a private wrapper beside it does not.
 
 The [pilot plan](PILOT.md) records starting behavior, not comparative results. [Comparison](BACKLOG.md#ns-301) and [rule decisions](BACKLOG.md#ns-302) remain open for research after release. One separately authorized study can inform v0.2.0. Agent reviews do not establish human savings.
 

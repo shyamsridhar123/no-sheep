@@ -24,6 +24,7 @@ The [backlog](BACKLOG.md#roadmap) owns detailed acceptance. These checks track r
 - `npm run verify` now starts with `cargo fmt --check` and clippy with warnings denied, so hosted verification enforces both. The pinned toolchain installs the two components (NS-407).
 - Pull requests and pushes to `main` now run the full verification on Windows Server 2025 as well as Ubuntu, including the protected PDD fixtures and both browser surfaces. Host packaging waits for both. Windows previously ran only Cargo tests and packaging (NS-407).
 - The release owner approved public hosting. [GitHub Pages](https://shyamsridhar123.github.io/no-sheep/) now serves the site built from `046b4fc` on `main`, replacing development previews published from a topic branch since December 16 ([record](BACKLOG.md#ns-605), NS-605).
+- The README now names the JS/TS context that drops all of a file's questions (NS-508).
 
 ## [0.1.0 · Experimental](https://github.com/shyamsridhar123/no-sheep/releases/tag/v0.1.0) · December 19, 2026
 
