@@ -533,7 +533,7 @@ fn ns710_preview_binds_the_client_and_the_exact_input_without_sending() {
         None,
         2,
     );
-    let controls = "other\u{202e}\u{2066}\x7f\u{85}end";
+    let controls = "cafe\u{301}.rs हिन्दी other\u{202e}\u{2066}\x7f\u{85}end";
     repo.stage(&format!("{controls}\n"), "repo/.git/index");
     send("codex", 1);
     let flags = ["--intent", INTENT, "--preview-reviewer", "claude"];
@@ -548,6 +548,7 @@ fn ns710_preview_binds_the_client_and_the_exact_input_without_sending() {
     assert!(preview.status.success());
     let text = String::from_utf8(preview.stdout).unwrap();
     assert!(!text.contains(['\u{202e}', '\u{2066}', '\x7f', '\u{85}']));
+    assert!(text.contains("cafe\u{301}.rs हिन्दी "));
     assert!(text.contains(r"other\u{202e}\u{2066}\u{7f}\u{85}end"));
     assert!(text.contains(fresh["disclosureId"].as_str().unwrap()));
     assert!(!repo.0.join("calls").exists());

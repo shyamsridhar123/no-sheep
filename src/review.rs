@@ -57,13 +57,16 @@ fn readable(value: &str) -> String {
 
 fn escaped(value: &str, multiline: bool) -> String {
     let mut out = String::with_capacity(value.len());
-    for c in value.chars() {
-        if c.is_ascii_graphic() || c == ' ' || (multiline && c == '\n') {
-            out.push(c);
-        } else {
-            out.extend(c.escape_debug());
-        }
+    // str::escape_debug keeps combining marks with their base; escaping one
+    // char at a time would split accented paths and Indic words.
+    let literal = |c| matches!(c, '\'' | '"' | '\\') || (multiline && c == '\n');
+    let mut start = 0;
+    for (i, punctuation) in value.match_indices(literal) {
+        out.extend(value[start..i].escape_debug());
+        out.push_str(punctuation);
+        start = i + punctuation.len();
     }
+    out.extend(value[start..].escape_debug());
     out
 }
 

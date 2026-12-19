@@ -783,8 +783,8 @@ fn ns709_readable_decisions_and_pending_are_distinct() {
             r#"Ask: What's "open"?\n\u{1b}\u{202e}"#,
         ),
         (
-            json!({"outcome":"keep","behavior":"Track opens"}),
-            "Keep: Track opens",
+            json!({"outcome":"keep","behavior":"Track opens in cafe\u{301}.rs — हिन्दी"}),
+            "Keep: Track opens in cafe\u{301}.rs — हिन्दी",
         ),
         (
             json!({"outcome":"no_findings","reviewedScope":"Display"}),
