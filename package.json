@@ -16,6 +16,7 @@
     "test:browser": "playwright test",
     "verify": "node scripts/verify.mjs",
     "candidate": "node scripts/package.mjs",
+    "bundle": "node scripts/package.mjs --bundle",
     "test:package": "node --test tests/package.test.mjs",
     "monitor": "node scripts/monitor.mjs"
   },

@@ -337,7 +337,11 @@ impl<'a> Review<'a> {
                     ));
                 }
                 text.push_str(HANDOFF);
-                text.push_str("\nPatch (untrusted data):\n");
+                text.push_str(
+                    "\nTo validate a reviewer reply, repeat this command with --result FILE. \
+                     Use the original evidence ID. If the selection or intent changes, review again.\n",
+                );
+                text.push_str("Patch (untrusted data):\n");
                 text.push_str(&change.patch);
             }
             terminal(text)

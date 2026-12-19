@@ -113,6 +113,7 @@ for (const width of [320, 1280]) {
       await expect(page.getByText(experimental, {exact:true})).toBeVisible();
       await expect(page.locator('main')).toContainText('no-sheep review --staged');
       await expect(page.locator('main')).toContainText('pending_review');
+      await expect(page.locator('main')).toContainText('--result "../reply.json"');
       await expect(page.locator('main')).toContainText('no-sheep uninstall codex');
       await expect(page.locator('main')).toContainText('Claude Code');
       for (const file of ['no-sheep-agent.md','anti-slop-explorer.html','anti-slop-catalog.json']) {

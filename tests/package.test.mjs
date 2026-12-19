@@ -40,11 +40,12 @@ function fixture(t) {
   writeFileSync(join(cwd, '.git/info/attributes'), '*.md text eol=crlf\n');
   execFileSync('git', ['checkout', '--quiet', '--detach', revision], { cwd, env });
   const archive = join(cwd, 'target', 'candidates', `no-sheep-${process.platform}-${process.arch}-${revision}.tar.gz`);
-  function pack(extra, failure) {
-    const result = spawnSync(process.execPath, [script], { cwd, encoding: 'utf8', env: { ...env, ...extra } });
+  function pack(extra, failure, ...args) {
+    const result = spawnSync(process.execPath, [script, ...args], { cwd, encoding: 'utf8', env: { ...env, ...extra } });
     assert.ifError(result.error);
     assert.equal(result.status, failure ? 1 : 0, result.stderr);
     if (failure) assert.match(result.stderr, failure);
+    return result.stdout.trim();
   }
   return { dir, cwd, env, revision, archive, pack };
 }
@@ -191,6 +192,84 @@ test('packages just HEAD blobs and a new locked host build; the extracted files 
   assert.throws(verify, /Hash mismatch: no-sheep/);
   writeFileSync(join(out, 'manifest.json'), JSON.stringify({ ...manifest, revision: 'other' }, null, 2) + '\n');
   assert.throws(verify, /manifest changed/);
+});
+
+test('versioned local bundle: extracted CLI completes a manual handoff and rejects a stale reply', t => {
+  const { dir, cwd, env, revision, archive, pack } = fixture(t);
+  pack({}, /Usage/, '--bundle', '0.1.0'); // No caller-supplied version.
+  const path = pack({}, null, '--bundle');
+  assert.ok(!existsSync(archive));
+  const version = JSON.parse(execFileSync('cargo', ['metadata', '--locked', '--no-deps', '--format-version=1'], { cwd })).packages[0].version;
+  assert.equal(path, `target/bundles/no-sheep-${version}-${process.platform}-${process.arch}-${revision}.tar.gz`);
+  const out = join(dir, 'unpacked');
+  mkdirSync(out);
+  execFileSync('tar', ['-xzf', relative(out, join(cwd, path))], { cwd: out });
+  const read = file => readFileSync(join(out, file));
+  const manifest = JSON.parse(read('manifest.json'));
+  assert.equal(manifest.kind, 'local-bundle');
+  assert.equal(manifest.revision, revision);
+  assert.equal(manifest.version, version);
+  const files = [...portable, binary, 'README.md'].sort();
+  assert.deepEqual(Object.keys(manifest.sha256).sort(), files);
+  assert.deepEqual(readdirSync(out).sort(), [...files, 'manifest.json'].sort());
+  for (const file of files) assert.equal(digest(read(file)), manifest.sha256[file]);
+  const start = read('README.md').toString();
+  const setup = read('anti-slop-field-guide.md').toString().split('<a id="client-setup"></a>')[1].split('<a id="prevent"></a>')[0].trim();
+  assert.ok(start.includes(setup));
+  for (const value of [revision, version, manifest.host, 'Experimental — comparative effectiveness unverified.', '--result', 'uninstall codex --apply']) {
+    assert.ok(start.includes(value), value);
+  }
+  for (const file of siblingLinks(start)) assert.ok(files.includes(file), file);
+  pack({}, /overwrite/, '--bundle');
+  const example = JSON.parse(setup.split('```json\n')[1].split('```')[0]);
+  const reply = join(dir, 'private reply.json');
+  const intent = 'Format the total without changing history';
+  for (const [client, file] of [['codex', 'AGENTS.md'], ['claude', 'CLAUDE.md']]) {
+    const project = join(dir, client);
+    execFileSync('git', ['init', '-q', project], { env });
+    const cli = (...args) => execFileSync(join(out, binary), args, { cwd: project, env, encoding: 'utf8', stdio:'pipe' });
+    const original = Buffer.from('Keep user instructions.\r\n');
+    const instructions = join(project, file);
+    writeFileSync(instructions, original);
+    cli('init');
+    cli('verify');
+    cli('install', client, '--apply');
+    const order = join(project, 'order.ts');
+    const source = 'showTotal(formatMoney(order.total))\nsaveRecentOrder(order.id)\n';
+    writeFileSync(order, source);
+    execFileSync('git', ['add', 'order.ts'], { cwd: project, env });
+    const index = join(project, '.git/index');
+    const staged = readFileSync(index);
+    const args = ['review', '--staged', '--intent', intent, '--json'];
+    const packet = JSON.parse(cli(...args));
+    assert.equal(packet.status, 'pending_review');
+    writeFileSync(reply, JSON.stringify({...example, evidenceId:packet.evidenceId}));
+    const report = JSON.parse(cli(...args, '--result', reply));
+    assert.equal(report.status, 'ask');
+    assert.equal(report.question, example.question);
+    assert.equal(report.evidenceId, packet.evidenceId);
+    // A different request cannot borrow this reply, even for identical code.
+    assert.throws(() => cli('review', '--staged', '--intent', 'Track opens', '--result', reply),
+      e => e.status === 1 && !e.stdout && /stale review evidence/.test(e.stderr));
+    const finding = {
+      path:'order.ts', side:'new', line:2, rule:'NS01', requirement:intent,
+      precedent:'Line 1 formats the total before any history update.', cost:'Writes on every render.',
+      alternative:'Remove the second line.', preserve:'Keep the formatted total.', check:'Render twice; expect zero writes.',
+    };
+    writeFileSync(reply, JSON.stringify({version:1, evidenceId:packet.evidenceId, outcome:'findings', findings:[finding]}));
+    const result = JSON.parse(cli(...args, '--result', reply));
+    assert.equal(result.status, 'findings');
+    assert.deepEqual(result.findings, [finding]);
+    cli('uninstall', client, '--apply');
+    assert.deepEqual(readFileSync(instructions), original);
+    assert.deepEqual(readFileSync(index), staged);
+    assert.equal(readFileSync(order, 'utf8'), source);
+  }
+  // An internally consistent checksum cannot make another build's instructions correct.
+  writeFileSync(join(out, 'README.md'), start.replace(revision, 'other'));
+  manifest.sha256['README.md'] = digest(read('README.md'));
+  writeFileSync(join(out, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
+  assert.throws(() => verifyExtracted(out, manifest, join(cwd, 'scripts/explorer.mjs')), /Bundle README/);
 });
 
 test('ls-tree records preserve tabs in Rust paths and do not promote backup files to source', () => {
