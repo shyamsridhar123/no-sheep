@@ -156,7 +156,7 @@ fn explain(id: &str) -> Result<(), String> {
         .ok_or_else(|| format!("unknown rule: {id}"))?;
     let field = |name: &str| rule[name].as_str().unwrap();
     println!(
-        "{id} · {} (candidate)\n{}\nAlternative: {}\nException: {}\nCheck: {}",
+        "{id} · {} (candidate)\n{}\nAlternative: {}\nException: {}\nCheck: {}\n\nExperimental — comparative effectiveness unverified.",
         field("title"),
         field("symptom"),
         field("remediation"),

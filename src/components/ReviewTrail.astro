@@ -1,0 +1,102 @@
+<svg class="trail" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+  <path id="review-path" pathLength="1" stroke-dasharray="1 1" />
+  <circle r="5" fill="var(--sl-color-bg)" />
+  <g>
+    <rect x="-11" y="-11" width="22" height="22" rx="5" fill="var(--sl-color-bg)" />
+    <path d="M-6 0H6 M0 -6V6" stroke-width="3" />
+  </g>
+</svg>
+
+<script>
+  const trail = document.querySelector<SVGSVGElement>('.trail')!;
+  const path = document.querySelector<SVGPathElement>('#review-path')!;
+  const source = trail.querySelector('circle')!;
+  const marker = trail.querySelector('g')!;
+  const scene = document.querySelector<HTMLElement>('.scenery')!;
+  const fence = scene.querySelector('.fence')!;
+  const pause = document.querySelector<HTMLInputElement>('.pause')!;
+  const prompt = document.querySelector('#example .prompt');
+  const diff = document.querySelector<HTMLElement>('.decisions');
+  // The home cases share a grid. In docs, the first block can be a paragraph or a wrapped heading.
+  const target = diff?.querySelector('.line:last-of-type') ?? document.querySelector('.sl-markdown-content > :first-child')!;
+  const quiet = matchMedia('(prefers-reduced-motion: reduce), (forced-colors: active), print');
+  let start = 0, end = 0, length = 0, size = 1, last = -1, frame = 0, stacked = false;
+
+  function draw() {
+    frame = 0;
+    const t = end > start ? Math.max(0, Math.min(1, (scrollY - start) / (end - start))) : 1;
+    if (t === last) return;
+    last = t;
+    // Follow the addition into the gutter, then sweep across the actual line.
+    // A phone's longer vertical run needs to track the scroll to stay on screen.
+    const arrival = stacked ? .94 : .82;
+    const travel = diff ? Math.min(1, t / arrival) : t;
+    const p = stacked ? travel : travel * travel * (3 - 2 * travel);
+    const point = path.getPointAtLength(p * length);
+    scene.style.scale = String(1 + .1 * p);
+    diff?.style.setProperty('--highlight', String(Math.max(0, (t - arrival) / (1 - arrival))));
+    path.style.strokeDashoffset = String(1 - p);
+    source.style.opacity = String(Math.min(1, 50 * p));
+    marker.setAttribute('transform', `translate(${point.x} ${point.y}) scale(${size})`);
+    // Only the diff has a line highlight to take over from the +.
+    marker.style.opacity = String(Math.min(1, 32 * p, diff ? 25 * (1 - p) : 1));
+  }
+
+  function scroll() {
+    if (last === 1 && scrollY >= end) return;
+    if (!frame) frame = requestAnimationFrame(draw);
+  }
+
+  function layout() {
+    cancelAnimationFrame(frame);
+    frame = 0;
+    window.removeEventListener('scroll', scroll);
+    if (pause.checked || quiet.matches) {
+      trail.style.visibility = 'hidden';
+      scene.style.scale = '';
+      diff?.style.removeProperty('--highlight');
+      return;
+    }
+    const box = trail.getBoundingClientRect();
+    const gate = fence.getBoundingClientRect();
+    const row = target.getBoundingClientRect();
+    // Follow the column gap, or the page margin when the demo stacks on a phone.
+    const right = prompt?.getBoundingClientRect().right ?? box.left;
+    stacked = right >= row.left;
+    const gap = Math.min(diff ? 36 : 20, (row.left - (stacked ? 0 : right)) / 2);
+    const lineHeight = diff ? row.height : parseFloat(getComputedStyle(target).lineHeight);
+    const x = row.left - box.left, y = row.top + lineHeight / 2 - box.top;
+    const from = gate.left - box.left, lane = x - gap, r = Math.min(12, gap);
+    const origin = `${from} ${gate.top - box.top}`;
+    source.setAttribute('transform', `translate(${origin})`);
+    const landing = diff ? `V${y - r} q0 ${r} ${r} ${r} H${x}` : `V${y}`;
+    path.setAttribute('d', `M${origin} V4 q0 12 -12 12 H${lane + 12} q-12 0 -12 12 ${landing}`);
+    size = Math.min(1, gap / (diff ? 13 : 16));
+    length = path.getTotalLength();
+    start = Math.max(0, scrollY + gate.top - innerHeight * .88);
+    const focus = stacked ? innerHeight - 72 : innerHeight * .55;
+    const finish = diff ? scrollY + box.top + y - focus : start + scene.clientHeight * .55;
+    end = Math.min(document.documentElement.scrollHeight - innerHeight, finish);
+    last = -1;
+    draw();
+    trail.style.visibility = 'visible';
+    window.addEventListener('scroll', scroll, {passive:true});
+  }
+
+  if ('ResizeObserver' in window) {
+    const resize = new ResizeObserver(layout);
+    // A disclosure or filter can change the available scroll without moving the opening line.
+    for (const el of [scene, trail, target, prompt ?? document.body]) resize.observe(el);
+    window.addEventListener('resize', layout);
+    quiet.addEventListener('change', layout);
+    pause.addEventListener('change', layout);
+  }
+</script>
+
+<style>
+  .trail {
+    position:absolute; inset:0; width:100%; height:100%; pointer-events:none;
+    visibility:hidden; overflow:visible; color:var(--ink-accent);
+  }
+  .trail > path { opacity:.75; }
+</style>

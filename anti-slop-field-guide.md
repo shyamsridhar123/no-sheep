@@ -1,12 +1,14 @@
 # No-Sheep · Anti-slop field guide
 
+**Experimental — comparative effectiveness unverified.** The rules are review prompts, not automatic findings.
+
 Slop is work that adds maintenance cost, obscures intent or changes behavior without serving a current requirement, a supported contract or a concrete operational need. Even a fully working change can contain slop.
 
 > **What could we remove from this change and still meet the requirement?**
 
 Start with the requested outcome. For each questionable addition, identify what would be lost if you removed it. Keep the code when a caller, a supported behavior or an operational constraint needs it. When the answer depends on a missing fact, name that fact before recommending a change.
 
-[Workflow](#choose) · [Client setup](#client-setup) · [Prevention](#prevent) · [Review](#review) · [Recipes](#recipes) · [Rule contract](#contract) · [12 rules](#rules) · [40 patterns](#patterns) · [Worked reviews](#examples) · [Repository survey](#repositories) · [Research](#empirical) · [Deep dives](#deep-dives) · [Experiment](#experiment) · [Scope](#scope)
+[Workflow](#choose) · [Client setup](#client-setup) · [Prevention](#prevent) · [Review](#review) · [Recipes](#recipes) · [Language checks](#language-checks) · [Rule contract](#contract) · [12 rules](#rules) · [40 patterns](#patterns) · [Worked reviews](#examples) · [Repository survey](#repositories) · [Research](#empirical) · [Deep dives](#deep-dives) · [Experiment](#experiment) · [Scope](#scope)
 
 Use the [agent instructions](no-sheep-agent.md) when writing code or open the [interactive explorer](anti-slop-explorer.html) to compare examples.
 
@@ -155,6 +157,76 @@ Use **Review only** in the [portable instructions](no-sheep-agent.md). These fou
 
 A catalog check can validate NS01’s references, not decide which request applies. Likewise, a valid NS04 entry does not prove that inlining a public facade is safe: a supported import breaks even when the implementation is a single line.
 
+<a id="project-note"></a>
+
+### One exception, not a directory waiver
+
+When writing or reviewing code, use an optional note in the existing project instructions. Match the rule, path **and** reason. A note narrows a suggestion; it never disables a check. This example uses a candidate rule, not a CLI setting or release policy.
+
+```text
+NS04 | src/api/orders.js | Keep fetchOrder: v1 clients import it by name until v1 retires.
+```
+
+Use repository-relative paths. `src/api/orders.js` means that file only. A trailing slash means a subtree: `src/api/` includes `src/api/v1/orders.js`, not `src/api-old/orders.js`. Even inside a subtree, the stated reason must apply.
+
+| What the reviewer finds | What to do |
+| --- | --- |
+| `fetchOrder` in the named file | Keep the export. Exercise a v1 import, a found ID and a rejected read. Revisit the note when v1 support ends. |
+| A private `readOrder` beside it or the same forwarder in `src/ui/orders.js` | Neither is protected. Inline only if `orders.get(id)` preserves the receiver, the result, one read and the original rejection. |
+| No note | Apply normal NS04 exceptions. The supported import still needs to work. |
+| Instructions require the old import, but a note says to remove it | Follow the applicable instructions and flag the stale note. For equally applicable conflicting notes, ask the owner which clients are supported before deleting anything. |
+| Unknown rule, moved file or `NS04` plus a path without a reason | Identify the invalid field to the owner for correction. Do not expand the scope. Apply normal checks and ask if the caller contract is unknown. |
+
+<a id="language-checks"></a>
+
+### The same review in JavaScript and Python
+
+These standalone examples use the two languages in the historical pilot, not its code or results. In JavaScript, [strip-json-comments at ba1182c](https://github.com/sindresorhus/strip-json-comments/blob/ba1182cbeae33349b8f8d6094d34772d631ac7d4/index.js#L4-L26) selects a local helper behind one export; [its tests](https://github.com/sindresorhus/strip-json-comments/blob/ba1182cbeae33349b8f8d6094d34772d631ac7d4/test.js#L1-L18) check exact strings. In Python, [humanize at 14965a7](https://github.com/python-humanize/humanize/blob/14965a74953eb5119859975e7c452a04b481cdae/src/humanize/number.py#L150-L156) reuses separator helpers; [its tests](https://github.com/python-humanize/humanize/blob/14965a74953eb5119859975e7c452a04b481cdae/tests/test_number.py#L80-L83) exercise the package export.
+
+The card receives string parts and validated v1 or v2 records. Read each row as proposed code → smaller change. The checks below use the same caller expectations in both languages.
+
+| Decision | [JavaScript](#labels-js) | [Python](#labels-py) | What must survive? |
+| --- | --- | --- | --- |
+| NS02 · Reuse the card formatter instead of duplicating its policy | `parts.filter(Boolean).join(" ")` → `displayName(parts)` | `" ".join(filter(None, parts))` → `display_name(parts)` | Display `Ada` without trailing space. Keep the export join separate: dropping the empty surname shifts the ID in `Ada,,42`. |
+| NS04 · Skip a private forwarding call | `const wrap = row => label(row); wrap(row)` → `label(row)` | `def _wrap(row): return label(row)` then `_wrap(row)` → `label(row)` | Keep the old public alias. Deleting it breaks the v1 caller even though direct calls still work. |
+| NS10 · Retire dispatch, not stored data | `readers[row.version](row)` → `row.version === 1 ? row.label : row.name` | `readers[row["version"]](row)` → `row["label"] if row["version"] == 1 else row["name"]` | Two field reads need no registry. A v2-only reader loses `<AB>`; a truthiness fallback revives stale text for an empty v2 name. |
+
+<a id="labels-js"></a>
+
+**JavaScript** · Save as `labels.mjs` and run `node labels.mjs`.
+
+```js
+import assert from 'node:assert/strict';
+const displayName = parts => parts.filter(Boolean).join(" ");
+const label = row => row.version === 1 ? row.label : row.name;
+export const legacyLabel = label;
+
+const parts = ["Ada", ""];
+assert.equal(displayName(parts), "Ada");
+assert.equal([...parts, 42].join(","), "Ada,,42");
+assert.equal(legacyLabel({version: 1, label: "<AB>"}), "<AB>");
+assert.equal(label({version: 2, name: "", label: "old"}), "");
+```
+
+<a id="labels-py"></a>
+
+**Python** · Save as `labels.py` and run `python labels.py` with assertions enabled.
+
+```python
+def display_name(parts):
+    return " ".join(filter(None, parts))
+
+def label(row):
+    return row["label"] if row["version"] == 1 else row["name"]
+
+legacy_label = label
+parts = ["Ada", ""]
+assert display_name(parts) == "Ada"
+assert ",".join([*parts, "42"]) == "Ada,,42"
+assert legacy_label({"version": 1, "label": "<AB>"}) == "<AB>"
+assert label({"version": 2, "name": "", "label": "old"}) == ""
+```
+
 <a id="contract"></a>
 
 ## Rule contract
@@ -189,7 +261,7 @@ The [catalog](anti-slop-catalog.json) owns `framework.rules`. Each entry require
 
 **Lifecycle.** Before adding a rule, show why an existing exception or example cannot express it. Allocate the next unused number, include the pair and its references, remove any newly mapped pattern from exclusions, and check the guide and explorer together. Edit wording in place for the same decision; never renumber or recycle an ID. For retirement, preserve the old anchor and a historical record with the ID, reason, last example and successor if any. Reassign or explain any orphaned patterns. Keep historical entries out of current recommendations.
 
-For example, a hypothetical NS13 about unused export selectors would need a private CSV-only example and a public caller that requires format rejection. If review finds NS05 covers both, do not add NS13. If it had already shipped, retain NS13 as a historical pointer to NS05 and allocate NS14 next. The current rules remain candidates pending the [paired pilot](https://github.com/shyamsridhar123/no-sheep/issues/7).
+For example, a hypothetical NS13 about unused export selectors would need a private CSV-only example and a public caller that requires format rejection. If review finds NS05 covers both, do not add NS13. If it had already shipped, retain NS13 as a historical pointer to NS05 and allocate NS14 next. All twelve rules remain candidates in experimental v0.1.0. The [paired pilot](https://github.com/shyamsridhar123/no-sheep/issues/7) is post-release research, not evidence for this version.
 
 <a id="recipes"></a>
 

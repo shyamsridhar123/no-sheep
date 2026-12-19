@@ -1,0 +1,125 @@
+---
+import { Icon } from '@astrojs/starlight/components';
+import { firstLine } from '../order.js';
+
+const { scenario, question } = Astro.props;
+// The first slide withholds the answer. A missing caller has no known answer.
+const pending = question || !scenario.events;
+const events = scenario.events ?? [{at:'On open?'}, {at:'On render?'}];
+const rows = [{
+  label:`With line ${firstLine + 1}`, values:events.map(event => pending ? null : event.writes),
+  matches:pending ? 'unknown' : String(scenario.id === 'keep'),
+}];
+if (!pending) rows.push({label:'Without it', values:events.map(() => 0), matches:String(scenario.id === 'remove')});
+---
+
+<div class="trace" style={`--events:${events.length}`}>
+  <div class="legend">
+    <span><Icon name="database" size="1.12em" /> History writes</span>
+    <button type="button" aria-label="Replay history trace" hidden>Replay</button>
+  </div>
+  <table aria-label="History writes">
+    <thead>
+      <tr>
+        <td></td>
+        {events.map(event => <th scope="col">{event.at}</th>)}
+        <th scope="col">Total</th>
+      </tr>
+    </thead>
+    <tbody>
+      {rows.map(({label, values, matches}) => (
+        <tr data-matches={matches}>
+          <th scope="row">{label}</th>
+          {values.map((n, i) => (
+            <td data-writes={n ?? '?'} style={`--index:${i}`}>
+              <span class="sr-only">{n ?? 'Unknown'}</span>
+              <span class="beat" aria-hidden="true"><i>{n === 1 && `+${n}`}</i></span>
+            </td>
+          ))}
+          <td class="total"><strong>{pending ? '?' : values.reduce((sum,n) => sum + n, 0)}</strong></td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+</div>
+
+<script>
+  // Let the reader reach the graphic first, including on a short screen. CSS
+  // starts it again when a radio selection or a slide makes a new case visible.
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(entries => {
+      for (const {target, intersectionRatio} of entries) {
+        if (intersectionRatio < .5) continue;
+        target.classList.add('ready');
+        observer.unobserve(target);
+      }
+    }, {threshold:.5, rootMargin:'0px 0px -100px'});
+    for (const trace of document.querySelectorAll('.trace')) {
+      observer.observe(trace);
+      const replay = trace.querySelector('button')!;
+      replay.hidden = false;
+      replay.addEventListener('click', () => {
+        trace.classList.add('ready');
+        for (const motion of trace.getAnimations({subtree:true})) {
+          motion.currentTime = 0;
+          motion.play();
+        }
+      });
+    }
+  }
+</script>
+
+<style>
+  .trace { --tick:.52s; margin-block:1em .65em; border-block-start:1px solid var(--edge); }
+  .legend, .legend span, button { display:flex; gap:.45em; align-items:center; }
+  .legend { justify-content:space-between; min-height:2.75rem; font-size:.92em; font-weight:600; color:var(--sl-color-white); }
+  .legend svg { color:var(--subtle); }
+  button {
+    display:none; border:0; background:none; min-height:2.75rem; cursor:pointer; color:var(--ink-accent);
+    font:inherit; font-size:.93em; padding:0 .25rem; -webkit-tap-highlight-color:transparent;
+  }
+  button::before { content:''; margin-left:2px; border:solid transparent; border-width:.36em 0 .36em .58em; border-left-color:currentColor; }
+  button:active { color:var(--sl-color-white); }
+  @media (hover:hover) { button:hover { text-decoration:underline; text-underline-offset:.18em; } }
+  table { width:100%; table-layout:fixed; border-collapse:collapse; font-size:.9em; line-height:1.3; }
+  td, th { padding:0; font-weight:500; }
+  tr > :first-child { width:7.25em; text-align:start; }
+  tr > :last-child { width:3.5em; text-align:end; }
+  thead { color:var(--subtle); font-size:.94em; }
+  thead th { padding-bottom:.24em; text-align:center; }
+  tbody { color:var(--question); }
+  tbody th { color:var(--sl-color-text); }
+  [data-matches='true'] { color:var(--ink-accent); }
+  [data-matches='false'] { color:var(--cut); }
+  .total { font:700 1.5em/1.65 var(--__sl-font-mono); font-variant-numeric:tabular-nums; }
+  .total strong { display:inline-block; min-width:1.6em; text-align:center; }
+  [data-writes] { background:linear-gradient(var(--edge),var(--edge)) center/1px 100% no-repeat; }
+  .beat { display:flex; align-items:end; height:1.47em; }
+  .beat::before, .beat::after { content:''; flex:1; border-bottom:2px solid; }
+  i { display:block; border:2px solid; border-bottom:0; }
+  [data-writes='1'] i {
+    display:grid; place-items:center; height:100%; width:2.5em; text-align:center;
+    font:700 .88em/1 var(--__sl-font-mono); background:color-mix(in srgb,currentColor 12%,transparent);
+  }
+  [data-writes='0'] i { width:6px; height:6px; background:currentColor; translate:0 2px; }
+  [data-writes='?'] .beat { align-items:center; }
+  [data-writes='?'] .beat::before, [data-writes='?'] .beat::after { border-bottom:2px dashed; }
+  [data-writes='?'] i { border:2px solid; width:.8em; height:.8em; rotate:45deg; margin-inline:.25em; }
+  @media (max-width:25rem) {
+    table { font-size:.8125rem; }
+    tr > :first-child { width:6.4em; }
+    tr > :last-child { width:2.75em; }
+  }
+  @media (max-width:22.5rem) {
+    thead { font-size:.92em; }
+    thead th { padding-inline:.2em; }
+    tr > :first-child { width:6.65em; }
+  }
+  @media screen and (prefers-reduced-motion:no-preference) and (forced-colors:none) {
+    button:not([hidden]) { display:flex; }
+    .ready .beat { animation:plot var(--tick) linear calc(var(--index) * var(--tick)) both; }
+    .ready strong { animation:stamp .32s cubic-bezier(.34,1.56,.64,1) calc(var(--events) * var(--tick)) both; }
+  }
+  @keyframes plot { from { clip-path:inset(-5px 100% -5px 0); } to { clip-path:inset(-5px 0); } }
+  @keyframes stamp { from { transform:translateY(.12em) scale(.86); } }
+</style>

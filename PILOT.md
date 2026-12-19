@@ -1,6 +1,8 @@
 # Paired pilot · NS-301 and NS-302
 
-**Local pilot, not release approval.** The original plan and brief are frozen at `12273bd`. Keep each round’s attempts and simulated reviews separate from human verdicts. The twelve rules are candidates, not a shipped set. Use this document to prepare the [pilot](BACKLOG.md#ns-301), not as a prompt for either arm.
+**Local pilot, not release approval.** The original plan and brief are frozen at `12273bd`. Keep each round’s attempts and simulated reviews separate from human verdicts. The twelve rules are candidates, not a shipped set. Keep this historical [protocol](BACKLOG.md#ns-301) out of agent sessions.
+
+**No v0.1.0 pilot.** The [experimental release decision](docs/adr/005-experimental-release.md) defers comparative research until after release. It does not validate the rules or authorize another run. The following protocol and tasks are historical. Do not resume interrupted attempts or use these tasks as a new sample.
 
 ## Second round · protocol before launch
 
@@ -14,7 +16,7 @@ This local simulation is an explicit departure from the human-review step below,
 
 ## Six task briefs
 
-These are public historical snapshots, not requests to modify upstream repositories. J uses [strip-json-comments](https://github.com/sindresorhus/strip-json-comments) (JavaScript); P uses [humanize](https://github.com/python-humanize/humanize) (Python). Each revision link pins the full starting SHA. Both projects include MIT notices at those revisions. Preserve them with redistributed material. Share only authorized, scrubbed artifacts; arrange reviewers and confirm sharing permissions before running.
+These are **rehearsal tasks, not new pilot evidence**. Do not modify upstream repositories. J uses [strip-json-comments](https://github.com/sindresorhus/strip-json-comments) (JavaScript); P uses [humanize](https://github.com/python-humanize/humanize) (Python). Each revision link pins the full starting SHA. Both projects include MIT notices at those revisions. Preserve them with redistributed material. Share only authorized, scrubbed artifacts; arrange reviewers and confirm sharing permissions before running.
 
 Give each session **only** its clean source snapshot and its task text below, prefixed with: “Make the requested change using local conventions. Preserve unrelated behavior and report the checks you ran. If already satisfied, report evidence and leave the tree unchanged.” Do not supply future history, the reference solution or the evaluator notes.
 

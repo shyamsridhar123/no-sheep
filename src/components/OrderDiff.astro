@@ -1,6 +1,6 @@
 ---
 import { Icon } from '@astrojs/starlight/components';
-import { rule, firstLine, lines } from '../order.js';
+import { rule, firstLine, lines, total } from '../order.js';
 
 const base = import.meta.env.BASE_URL;
 const { scenario, question = false } = Astro.props;
@@ -22,13 +22,20 @@ const { scenario, question = false } = Astro.props;
       </div>
     ))}
   </figure>
-  {!question && (
+  {question ? (
+    <div class="output">
+      <span>Before<strong>{total.before}</strong></span>
+      <Icon name="right-arrow" class="forward" />
+      <span>Formatted<strong>{total.after}</strong></span>
+    </div>
+  ) : (
     <div class="annotation">
       <h3>
         <Icon name={scenario.id === 'ask' ? 'question-circle' : scenario.id === 'keep' ? 'approve-check-circle' : 'close'} />
         <span><strong>{scenario.decision}</strong> {scenario.subject}</span>
       </h3>
       <p>{scenario.reason}</p>
+      <slot />
       <p class="check"><strong>Check:</strong> {scenario.check}</p>
     </div>
   )}
@@ -60,10 +67,14 @@ const { scenario, question = false } = Astro.props;
   code { overflow-wrap:anywhere; }
   .line:first-of-type { background:color-mix(in srgb,var(--cut) 8%, transparent); color:var(--subtle); }
   .line:first-of-type .sign, .line:first-of-type code span { color:var(--cut); }
-  .line:last-of-type { position:relative; background:color-mix(in srgb,var(--signal) 15%, transparent); }
-  .line:last-of-type::before { content:''; position:absolute; inset-block:0; inset-inline-start:-1px; border-inline-start:3px solid var(--signal); }
+  .line:last-of-type { position:relative; isolation:isolate; background:none; }
+  .line:last-of-type::after { content:''; position:absolute; inset-block:0; inset-inline-start:-1px; border-inline-start:3px solid var(--signal); }
+  .line:last-of-type::before {
+    content:''; position:absolute; inset:0; z-index:-1; background:color-mix(in srgb,var(--signal) 15%, transparent);
+    transform-origin:left; scale:var(--highlight,1) 1;
+  }
   .line:last-of-type :is(.number, code span) { color:var(--signal); font-weight:700; }
-  .annotation { padding-block:1.25em; position:relative; }
+  .annotation { padding-block:1.25em 1em; position:relative; }
   .annotation::before { content:''; position:absolute; top:0; inset-inline-start:.77em; height:1em; border-inline-start:1px dashed var(--signal); }
   h3 { color:var(--signal); font-size:1.27em; font-weight:600; letter-spacing:-.02em; line-height:1.25; }
   h3 :global(svg) { font-size:1.2em; flex:none; }
@@ -75,7 +86,20 @@ const { scenario, question = false } = Astro.props;
   .case-links { border-top:1px solid var(--edge); padding-top:.65em; }
   .case-links a { min-height:2.25rem; color:var(--ink-accent); font-weight:570; }
   .case-links a:first-child { color:var(--subtle); }
-  [data-case='question'] .case-links { border:0; }
+  .output {
+    display:grid; grid-template-columns:1fr auto 1fr; align-items:center; justify-items:center;
+    padding-block:1.75em; font-size:.9em; color:var(--subtle);
+  }
+  .output span { display:grid; gap:.35em; text-align:center; }
+  .output strong { font:700 1.8em/1.2 var(--__sl-font-mono); color:var(--sl-color-white); }
+  .output span:last-child strong { color:var(--ink-accent); }
+  @media (prefers-reduced-motion:no-preference) {
+    .line:last-of-type::before { animation:mark .46s cubic-bezier(.2,.7,.1,1); }
+    .annotation h3, .request { animation:decide .36s cubic-bezier(.16,1,.3,1); }
+    .output span:last-child strong { animation:decide .42s cubic-bezier(.16,1,.3,1) .22s backwards; }
+  }
+  @keyframes mark { from { transform:scaleX(0); } }
+  @keyframes decide { from { opacity:.5; transform:translateY(.45em); } }
   @media (max-width:60rem) {
     .line { grid-template-columns:2.45em 1.45em minmax(0,1fr); }
   }
