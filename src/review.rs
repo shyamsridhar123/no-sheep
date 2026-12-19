@@ -164,8 +164,10 @@ fn decision_text(report: &Value, files: &[String]) -> Result<String, String> {
     if report["intent"].is_string() {
         text.push_str(&format!("Request: {}\n", field("intent")));
     }
+    // Git uses '/' for separators. Escape literal backslashes in names so
+    // a filename spelling a control escape cannot impersonate another path.
     for file in files {
-        text.push_str(&format!("  {}\n", readable(file)));
+        text.push_str(&format!("  {}\n", file.escape_debug()));
     }
     match report["status"].as_str().unwrap() {
         "ask" => text.push_str(&format!("Ask: {}\n", field("question"))),
@@ -178,7 +180,7 @@ fn decision_text(report: &Value, files: &[String]) -> Result<String, String> {
                 let rule = crate::rule(id)?;
                 text.push_str(&format!(
                     "\n{}:{} ({})\nCandidate {id}: {}\n{}\n",
-                    value("path"),
+                    f["path"].as_str().unwrap().escape_debug(),
                     f["line"],
                     value("side"),
                     rule["title"].as_str().unwrap(),
@@ -538,4 +540,29 @@ fn guided_review_never_guesses_or_adds_reviewer_flags() {
     }
     let args = guide(&b"base\n--reviewer\nintent\n"[..], io::sink()).unwrap();
     assert!(Review::parse(&args, false).is_none());
+}
+
+#[test]
+fn readable_git_paths_distinguish_literal_escapes_from_controls() {
+    let paths = [
+        "cafe\u{301}.rs",
+        "हिन्दी.rs",
+        "left\u{202e}right.rs",
+        r"left\u{202e}right.rs",
+    ];
+    let report = json!({
+        "scope":"base", "from":"base", "to":"head", "evidenceId":"id", "status":"findings",
+        "findings":paths.map(|path| json!({"path":path,"side":"new","line":1,"rule":"NS01"}))
+    });
+    let text = decision_text(&report, &paths.map(String::from)).unwrap();
+    assert!(!text.contains('\u{202e}'));
+    for name in [
+        paths[0],
+        paths[1],
+        r"left\u{202e}right.rs",
+        r"left\\u{202e}right.rs",
+    ] {
+        assert!(text.contains(&format!("  {name}\n")), "{text}");
+        assert!(text.contains(&format!("\n{name}:1 (new)\n")), "{text}");
+    }
 }
