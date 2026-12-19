@@ -3,6 +3,8 @@ import hashlib
 import importlib.util
 import io
 import json
+import os
+import subprocess
 from pathlib import Path
 import tarfile
 import tempfile
@@ -56,6 +58,30 @@ class InstallTests(unittest.TestCase):
         installer.uninstall(self.bin)
         self.assertFalse(self.target.exists())
         self.assertEqual(other.read_bytes(), b'user-owned')
+
+    @unittest.skipUnless(os.environ.get('NS_TEST_BUNDLE_REVISION'), 'requires a fresh host build')
+    def test_host_binary_on_path(self):
+        # The host job has just built and checked this archive. This isolated
+        # test pin exercises installation, not trust in an external download.
+        revision = os.environ['NS_TEST_BUNDLE_REVISION']
+        directory = Path(__file__).resolve().parents[1] / 'target/bundles'
+        (archive,) = directory.glob(f'no-sheep-*-{installer.sys.platform}-x64-{revision}.tar.gz')
+        with tarfile.open(archive, 'r:gz') as tar:
+            manifest = json.load(tar.extractfile('manifest.json'))
+        version = manifest['version']
+        self.pins[version] = (revision, {installer.sys.platform: (
+            digest(archive.read_bytes()), manifest['sha256'][installer.BINARY])})
+        old = self.archive('old')
+        installer.install(self.bin, 'old', old)
+        installer.install(self.bin, version, archive)
+        # Windows resolves executables using the parent's PATH.
+        with patch.dict(os.environ, {'PATH': str(self.bin)}):
+            output = subprocess.check_output([installer.BINARY, '--version'], cwd=self.root, text=True)
+        self.assertEqual(output.strip(), 'no-sheep ' + version)
+        installer.install(self.bin, 'old', old)
+        self.assertEqual(self.target.read_bytes(), b'binary old')
+        installer.uninstall(self.bin)
+        self.assertFalse(self.target.exists())
 
     def test_refusals_preserve_install(self):
         original = self.archive('old')
