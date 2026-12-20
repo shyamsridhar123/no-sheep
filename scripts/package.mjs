@@ -108,6 +108,25 @@ function build(root, pkg) {
   return { host, version: pkg.version, build: { locked: true, profile: 'release', rebuilt: true, binary } };
 }
 
+// Signing changes the executable. Only digest the bytes that passed the owner's policy.
+export function binaryDigest(root, { host, version }, cert, env = process.env, invoke = run) {
+  const path = join(root, binary);
+  if (cert !== undefined) {
+    if (['CI', 'GITHUB_ACTIONS', 'GITHUB_SHA', 'TF_BUILD', 'JENKINS_URL', 'GITLAB_CI', 'BUILDKITE', 'CIRCLECI'].some(key => key in env)) {
+      throw Error('Signing is local to the release owner, never CI');
+    }
+    if (host !== 'aarch64-apple-darwin' || !/^\d+\.\d+\.\d+$/.test(version)) {
+      throw Error('Signing requires a native Apple Silicon release version');
+    }
+    if (!/^[a-f0-9]{40}$/i.test(cert)) throw Error('Expected a Developer ID Application certificate fingerprint');
+    const requirement = 'anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] exists ' +
+      `and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf = H"${cert}"`;
+    invoke(root, '/usr/bin/codesign', '--force', '--sign', cert, '--options', 'runtime', '--timestamp', path);
+    invoke(root, '/usr/bin/codesign', '--verify', '--strict', `-R=${requirement}`, path);
+  }
+  return hash(readFileSync(path));
+}
+
 export function verifyExtracted(out, manifest, checker) {
   const files = payload(manifest.kind);
   const names = [...files, 'manifest.json'];
@@ -137,8 +156,15 @@ export function verifyExtracted(out, manifest, checker) {
 }
 
 function main() {
-  const bundle = process.argv.length === 3 && process.argv[2] === '--bundle';
-  if (!bundle && process.argv.length !== 2) throw Error('Usage: node scripts/package.mjs [--bundle]');
+  const args = process.argv.slice(2);
+  const bundle = args[0] === '--bundle';
+  const signing = bundle && args.length === 3 && args[1] === '--sign-macos';
+  if (args.length && !(bundle && args.length === 1) && !signing) {
+    throw Error('Usage: node scripts/package.mjs [--bundle [--sign-macos CERT_FINGERPRINT]]');
+  }
+  if (signing && (process.platform !== 'darwin' || process.arch !== 'arm64')) {
+    throw Error('Signing requires native Apple Silicon');
+  }
   checkoutRoot();
   const revision = git('rev-parse', 'HEAD').toString().trim();
   if ((process.env.GITHUB_ACTIONS || process.env.GITHUB_SHA !== undefined) && process.env.GITHUB_SHA !== revision) {
@@ -159,7 +185,7 @@ function main() {
     git('check-ignore', '-q', output);
     if (existsSync(output)) throw Error(`Refusing to overwrite ${output}`);
     const built = build(root, pkg);
-    sha256[binary] = hash(readFileSync(join(root, binary)));
+    sha256[binary] = binaryDigest(root, built, args[2]);
     const manifest = { kind, revision, platform, arch, ...built, sha256 };
     if (bundle) {
       const readme = bundleReadme(root, manifest);

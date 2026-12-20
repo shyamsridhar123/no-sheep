@@ -669,7 +669,7 @@ Checks here record local implementation, not sign-off. See [how to rehearse the 
 - [x] Build on [NS-510](#ns-510). Provide a documented one-command install per supported platform, with a verified archive fallback. Check version, platform, provenance and digest before use. No Rust or Node prerequisite for a prebuilt CLI.
 - [x] In a clean environment, verify the binary on PATH outside Git, upgrade and roll back. Reject a corrupt or wrong-platform archive without damaging an existing install. Uninstall without touching project instructions or user changes.
 
-**Evidence:** [Installer](scripts/install.py) and [offline controls](tests/install_bundle.py). On Windows x64, installed the pinned public 0.1.0 CLI, upgraded to the verified `4d98dde` Windows development bundle from the main workflow and rolled back. Checked each version on a temporary PATH outside Git and removed the CLI. Only the isolated test process added a development pin. All three host jobs check a fixture upgrade and rollback, not a two-release production upgrade.
+**Evidence:** [Installer](scripts/install.py) and [offline controls](tests/install_bundle.py). On Windows x64, installed the pinned public 0.1.0 CLI, upgraded to the verified `4d98dde` Windows development bundle from the main workflow and rolled back. Checked each version on a temporary PATH outside Git and removed the CLI. Only the isolated test process added a development pin. The [host checks](tests/install_bundle.py) now require a working earlier development CLI before upgrade and after rollback. This is not a two-release production upgrade.
 
 <a id="ns-707"></a>
 
