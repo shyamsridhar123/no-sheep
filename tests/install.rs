@@ -402,6 +402,43 @@ fn ns708_setup_previews_both_files_and_preserves_user_content() {
     }
 }
 
+#[cfg(windows)]
+#[test]
+fn ns708_failed_instruction_rename_leaves_a_reusable_brief() {
+    use std::os::windows::fs::OpenOptionsExt;
+
+    for (client, name) in CLIENTS {
+        let repo = Repo::new();
+        let path = repo.0.join(name);
+        let original = b"Existing instructions\r\n";
+        fs::write(&path, original).unwrap();
+        let apply = ["init", "--agent", client, "--apply"];
+        // Permit the write preflight but deny delete sharing for the final rename.
+        let lock = fs::File::options()
+            .read(true)
+            .share_mode(1 | 2)
+            .open(&path)
+            .unwrap();
+        repo.run(CLI, &apply, 1);
+        assert_eq!(fs::read(&path).unwrap(), original);
+        for entry in fs::read_dir(&repo.0).unwrap() {
+            let name = entry.unwrap().file_name();
+            assert!(!name.to_string_lossy().ends_with(".tmp"), "left {name:?}");
+        }
+        repo.run(CLI, &["verify"], 0);
+        drop(lock);
+
+        repo.run(CLI, &apply, 0);
+        let installed = fs::read_to_string(&path).unwrap();
+        assert!(installed.as_bytes().starts_with(original) && installed.contains(BRIEF));
+        repo.run(CLI, &apply, 0);
+        assert_eq!(fs::read_to_string(&path).unwrap(), installed);
+        repo.run(CLI, &["uninstall", client, "--apply"], 0);
+        assert_eq!(fs::read(path).unwrap(), original);
+        repo.run(CLI, &["verify"], 0);
+    }
+}
+
 #[cfg(any(unix, windows))]
 #[test]
 fn ns708_refuses_inaccessible_writes_even_when_mode_looks_writable() {
