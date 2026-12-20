@@ -28,10 +28,20 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def host_arch():
+    machine = platform.machine().lower()
+    if sys.platform == 'darwin' and machine == 'arm64':
+        return 'arm64'
+    if sys.platform in ('linux', 'win32') and machine in ('amd64', 'x86_64'):
+        return 'x64'
+    raise ValueError(f'Unsupported host: {sys.platform}-{machine}')
+
+
 def check_existing(path):
     if path.is_symlink():
         raise ValueError(f'Refusing symlink: {path}')
     if path.exists():
+        host_arch()
         known = {pins[sys.platform][1] for _, pins in RELEASES.values() if sys.platform in pins}
         if not path.is_file() or digest(path.read_bytes()) not in known:
             raise ValueError(f'Unrecognized or modified executable: {path}')
@@ -45,10 +55,11 @@ def uninstall(directory):
 
 def install(directory, version, archive):
     revision, pins = RELEASES[version]
-    if sys.platform not in pins or platform.machine().lower() not in ('amd64', 'x86_64'):
-        raise ValueError('This release supports Linux and Windows x64 only')
+    arch = host_arch()
+    if sys.platform not in pins:
+        raise ValueError(f'No pinned release for {version} on {sys.platform}-{arch}')
     archive_hash, binary_hash = pins[sys.platform]
-    asset = f'no-sheep-{version}-{sys.platform}-x64-{revision}.tar.gz'
+    asset = f'no-sheep-{version}-{sys.platform}-{arch}-{revision}.tar.gz'
     url = f'https://github.com/shyamsridhar123/no-sheep/releases/download/v{version}/{asset}'
     with (archive.open('rb') if archive else urlopen(url, timeout=45)) as source:
         data = source.read(16 * 1024 * 1024)
@@ -57,7 +68,7 @@ def install(directory, version, archive):
     with tarfile.open(fileobj=io.BytesIO(data), mode='r:gz') as tar:
         manifest = json.load(tar.extractfile('manifest.json'))
         expected = dict(kind='local-bundle', revision=revision, platform=sys.platform,
-                        version=version, arch='x64')
+                        version=version, arch=arch)
         if any(manifest.get(k) != v for k, v in expected.items()):
             raise ValueError('Release identity mismatch')
         binary = tar.extractfile(BINARY).read()

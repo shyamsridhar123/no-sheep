@@ -36,7 +36,7 @@ class InstallTests(unittest.TestCase):
         version = label
         payload = ('binary ' + version).encode()
         manifest = dict(kind='local-bundle', version=version, revision='a'*40,
-                        platform=installer.sys.platform, arch='x64', sha256={installer.BINARY: digest(payload)})
+                        platform=installer.sys.platform, arch=installer.host_arch(), sha256={installer.BINARY: digest(payload)})
         manifest.update(changes)
         path = self.root / (version + '.tar.gz')
         with tarfile.open(path, 'w:gz') as tar:
@@ -46,6 +46,29 @@ class InstallTests(unittest.TestCase):
                 tar.addfile(entry, io.BytesIO(data))
         self.pins[version] = ('a'*40, {installer.sys.platform: (digest(path.read_bytes()), digest(payload))})
         return path
+
+    @patch.object(installer.sys, 'platform', 'darwin')
+    @patch.object(installer, 'BINARY', 'no-sheep')
+    @patch.object(installer.platform, 'machine', return_value='arm64')
+    @patch.object(installer, 'urlopen')
+    def test_mac_requires_its_own_arm64_release(self, download, machine):
+        self.pins['old'] = ('a'*40, {'linux': ('unused', 'unused')})
+        with self.assertRaises(ValueError):
+            installer.install(self.bin, 'old', None)
+        archive = self.archive('new', arch='arm64')
+        machine.return_value = 'x86_64'
+        with self.assertRaises(ValueError):
+            installer.install(self.bin, 'new', None)
+        download.assert_not_called()
+        machine.return_value = 'arm64'
+        download.return_value = io.BytesIO(archive.read_bytes())
+        installer.install(self.bin, 'new', None)
+        self.assertTrue(download.call_args.args[0].endswith(f"/no-sheep-new-darwin-arm64-{'a'*40}.tar.gz"))
+        with self.assertRaisesRegex(ValueError, 'identity'):
+            installer.install(self.bin, 'bad', self.archive('bad', arch='x64'))
+        self.assertEqual((self.bin / 'no-sheep').read_bytes(), b'binary new')
+        installer.uninstall(self.bin)
+        self.assertFalse((self.bin / 'no-sheep').exists())
 
     def test_round_trip(self):
         old, new = self.archive('old'), self.archive('new')
@@ -65,7 +88,7 @@ class InstallTests(unittest.TestCase):
         # test pin exercises installation, not trust in an external download.
         revision = os.environ['NS_TEST_BUNDLE_REVISION']
         directory = Path(__file__).resolve().parents[1] / 'target/bundles'
-        (archive,) = directory.glob(f'no-sheep-*-{installer.sys.platform}-x64-{revision}.tar.gz')
+        (archive,) = directory.glob(f'no-sheep-*-{installer.sys.platform}-{installer.host_arch()}-{revision}.tar.gz')
         with tarfile.open(archive, 'r:gz') as tar:
             manifest = json.load(tar.extractfile('manifest.json'))
         version = manifest['version']
@@ -78,6 +101,14 @@ class InstallTests(unittest.TestCase):
         with patch.dict(os.environ, {'PATH': str(self.bin)}):
             output = subprocess.check_output([installer.BINARY, '--version'], cwd=self.root, text=True)
         self.assertEqual(output.strip(), 'no-sheep ' + version)
+        project = self.root / 'project'
+        subprocess.run(['git', 'init', '-q', project], check=True)
+        (project / 'order.ts').write_text('showTotal(formatMoney(order.total))\n')
+        subprocess.run(['git', 'add', 'order.ts'], cwd=project, check=True)
+        packet = json.loads(subprocess.check_output(
+            [self.target, 'review', '--staged', '--intent', 'Format the total', '--json'], cwd=project))
+        self.assertEqual(packet['status'], 'pending_review')
+        self.assertEqual(packet['files'], ['order.ts'])
         installer.install(self.bin, 'old', old)
         self.assertEqual(self.target.read_bytes(), b'binary old')
         installer.uninstall(self.bin)

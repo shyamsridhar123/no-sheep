@@ -57,13 +57,16 @@ export function bundleReadme(root, { version, revision, host }) {
   if (!setup?.includes('Experimental — comparative effectiveness unverified.') || !setup.includes('--result')) {
     throw Error('Missing experimental setup or review handoff');
   }
+  const scope = host === 'aarch64-apple-darwin'
+    ? 'Apple Silicon macOS build for review only. Not cleared for distribution.'
+    : 'Linux and Windows only.';
   return `# No-Sheep ${version} · ${host}
 
 Built from \`${revision}\`.${version.endsWith('-dev') ? ' Development build only.' : ''}
 
 ## Release notes
 
-**Experimental — comparative effectiveness unverified.** Linux and Windows only.
+**Experimental — comparative effectiveness unverified.** ${scope}
 The staged review now shows how to return a decision with \`--result\`. It never applies a proposed edit.
 
 Use the [agent brief](${brief}) on its own, or use Git and the bundled CLI for a staged review.
@@ -78,13 +81,20 @@ ${setup}
 `;
 }
 
+export function checkHost(host, platform, arch) {
+  if (platform === 'darwin') {
+    if (arch === 'arm64' && host === 'aarch64-apple-darwin') return;
+  } else {
+    const cpu = { x64: 'x86_64', arm64: 'aarch64' }[arch];
+    const os = { win32: 'windows', linux: 'linux' }[platform];
+    if (cpu && os && host?.startsWith(`${cpu}-`) && host.split('-').includes(os)) return;
+  }
+  throw Error(`Rust host ${host} does not match ${platform}-${arch}`);
+}
+
 function build(root, pkg) {
   const host = run(root, 'rustc', '-vV').match(/^host: (\S+)/m)?.[1];
-  const cpu = { x64: 'x86_64', arm64: 'aarch64' }[process.arch];
-  const os = { win32: 'windows', linux: 'linux' }[process.platform];
-  if (!cpu || !os || !host?.startsWith(`${cpu}-`) || !host.split('-').includes(os)) {
-    throw Error(`Rust host ${host} does not match ${process.platform}-${process.arch}`);
-  }
+  checkHost(host, process.platform, process.arch);
   const target = join(root, 'target');
   // Cargo can cache intermediate build state separately from --target-dir.
   process.env.CARGO_BUILD_BUILD_DIR = target;

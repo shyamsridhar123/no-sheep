@@ -678,7 +678,7 @@ Checks here record local implementation, not sign-off. See [how to rehearse the 
 - [ ] After NS-706, decide supported architectures, signing and distribution ownership. Evaluate Homebrew without advertising an unavailable formula. Build and smoke-test natively on every claimed architecture, including install, staged review, upgrade and removal.
 - [ ] Retain Linux and Windows coverage. An untested architecture is unsupported; do not relabel v0.1.0 or reuse its tag.
 
-**Decision requested:** Start with an arm64 archive on a native Apple Silicon host, signed and notarized by the release owner. Defer Intel until a native x64 run passes. Reuse the archive checks before considering a Homebrew tap: a formula adds a second package definition and needs an owner for checksums, upgrades and withdrawals. No macOS binary, signing identity or formula is approved here.
+**Decision:** The maintainer selected Apple Silicon first, with signing and notarization by the release owner. Defer Intel and Homebrew: a tap needs a second package definition and an owner for checksums, upgrades and withdrawals. [Native review builds](CONTRIBUTING.md#apple-silicon-review-builds--ns-707) use test pins only. Distribution still requires signed, notarized final bytes and a clean native upgrade check.
 
 <a id="ns-708"></a>
 
