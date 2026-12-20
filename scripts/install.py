@@ -41,7 +41,6 @@ def check_existing(path):
     if path.is_symlink():
         raise ValueError(f'Refusing symlink: {path}')
     if path.exists():
-        host_arch()
         known = {pins[sys.platform][1] for _, pins in RELEASES.values() if sys.platform in pins}
         if not path.is_file() or digest(path.read_bytes()) not in known:
             raise ValueError(f'Unrecognized or modified executable: {path}')

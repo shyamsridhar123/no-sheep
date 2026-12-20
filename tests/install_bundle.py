@@ -70,6 +70,16 @@ class InstallTests(unittest.TestCase):
         installer.uninstall(self.bin)
         self.assertFalse((self.bin / 'no-sheep').exists())
 
+    def test_uninstall_after_cpu_change(self):
+        archive = self.archive('old')
+        installer.install(self.bin, 'old', archive)
+        with patch.object(installer.platform, 'machine', return_value='unsupported'):
+            with self.assertRaisesRegex(ValueError, 'Unsupported host'):
+                installer.install(self.bin, 'old', archive)
+            self.assertTrue(self.target.exists())
+            installer.uninstall(self.bin)
+        self.assertFalse(self.target.exists())
+
     def test_round_trip(self):
         old, new = self.archive('old'), self.archive('new')
         self.bin.mkdir()
@@ -97,22 +107,31 @@ class InstallTests(unittest.TestCase):
         old = self.archive('old')
         installer.install(self.bin, 'old', old)
         installer.install(self.bin, version, archive)
-        # Windows resolves executables using the parent's PATH.
-        with patch.dict(os.environ, {'PATH': str(self.bin)}):
-            output = subprocess.check_output([installer.BINARY, '--version'], cwd=self.root, text=True)
-        self.assertEqual(output.strip(), 'no-sheep ' + version)
-        project = self.root / 'project'
-        subprocess.run(['git', 'init', '-q', project], check=True)
-        (project / 'order.ts').write_text('showTotal(formatMoney(order.total))\n')
-        subprocess.run(['git', 'add', 'order.ts'], cwd=project, check=True)
-        packet = json.loads(subprocess.check_output(
-            [self.target, 'review', '--staged', '--intent', 'Format the total', '--json'], cwd=project))
-        self.assertEqual(packet['status'], 'pending_review')
-        self.assertEqual(packet['files'], ['order.ts'])
+        foreign_index = self.root / 'foreign.index'
+        with patch.dict(os.environ, {'GIT_INDEX_FILE': str(foreign_index)}):
+            self.check_installed_cli(version)
+        self.assertFalse(foreign_index.exists())
         installer.install(self.bin, 'old', old)
         self.assertEqual(self.target.read_bytes(), b'binary old')
         installer.uninstall(self.bin)
         self.assertFalse(self.target.exists())
+
+    def check_installed_cli(self, version):
+        env = {k: v for k, v in os.environ.items() if not k.upper().startswith('GIT_')}
+        env.update(GIT_CONFIG_NOSYSTEM='1', GIT_CONFIG_GLOBAL=str(self.root / 'no-config'),
+                   GIT_CEILING_DIRECTORIES=str(self.root))
+        # Windows resolves executables using the parent's PATH.
+        with patch.dict(os.environ, dict(env, PATH=str(self.bin)), clear=True):
+            output = subprocess.check_output([installer.BINARY, '--version'], cwd=self.root, text=True)
+        self.assertEqual(output.strip(), 'no-sheep ' + version)
+        project = self.root / 'project'
+        subprocess.run(['git', 'init', '-q', project], cwd=self.root, env=env, check=True)
+        (project / 'order.ts').write_text('showTotal(formatMoney(order.total))\n')
+        subprocess.run(['git', 'add', 'order.ts'], cwd=project, env=env, check=True)
+        packet = json.loads(subprocess.check_output(
+            [self.target, 'review', '--staged', '--intent', 'Format the total', '--json'], cwd=project, env=env))
+        self.assertEqual(packet['status'], 'pending_review')
+        self.assertEqual(packet['files'], ['order.ts'])
 
     def test_refusals_preserve_install(self):
         original = self.archive('old')
