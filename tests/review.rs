@@ -881,7 +881,9 @@ fn ns709_same_printable_paths_in_pending_and_decided_reviews() {
     let path = "reader's cafe\u{301} हिन्दी.rs";
     repo.write(path, "\tshowTotal(order.total)\n");
     repo.write("AGENTS.md", "Display only\n");
-    repo.git(&["add", "-A"]);
+    // macOS Git can precompose the accent during add. Stage the exact spelling under test.
+    repo.git(&["-c", "core.precomposeUnicode=false", "add", "-A"]);
+    assert!(repo.git(&["ls-files", "-z"]).split('\0').any(|p| p == path));
     let packet = repo.packet("", &STAGED);
     let answer = decision(&packet, json!({"outcome":"ask", "question":"Which total?"}));
     repo.write("reply.json", &answer.to_string());
