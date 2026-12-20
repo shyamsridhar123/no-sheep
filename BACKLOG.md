@@ -693,7 +693,9 @@ Checks here record local implementation, not sign-off. See [how to rehearse the 
 
 **Behavior before editing:** In read-only synthetic trials at `efbb23e`, both clients showed why `Number(style.opacity) || 1` turns explicit zero into one, cited `style.stroke ?? 1` and proposed `style.opacity ?? 1`. Seven independent caller checks covered missing, undefined, null, zero and other numeric values. Neither client edited the fixture.
 
-**Still open:** [Client loading](CONTRIBUTING.md#client-setup-and-proof--ns-505) and [NS-705](#ns-705). Codex returned the project stamp, opening question and stage 5. Claude Code reported no project instructions with user settings alone. The authorized project-enabled retry at `4d98dde` timed out before loading could be confirmed. The brief and original instructions were restored and the source and index were unchanged. Neither a correct proposal nor matching the [0.1.0 setup](CHANGELOG.md) bytes proves that Claude loaded the development brief.
+**[Client loading](CONTRIBUTING.md#client-setup-and-proof--ns-505) confirmed:** Codex returned the project stamp, opening question and stage 5. Claude Code reported no project instructions with user settings alone. At `4d98dde`, the first project-enabled attempt timed out. In a separately authorized trial, Claude Code 2.1.351 returned the fresh stamp from the imported brief and both exact quotes without tools. The prompt contained neither the stamp nor the quotes. The brief and original instructions were restored; source and Git index bytes were unchanged.
+
+**Remaining prerequisite:** [NS-705](#ns-705) requires a new reader’s uncoached decision and caller check. Client trials do not measure that outcome.
 
 <a id="ns-709"></a>
 
