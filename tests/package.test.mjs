@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { bundleReadme, checkHost, treeEntry, verifyExtracted } from '../scripts/package.mjs';
+import { binaryDigest, bundleReadme, checkHost, treeEntry, verifyExtracted } from '../scripts/package.mjs';
 
 const script = resolve('scripts/package.mjs');
 const binary = process.platform === 'win32' ? 'no-sheep.exe' : 'no-sheep';
@@ -52,6 +52,8 @@ function fixture(t) {
 
 test('refuses a different or missing event SHA and a dirty checkout without producing a candidate', t => {
   const { cwd, revision, archive, pack } = fixture(t);
+  pack({}, /Usage/, '--sign-macos', 'abcd'.repeat(10));
+  pack({}, /Usage/, '--bundle', '--sign-macos');
   pack({ GITHUB_ACTIONS: 'true', GITHUB_SHA: revision.slice(0, -1) }, /GITHUB_SHA/);
   pack({ GITHUB_ACTIONS: 'true' }, /GITHUB_SHA/);
   pack({ GIT_INDEX_FILE: join(cwd, '.git/index') }, /GIT_INDEX_FILE/);
@@ -204,6 +206,52 @@ test('macOS review builds require an Apple Silicon toolchain and carry a distrib
   const notes = bundleReadme('.', { revision: 'a'.repeat(40), version: '0.2.0-dev', host });
   assert.match(notes, /Apple Silicon.*review only/);
   assert.doesNotMatch(notes, /Linux and Windows only/);
+});
+
+test('only an explicit local release build can sign; hash the verified bytes', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'no-sheep signing-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const path = join(dir, binary);
+  writeFileSync(path, 'unsigned');
+  const built = { host: 'aarch64-apple-darwin', version: '0.2.0' };
+  const cert = 'abcd'.repeat(10);
+  const calls = [];
+  function fake(cwd, cmd, ...args) {
+    assert.equal(cwd, dir);
+    assert.equal(cmd, '/usr/bin/codesign');
+    assert.equal(args.at(-1), path);
+    calls.push(args);
+    if (args.includes('--sign')) writeFileSync(path, 'signed');
+  }
+  assert.equal(binaryDigest(dir, built, undefined, {}, fake), digest('unsigned'));
+  for (const marker of ['CI', 'GITHUB_ACTIONS', 'GITHUB_SHA']) {
+    assert.throws(() => binaryDigest(dir, built, cert, { [marker]: '' }, fake), /local/);
+  }
+  for (const identity of ['', '-', 'Developer ID', cert.slice(1), cert + 'f']) {
+    assert.throws(() => binaryDigest(dir, built, identity, {}, fake), /fingerprint/);
+  }
+  for (const change of [{host: 'x86_64-apple-darwin'}, {version: '0.2.0-dev'}]) {
+    assert.throws(() => binaryDigest(dir, {...built, ...change}, cert, {}, fake), /release/);
+  }
+  assert.deepEqual(calls, []);
+  assert.equal(binaryDigest(dir, built, cert, {}, fake), digest('signed'));
+  assert.equal(calls.length, 2);
+  assert.deepEqual(calls[0], ['--force', '--sign', cert, '--options', 'runtime', '--timestamp', path]);
+  const requirement = calls[1][2];
+  assert.deepEqual(calls[1], ['--verify', '--strict', requirement, path]);
+  assert.ok(requirement.startsWith('-R=anchor apple generic'));
+  assert.ok(requirement.includes('certificate 1[field.1.2.840.113635.100.6.2.6] exists'));
+  assert.ok(requirement.includes('certificate leaf[field.1.2.840.113635.100.6.1.13]'));
+  assert.ok(requirement.includes(`certificate leaf = H"${cert}"`));
+  if (process.platform === 'darwin') {
+    // Parse the actual policy on macOS, without a key or a signing operation.
+    execFileSync('/usr/bin/csreq', ['-r-', '-t'], { input: requirement.slice(3) });
+  }
+  for (const stop of ['--sign', '--verify']) {
+    assert.throws(() => binaryDigest(dir, built, cert, {}, (_, cmd, ...args) => {
+      if (args.includes(stop)) throw Error('codesign failed');
+    }), /codesign failed/);
+  }
 });
 
 test('bundle README distinguishes development and release versions regardless of HEAD', () => {
