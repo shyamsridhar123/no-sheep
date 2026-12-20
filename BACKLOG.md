@@ -172,7 +172,7 @@ At `22c086b` the operator had to carry job identity, process status and completi
 
 [ADR-006](docs/adr/006-verus-assess.md) was **accepted on December 18, 2026 for this local experiment only**. It does not authorize [NS-515](#ns-515) or add a release gate.
 
-**Unproven · December 18, 2026.** The owner-authorized feasibility run superseded the dependency preflight. The pinned verifier stopped on an internal error involving generated deserialization code before checking the unchanged `assess` at `e64774d`. This is neither a counterexample nor evidence of unsupported Rust. No proof, mutation results or independent verdict. A further run needs separate owner authorization.
+**Unproven · December 18, 2026.** The owner-authorized feasibility run superseded the dependency preflight. The pinned verifier stopped on an internal error involving generated deserialization code before checking the unchanged `assess` at `e64774d`. This is neither a counterexample nor evidence of unsupported Rust. No proof, mutation results or independent verdict. See [NS-702](#ns-702) for the separately authorized follow-up.
 
 - [ ] Have the owner pin the [NS-512](#ns-512) revision, independent contract, trusted tools, assumptions, controls and attempt limits. Check whether Verus can analyze the actual `assess` body in [src/gate.rs](src/gate.rs#L254-L318) without executing target code. Stop as unsupported rather than proving a copy.
 - [ ] With explicit opt-in outside CI, have AI generate proof annotations and lemmas only. Have the owner run pinned Verus locally in a disposable repository. Retain private, revision-bound results for independent review.
@@ -625,7 +625,7 @@ Checks here record local implementation, not sign-off. See [how to rehearse the 
 
 ### NS-702 · P0 · Establish what the review gate actually guarantees
 
-- [ ] Resume [NS-516](#ns-516) **only with fresh owner authorization**. Its Verus attempt stopped before verifying the production function; status remains **unproven**. Follow [ADR-006](docs/adr/006-verus-assess.md) without substituting a copy, weakening the contract or assuming valid evidence.
+- [ ] The maintainer authorized one fresh [NS-516](#ns-516) attempt. Obtain a new independent owner freeze before running it. The previous Verus attempt stopped before verifying the production function; status remains **unproven**. Follow [ADR-006](docs/adr/006-verus-assess.md) without substituting a copy, weakening the contract or assuming valid evidence.
 - [ ] Check both directions of the assessment contract, preservation of earlier blockers and all mutation controls. Include valid zero-probe evidence and a missing observation that returns success but adds a blocker. Require independent review of the pinned source, assumptions and verifier results.
 
 **Limit:** This concerns the gate’s treatment of supplied measurements. It proves neither that they are genuine nor that a developer’s patch is better. It does not activate [NS-515](#ns-515).
@@ -634,7 +634,7 @@ Checks here record local implementation, not sign-off. See [how to rehearse the 
 
 ### NS-703 · P0 · Machine-check a before/after improvement on real code
 
-**Depends on:** [NS-701](#ns-701) and a separately accepted proof scope beyond ADR-006 (see [proposed ADR-007](docs/adr/007-recommendation-proofs.md)). This is independent of whether NS-702 succeeds.
+**Depends on:** [NS-701](#ns-701) and [ADR-007](docs/adr/007-recommendation-proofs.md) (accepted). The two implementation pairs still need owner selection and a pre-review freeze. This is independent of whether NS-702 succeeds.
 
 - [ ] Start with the [order-history example](anti-slop-field-guide.md#review) as a control. For display only, prove the same formatted output and zero history writes for every allowed render sequence. Exhibit B’s unwanted write. Under the tracking contract, require exactly one write per open and none on re-render. Deleting every write must fail; missing intent calls for **Ask**.
 - [ ] To complete NS-703, prove one correctness improvement and one behavior-preserving cost improvement on pinned, non-demo implementations. Connect each theorem to the actual before/after executable bodies and caller contract. A proof of a model alone is not a proof of the implementation. Record any trusted libraries, bounds and excluded behavior.
@@ -648,7 +648,7 @@ Checks here record local implementation, not sign-off. See [how to rehearse the 
 ### NS-704 · P0 · Separate proof of an edit from evidence about No-Sheep
 
 - [ ] Link each formal claim to a reviewed result from NS-702 or NS-703. Show **proved**, **refuted** and **unproven** separately from measured tests and reviewer opinions. Include the comparison baseline, coverage, failures and limitations. An always-blocking gate, more findings or a hand-picked success cannot establish effectiveness.
-- [ ] For comparative evidence, reuse [#7](#ns-301) → [#8](#ns-302), not a second pilot. Only after separate authorization and prerequisite checks, follow [ADR-005](docs/adr/005-experimental-release.md#one-post-release-comparison): six new frozen pairs, identical conditions except the released brief, two independent blinded reviews per submission, separate effort measurements and failures first. No restarts, pooling or replacements. Fewer than six eligible pairs, any guided-only miss or regression, or unresolved harm stops advancement.
+- [ ] For comparative evidence, reuse [#7](#ns-301) → [#8](#ns-302), not a second pilot. The maintainer authorized one post-release comparison, not a restart of an earlier round. Before launch confirm #1–5 and #14, repository and recipient permissions, a new preregistration and independent assignments. Follow [ADR-005](docs/adr/005-experimental-release.md#one-post-release-comparison): six new frozen pairs, identical conditions except the released brief, two independent blinded reviews per submission, separate effort measurements and failures first. No restarts, pooling or replacements. Fewer than six eligible pairs, any guided-only miss or regression, or unresolved harm stops advancement.
 - [ ] Report paired wins, ties, losses and unknowns with denominators and reviewer dissent. Do not infer human savings from agent time or attribute a brief-only comparison to the CLI. Require developer validation for developer-outcome claims. Keep NS01–NS12 on Hold pending the separate rule decisions. Publish only an authorized, scrubbed summary.
 
 **Developer workflow:** Try the brief → set up an existing repo → implement → review the staged diff → check the evidence → commit through the usual Git workflow.
