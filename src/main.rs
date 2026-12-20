@@ -208,7 +208,17 @@ fn run(args: &[std::ffi::OsString]) -> Result<ExitCode, String> {
                 && (client == "codex" || client == "claude")
                 && (flags.is_empty() || matches!(flags,[flag] if flag == "--apply")) =>
         {
-            install::run(client.to_str().unwrap(), "init", !flags.is_empty())
+            let client = client.to_str().unwrap();
+            let apply = !flags.is_empty();
+            install::run(client, "init", apply)?;
+            if apply {
+                println!(
+                    "Client loading not verified. In a fresh {client} session here, ask: \
+                     Without tools, quote the opening question and stage 5 of the No-Sheep brief, or say absent.\n\
+                     Compare with NO-SHEEP.md before editing. If absent, provide the brief manually."
+                );
+            }
+            Ok(())
         }
         [cmd, client, flags @ ..]
             if (cmd == "install" || cmd == "uninstall")
