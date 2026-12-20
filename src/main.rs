@@ -208,7 +208,23 @@ fn run(args: &[std::ffi::OsString]) -> Result<ExitCode, String> {
                 && (client == "codex" || client == "claude")
                 && (flags.is_empty() || matches!(flags,[flag] if flag == "--apply")) =>
         {
-            install::run(client.to_str().unwrap(), "init", !flags.is_empty())
+            let client = client.to_str().unwrap();
+            let apply = !flags.is_empty();
+            install::run(client, "init", apply)?;
+            if apply {
+                let file = if client == "codex" {
+                    "AGENTS.md"
+                } else {
+                    "NO-SHEEP.md"
+                };
+                println!(
+                    "Client loading not verified. In a disposable copy, back up {file} and add a fresh project stamp inside its No-Sheep brief.\n\
+                     In a new {client} session with project instructions enabled, ask without giving the stamp: \
+                     Without tools, quote the project stamp, opening question and stage 5, or say absent.\n\
+                     Restore the exact bytes even on failure. If any answer differs, provide the brief manually."
+                );
+            }
+            Ok(())
         }
         [cmd, client, flags @ ..]
             if (cmd == "install" || cmd == "uninstall")

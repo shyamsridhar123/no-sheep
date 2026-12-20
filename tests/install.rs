@@ -368,13 +368,35 @@ fn ns708_setup_previews_both_files_and_preserves_user_content() {
             "a known write failure must not create the brief"
         );
         assert_eq!(fs::read_to_string(&path).unwrap(), user);
-        repo.run(CLI, &apply, 0);
+        let check = "fresh project stamp";
+        assert!(!preview.contains(check));
+        let applied = repo.run(CLI, &apply, 0);
+        let challenge_file = if client == "codex" { name } else { BRIEF };
+        let backup = format!("back up {challenge_file}");
+        for message in [check, "not verified", &backup, "Restore the exact bytes"] {
+            assert!(applied.contains(message), "{applied}");
+        }
         repo.run(CLI, &["verify"], 0);
         let installed = fs::read_to_string(&path).unwrap();
         assert!(installed.starts_with(user) && installed.contains(BRIEF));
-        repo.run(CLI, &apply, 0);
+        assert!(repo.run(CLI, &apply, 0).contains(check));
         assert_eq!(fs::read_to_string(&path).unwrap(), installed);
-        repo.run(CLI, &["uninstall", client, "--apply"], 0);
+        // A temporary stamp must not cause us to discard changes or leave an unremovable block.
+        let probe = repo.0.join(challenge_file);
+        let saved = fs::read(&probe).unwrap();
+        let stamped = String::from_utf8(saved.clone()).unwrap().replacen(
+            "## Proof-Driven Development",
+            "Project stamp: sample-42\n\n## Proof-Driven Development",
+            1,
+        );
+        assert_ne!(stamped.as_bytes(), saved);
+        fs::write(&probe, &stamped).unwrap();
+        repo.run(CLI, &apply, 1);
+        assert_eq!(fs::read_to_string(&probe).unwrap(), stamped);
+        fs::write(&probe, saved).unwrap();
+        repo.run(CLI, &["verify"], 0);
+        let removed = repo.run(CLI, &["uninstall", client, "--apply"], 0);
+        assert!(!removed.contains(check));
         assert_eq!(fs::read_to_string(&path).unwrap(), user);
         assert!(brief.exists());
     }

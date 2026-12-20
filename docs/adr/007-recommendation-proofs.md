@@ -1,12 +1,12 @@
 # ADR-007 · Verify the effect of an individual recommendation
 
-**Proposed, not accepted.** [NS-703](../../BACKLOG.md#ns-703) requires a scope decision. [ADR-006](006-verus-assess.md) covers only the production assessment function, not patch comparisons or a second verifier run.
+**Accepted for [NS-703](../../BACKLOG.md#ns-703).** The maintainer approved the two local comparisons below, not their inputs or results. The separately authorized [ADR-006](006-verus-assess.md) attempt concerns only the production assessment function.
 
 ## Context
 
 A valid assessment of supplied observations can still miss a changed error path. The question here is whether applying a recorded recommendation to an actual implementation removes a violation or reduces work under [one frozen contract](../release/0.2.0-quality.md). This is not a study of the brief, a measurement of reviewer accuracy or a CLI feature.
 
-## Proposed decision
+## Decision
 
 Limit the first comparison to two owner-selected, non-demo Rust changes that admit direct source verification: an effect or error correction, and the removal of a repeated pure traversal. Use a local, owner-pinned verifier outside CI. Do not accept a transcribed implementation, a proof of a surrogate model, an assumed caller precondition or a cost counter that changes the executable. Stop if the verifier cannot check either production body as written.
 
@@ -21,4 +21,4 @@ Testing the order example is cheaper but covers only selected traces. A general 
 
 ## Verification and rollback
 
-A changed exception must refute preservation. Repeating the original traversal must destroy the strict cost witness. A stateful traversal must fail the reuse premise. A parse error or timeout proves none of these. Reject replay on different source even if the example outputs match. If the work stops, retain the private attempt and withdraw unsupported claims. No migration, release permission, hosted check or change to `gate --proof` follows from this proposal.
+A changed exception must refute preservation. Repeating the original traversal must destroy the strict cost witness. A stateful traversal must fail the reuse premise. A parse error or timeout proves none of these. Reject replay on different source even if the example outputs match. If the work stops, retain the private attempt and withdraw unsupported claims. No migration, release permission, hosted check or change to `gate --proof` follows from this decision.
