@@ -34,7 +34,7 @@ function fixture(t) {
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^GIT_|^GITHUB_(SHA|ACTIONS)$/i.test(key)));
   Object.assign(env, { GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: join(dir, 'no-config'), GIT_NO_REPLACE_OBJECTS: '1' });
   const revision = execFileSync('git', ['rev-parse', 'HEAD'], { env, encoding: 'utf8' }).trim();
-  execFileSync('git', ['clone', '--quiet', '--local', '--no-checkout', '.', cwd], { env });
+  execFileSync('git', ['clone', '--quiet', '--local', '--no-hardlinks', '--no-checkout', '.', cwd], { env });
   // A clean working file need not have the bytes of the committed blob.
   mkdirSync(join(cwd, '.git/info'), { recursive: true });
   writeFileSync(join(cwd, '.git/info/attributes'), '*.md text eol=crlf\n');
@@ -224,7 +224,7 @@ test('only an explicit local release build can sign; hash the verified bytes', t
     if (args.includes('--sign')) writeFileSync(path, 'signed');
   }
   assert.equal(binaryDigest(dir, built, undefined, {}, fake), digest('unsigned'));
-  for (const marker of ['CI', 'GITHUB_ACTIONS', 'GITHUB_SHA']) {
+  for (const marker of ['CI', 'GITHUB_ACTIONS', 'GITHUB_SHA', 'TF_BUILD', 'JENKINS_URL', 'GITLAB_CI', 'BUILDKITE', 'CIRCLECI']) {
     assert.throws(() => binaryDigest(dir, built, cert, { [marker]: '' }, fake), /local/);
   }
   for (const identity of ['', '-', 'Developer ID', cert.slice(1), cert + 'f']) {

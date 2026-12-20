@@ -101,9 +101,10 @@ class InstallTests(unittest.TestCase):
         revision = 'a1a1a9aab3833a891b845cdf758e9e1990b21a3e'
         source = self.root / 'baseline'
         data = subprocess.check_output([
-            'git', '--no-replace-objects', '--no-lazy-fetch', 'archive', '--format=zip', revision, '--',
+            'git', '--no-replace-objects', 'archive', '--format=zip', revision, '--',
             'Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', 'src/*.rs',
-            'anti-slop-catalog.json', 'no-sheep-agent.md'], cwd=ROOT, env=env)
+            'anti-slop-catalog.json', 'no-sheep-agent.md'], cwd=ROOT,
+            env=dict(env, GIT_NO_LAZY_FETCH='1', GIT_ALLOW_PROTOCOL=''))
         with zipfile.ZipFile(io.BytesIO(data)) as files:
             files.extractall(source)
         host = subprocess.check_output(['rustc', '--print', 'host-tuple'], cwd=source, env=env, text=True).strip()

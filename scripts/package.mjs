@@ -112,7 +112,7 @@ function build(root, pkg) {
 export function binaryDigest(root, { host, version }, cert, env = process.env, invoke = run) {
   const path = join(root, binary);
   if (cert !== undefined) {
-    if (['CI', 'GITHUB_ACTIONS', 'GITHUB_SHA'].some(key => key in env)) {
+    if (['CI', 'GITHUB_ACTIONS', 'GITHUB_SHA', 'TF_BUILD', 'JENKINS_URL', 'GITLAB_CI', 'BUILDKITE', 'CIRCLECI'].some(key => key in env)) {
       throw Error('Signing is local to the release owner, never CI');
     }
     if (host !== 'aarch64-apple-darwin' || !/^\d+\.\d+\.\d+$/.test(version)) {
