@@ -212,10 +212,16 @@ fn run(args: &[std::ffi::OsString]) -> Result<ExitCode, String> {
             let apply = !flags.is_empty();
             install::run(client, "init", apply)?;
             if apply {
+                let file = if client == "codex" {
+                    "AGENTS.md"
+                } else {
+                    "NO-SHEEP.md"
+                };
                 println!(
-                    "Client loading not verified. In a fresh {client} session here, ask: \
-                     Without tools, quote the opening question and stage 5 of the No-Sheep brief, or say absent.\n\
-                     Compare with NO-SHEEP.md before editing. If absent, provide the brief manually."
+                    "Client loading not verified. In a disposable copy, back up {file} and add a fresh project stamp inside its No-Sheep brief.\n\
+                     In a new {client} session with project instructions enabled, ask without giving the stamp: \
+                     Without tools, quote the project stamp, opening question and stage 5, or say absent.\n\
+                     Restore the exact bytes even on failure. If any answer differs, provide the brief manually."
                 );
             }
             Ok(())
