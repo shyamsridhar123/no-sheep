@@ -669,16 +669,18 @@ Checks here record local implementation, not sign-off. See [how to rehearse the 
 - [x] Build on [NS-510](#ns-510). Provide a documented one-command install per supported platform, with a verified archive fallback. Check version, platform, provenance and digest before use. No Rust or Node prerequisite for a prebuilt CLI.
 - [x] In a clean environment, verify the binary on PATH outside Git, upgrade and roll back. Reject a corrupt or wrong-platform archive without damaging an existing install. Uninstall without touching project instructions or user changes.
 
-**Evidence:** [Installer](scripts/install.py) and [offline controls](tests/install_bundle.py). On Windows x64, installed the pinned public 0.1.0 CLI, upgraded to the locally verified `d7e0474` development bundle and rolled back. Checked each version on a temporary PATH outside Git and removed the CLI. Only the isolated test process added a development pin. Both hosted jobs check a fixture upgrade and rollback; neither is a two-release production upgrade.
+**Evidence:** [Installer](scripts/install.py) and [offline controls](tests/install_bundle.py). On Windows x64, installed the pinned public 0.1.0 CLI, upgraded to the verified `4d98dde` Windows development bundle from the main workflow and rolled back. Checked each version on a temporary PATH outside Git and removed the CLI. Only the isolated test process added a development pin. All three host jobs check a fixture upgrade and rollback, not a two-release production upgrade.
 
 <a id="ns-707"></a>
 
 ### NS-707 · P0 · Add verified macOS distribution
 
 - [ ] After NS-706, decide supported architectures, signing and distribution ownership. Evaluate Homebrew without advertising an unavailable formula. Build and smoke-test natively on every claimed architecture, including install, staged review, upgrade and removal.
-- [ ] Retain Linux and Windows coverage. An untested architecture is unsupported; do not relabel v0.1.0 or reuse its tag.
+- [x] Retain Linux and Windows coverage. An untested architecture is unsupported; do not relabel v0.1.0 or reuse its tag.
 
 **Decision:** The maintainer selected Apple Silicon first, with signing and notarization by the release owner. Defer Intel and Homebrew: a tap needs a second package definition and an owner for checksums, upgrades and withdrawals. [Native review builds](CONTRIBUTING.md#apple-silicon-review-builds--ns-707) use test pins only. Distribution still requires signed, notarized final bytes and a clean native upgrade check.
+
+**Verified on `main` at `4d98dde`:** The [Apple Silicon job](https://github.com/shyamsridhar123/no-sheep/actions/runs/50576618613/job/156062169712) built the native CLI and checked installation on PATH, staged review, replacement of a fixture, rollback and removal. [Linux and Windows passed in the same run](https://github.com/shyamsridhar123/no-sheep/actions/runs/50576618613). For all three downloaded development bundles, the Actions ZIP digest, manifest, executable architecture, payload hashes and committed portable files matched. This checks the review builds, not release signatures or an upgrade between two Mac versions.
 
 <a id="ns-708"></a>
 
@@ -687,7 +689,9 @@ Checks here record local implementation, not sign-off. See [how to rehearse the 
 - [ ] After NS-705–706, streamline [NS-505](#ns-505). Preview a single setup flow such as `no-sheep init --agent codex` or `--agent claude`. Show exactly what changes, require explicit application and verify which brief the client actually loads. Keep manual setup and review without initialization.
 - [ ] Rehearse both clients with authorized synthetic work. Preserve existing instructions through repeated setup, partial failure, upgrade and removal. Refuse ambiguous ownership. Confirm the agent follows nearby precedent, preserves named behavior and challenges a plausible mistake before editing.
 
-**Local progress:** [Combined setup tests](tests/install.rs) cover both clients, previews, ambiguous ownership, edited briefs, read-only instructions, repeated application and removal. On Windows x64, both instruction formats survived the `0.1.0 → d7e0474 → 0.1.0` round trip with the exact original bytes and staged index restored. A forced rename failure left the brief usable and the original instructions intact; retry and removal succeeded. In one authorized read-only synthetic trial per client at `efbb23e`, Claude Code (user settings only) reported no project instructions; Codex reproduced the brief’s question and justification stage. Both rejected a zero-losing fallback, cited the neighboring default and preserved explicit zero in their proposals. Both repositories were restored. No retry. [Check client loading](CONTRIBUTING.md#client-setup-and-proof--ns-505) separately from file verification. Claude loading and the NS-705 prerequisite remain open.
+**Local progress:** [Combined setup tests](tests/install.rs) cover both clients, previews, ambiguous ownership, edited briefs, read-only instructions, repeated application and removal. The [Windows round trip](#ns-706) restored original instruction bytes and the staged index for both clients. A forced rename failure left the brief usable and the original instructions intact; retry and removal succeeded. In one authorized read-only synthetic trial per client at `efbb23e`, Claude Code (user settings only) reported no project instructions; Codex reproduced the brief’s question and justification stage. Both rejected a zero-losing fallback, cited the neighboring default and preserved explicit zero in their proposals. Both repositories were restored. No retry.
+
+**What remains:** Replaying the [0.1.0 Claude setup](CHANGELOG.md) with `init --agent claude --apply` at `4d98dde` produced identical `CLAUDE.md` and `NO-SHEEP.md` bytes. Only the earlier live trial with project settings demonstrated loading; comparing files offline cannot establish that for the new build. [Check client loading](CONTRIBUTING.md#client-setup-and-proof--ns-505) separately from file verification. Claude loading and the NS-705 prerequisite remain open.
 
 <a id="ns-709"></a>
 
