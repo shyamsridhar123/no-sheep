@@ -313,15 +313,51 @@ fn rethrow<'a>(mut added: impl FnMut() -> Option<&'a str>) -> Option<&'a str> {
 }
 
 fn identifier(s: &str) -> bool {
-    !s.is_empty()
-        && !s.as_bytes()[0].is_ascii_digit()
-        && s.bytes()
-            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'$'))
+    call_identifier(s.as_bytes())
+}
+
+// Keep the byte predicate and loop explicit: the traversal proof counts one
+// visit per loop iteration, excluding the initial digit check.
+#[allow(
+    clippy::len_zero,
+    clippy::manual_range_contains,
+    clippy::manual_is_ascii_check
+)]
+fn call_identifier(bytes: &[u8]) -> bool {
+    if bytes.len() == 0 || (b'0' <= bytes[0] && bytes[0] <= b'9') {
+        return false;
+    }
+    let mut i = 0;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if !((b'a' <= b && b <= b'z')
+            || (b'A' <= b && b <= b'Z')
+            || (b'0' <= b && b <= b'9')
+            || b == b'_'
+            || b == b'$')
+        {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
+fn valid_call_parts(receiver: &[u8], method: Option<&[u8]>, arg: &[u8]) -> bool {
+    call_identifier(receiver)
+        && (match method {
+            Some(bytes) => call_identifier(bytes),
+            None => true,
+        })
+        && call_identifier(arg)
 }
 
 fn call(text: &str) -> Option<(&str, &str)> {
     let (target, arg) = text.strip_suffix(')')?.split_once('(')?;
-    let (receiver, method) = target.split_once('.').unwrap_or((target, target));
+    let (receiver, method) = match target.split_once('.') {
+        Some((receiver, method)) => (receiver, Some(method.as_bytes())),
+        None => (target, None),
+    };
     if matches!(receiver, "this" | "super" | "arguments" | "eval" | "import")
         || matches!(
             receiver,
@@ -330,7 +366,7 @@ fn call(text: &str) -> Option<(&str, &str)> {
     {
         return None;
     }
-    (identifier(receiver) && identifier(method) && identifier(arg)).then_some((target, arg))
+    valid_call_parts(receiver.as_bytes(), method, arg.as_bytes()).then_some((target, arg))
 }
 
 fn statement(s: &str) -> &str {
@@ -378,6 +414,43 @@ fn direct<'a>(line: &'a str, target: &str) -> Option<&'a str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bare_calls_skip_only_the_absent_method() {
+        for target in ["save", "save.save", "obj.$x_2", "_", "$"] {
+            let text = format!("{target}(arg1)");
+            let (name, arg) = call(&text).unwrap();
+            assert_eq!((name, arg), (target, "arg1"));
+            assert_eq!(name.as_ptr(), text.as_ptr());
+            assert_eq!(arg.as_ptr(), text[target.len() + 1..].as_ptr());
+        }
+        for text in [
+            "",
+            "save.(x)",
+            ".save(x)",
+            "save..x(y)",
+            "save.1(x)",
+            "save(1)",
+            "save()",
+            "1save(x)",
+            "é(x)",
+            "save(é)",
+            "this.save(x)",
+            "save(x))",
+        ] {
+            assert_eq!(call(text), None, "{text}");
+        }
+    }
+
+    #[test]
+    fn identifier_matches_the_original_ascii_policy() {
+        for byte in 0..=u8::MAX {
+            let allowed = byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'$');
+            assert_eq!(call_identifier(&[byte]), allowed && !byte.is_ascii_digit());
+            assert_eq!(call_identifier(&[b'a', byte]), allowed);
+        }
+        assert!(!call_identifier(&[]));
+    }
 
     const WRAPPER: &str = "function fetchOrder(id) { return orders.get(id); }";
     const DIRECT: &str = "const previous = await orders.get(otherId);";
