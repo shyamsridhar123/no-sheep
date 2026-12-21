@@ -10,13 +10,13 @@ const oid = id => typeof id === 'string' && /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.te
 const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 const entry = path => lstatSync(path, { throwIfNoEntry: false });
 
-function outside(repo, path) {
+export function outside(repo, path) {
   const rel = relative(repo, path);
   return isAbsolute(rel) || rel === '..' || rel.startsWith(`..${sep}`);
 }
 
 // The owner supplies a trusted PATH. Give the CLI and adapter just Git's directory.
-function trustedGit(repo) {
+export function trustedGit(repo) {
   const program = win ? 'git.exe' : 'git';
   const safe = path => absolute(path) && outside(repo, path);
   for (const dir of (process.env.PATH ?? '').split(delimiter)) {

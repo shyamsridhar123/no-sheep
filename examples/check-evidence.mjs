@@ -1,7 +1,8 @@
 // Run from the target repository. Only the owner supplies the CLI, plan, pin and records.
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { isAbsolute } from 'node:path';
+import { mkdirSync, readFileSync, realpathSync } from 'node:fs';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { outside, scratch, trustedGit } from '../scripts/protected-git.mjs';
 import { prove } from './pdd.mjs';
 
 try {
@@ -23,13 +24,36 @@ try {
     if (lookup.has(id)) throw Error('Duplicate snapshot');
     lookup.set(id, observations);
   }
-  const report = await prove({ cli, cwd: process.cwd(), plan, pin, scope: ['--staged'] }, files => {
-    const snapshot = Object.fromEntries([...files].map(([path, text]) =>
-      [path, text === null ? null : createHash('sha256').update(text).digest('hex')]));
-    const row = lookup.get(key(snapshot));
-    if (!row) throw Error('Missing measurements for selected snapshot: ' + key(snapshot));
-    return row;
-  });
+  const repo = realpathSync.native(process.cwd());
+  const executable = realpathSync.native(cli);
+  if (!outside(repo, executable)) throw Error('Expected a trusted CLI outside the repository');
+  const git = trustedGit(repo);
+  const work = scratch(repo);
+  let report;
+  try {
+    const cwd = join(work.root, 'view');
+    mkdirSync(cwd);
+    const env = {
+      PATH: dirname(git), HOME: work.root, TMP: work.root, TEMP: work.root, TMPDIR: work.root,
+      GIT_DIR: join(repo, '.git'), GIT_WORK_TREE: cwd, GIT_CONFIG_NOSYSTEM: '1',
+      GIT_CONFIG_GLOBAL: join(work.root, 'no-config'), GIT_ATTR_NOSYSTEM: '1',
+      GIT_ALLOW_PROTOCOL: '', GIT_NO_LAZY_FETCH: '1', GIT_TERMINAL_PROMPT: '0',
+    };
+    if (process.platform === 'win32') env.SystemRoot = process.env.SystemRoot;
+    const options = { cli: executable, cwd, env, plan: resolve(plan), pin, scope: ['--staged'] };
+    // Windows may search the parent's current directory even with an explicit child cwd.
+    process.chdir(cwd);
+    report = await prove(options, files => {
+      const snapshot = Object.fromEntries([...files].map(([path, text]) =>
+        [path, text === null ? null : createHash('sha256').update(text).digest('hex')]));
+      const row = lookup.get(key(snapshot));
+      if (!row) throw Error('Missing measurements for selected snapshot: ' + key(snapshot));
+      return row;
+    });
+  } finally {
+    process.chdir(repo);
+    work.close();
+  }
   console.log(JSON.stringify({ status: report.status, evidenceId: report.evidenceId, blockers: report.blockers }));
   if (report.status !== 'satisfied') process.exitCode = 3;
 } catch (error) {

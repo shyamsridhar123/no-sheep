@@ -3,9 +3,9 @@ import test from 'node:test';
 import { prove, runCli } from '../examples/pdd.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 
 // Verification pins Cargo's host even when build.target is configured. Standalone tests use a normal release build.
@@ -507,6 +507,19 @@ test('external evidence follows selected bytes, not working files or a stale res
   write(path, after);
   git('add', path);
   write(path, 'unstaged');
+  // Neither the CLI nor the blob reader may resolve Git from the target.
+  const decoy = process.platform === 'win32' ? 'git.exe' : 'git';
+  write(decoy, 'not a Git executable');
+  chmodSync(join(cwd, decoy), 0o755);
+  const pathKey = Object.keys(env).find(key => key.toUpperCase() === 'PATH');
+  const cleanPath = env[pathKey];
+  env[pathKey] = ['.', '', cwd, cleanPath].join(delimiter);
+  try {
+    assert.equal(JSON.parse(run(process.execPath, args)).status, 'satisfied');
+  } finally {
+    env[pathKey] = cleanPath;
+    rmSync(join(cwd, decoy));
+  }
   const index = read('.git/index');
   assert.equal(JSON.parse(run(process.execPath, args)).status, 'satisfied');
   assert.deepEqual(read('.git/index'), index);
