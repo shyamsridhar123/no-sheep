@@ -1,13 +1,27 @@
 // Run from the target repository. Only the owner supplies the CLI, plan, pin and records.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, realpathSync } from 'node:fs';
+import { lstatSync, mkdirSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { outside, scratch, trustedGit } from '../scripts/protected-git.mjs';
 import { prove } from './pdd.mjs';
 
 function measurements(records, pin) {
-  const data = JSON.parse(readFileSync(records, 'utf8'));
+  const text = new TextDecoder('utf-8', { fatal: true }).decode(readFileSync(records));
+  const data = JSON.parse(text);
+  // Syntax is already validated. Consume whole strings (including escaped quotes)
+  // so braces in values cannot affect object scope. Decode keys before comparing.
+  const objects = [];
+  for (const [token, keyMarker] of text.matchAll(/"(?:[^"\\]|\\.)*"(\s*:)?|[{}]/g)) {
+    if (token === '{') objects.push(new Set());
+    else if (token === '}') objects.pop();
+    else if (keyMarker) {
+      const name = JSON.parse(token.slice(0, -keyMarker.length));
+      const keys = objects.at(-1);
+      if (keys.has(name)) throw Error('Duplicate evidence key');
+      keys.add(name);
+    }
+  }
   if (data.pin !== pin || !Array.isArray(data.rows)) throw Error('Expected records for this plan pin');
   const lookup = new Map();
   // Include names and absence: an empty file is not a deletion.
@@ -38,8 +52,10 @@ try {
   if (args.length !== count[mode] || !isAbsolute(cli) || args.some(arg => !arg)) {
     throw Error('Usage: node check-evidence.mjs ABSOLUTE_CLI PLAN PIN RECORDS | --plan ABSOLUTE_CLI PLAN | --preview ABSOLUTE_CLI PLAN PIN');
   }
-  const measure = mode === 'check' ? measurements(records, pin) : null;
   const repo = realpathSync.native(process.cwd());
+  const metadata = lstatSync(join(repo, '.git'), { throwIfNoEntry: false });
+  if (!metadata?.isDirectory() && !metadata?.isFile()) throw Error('Expected the repository root');
+  const measure = mode === 'check' ? measurements(records, pin) : null;
   const executable = realpathSync.native(cli);
   if (!outside(repo, executable)) throw Error('Expected a trusted CLI outside the repository');
   const git = trustedGit(repo);

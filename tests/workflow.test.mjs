@@ -3,7 +3,7 @@ import test from 'node:test';
 import { prove, runCli } from '../examples/pdd.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
@@ -522,6 +522,21 @@ test('external evidence follows selected bytes, not working files or a stale res
     observations: { space, quote, tab: 'yes' } });
   const rows = [record(before, 'yes', 'no'), record(after, 'no', 'yes'),
     record(spaceOnly, 'no', 'no'), record(quoteOnly, 'yes', 'yes')];
+  const json = JSON.stringify({ pin, rows });
+  for (const ambiguous of [
+    json.replace('{', '{"pin":"old",'),
+    json.replace('"space":', '"sp\\u0061ce":"conflict","space":'),
+    json.replace('"parser.rs":', '"parser.rs":null,"parser.rs":'),
+  ]) {
+    write(records, ambiguous);
+    run(process.execPath, args, 1, /Duplicate evidence key/);
+  }
+  const sub = join(cwd, 'sub');
+  mkdirSync(sub);
+  const nested = spawnSync(process.execPath, [adapter, '--plan', join(cwd, path), join(cwd, plan)],
+    { cwd: sub, env, encoding: 'utf8' });
+  assert.equal(nested.status, 1);
+  assert.match(nested.stderr, /Expected the repository root/);
   write(records, JSON.stringify({ pin, rows }));
   write(path, after);
   git('add', path);
