@@ -491,7 +491,26 @@ test('external evidence follows selected bytes, not working files or a stale res
       { id: 'quote', before: 'no', expected: 'yes' },
       { id: 'tab', before: 'yes', expected: 'yes' },
     ] }));
-  const pin = run(cli, ['plan', plan]).trim();
+  const decoy = process.platform === 'win32' ? 'git.exe' : 'git';
+  const pathKey = Object.keys(env).find(key => key.toUpperCase() === 'PATH');
+  const cleanPath = env[pathKey];
+  function installDecoy() {
+    write(decoy, 'not a Git executable');
+    chmodSync(join(cwd, decoy), 0o755);
+    env[pathKey] = ['.', '', cwd, cleanPath].join(delimiter);
+    env.GIT_INDEX_FILE = join(cwd, 'unrelated.index');
+  }
+  function restore() {
+    delete env.GIT_INDEX_FILE;
+    env[pathKey] = cleanPath;
+    rmSync(join(cwd, decoy));
+  }
+  const baselineIndex = read('.git/index');
+  installDecoy();
+  const pin = run(process.execPath, [adapter, '--plan', cli, plan]).trim();
+  assert.deepEqual(read('.git/index'), baselineIndex);
+  restore();
+  assert.equal(pin, run(cli, ['plan', plan]).trim());
   const records = '.git/results.json';
   const args = [adapter, cli, plan, pin, records];
   // Reject invalid invocations before even opening the (as yet absent) records.
@@ -507,20 +526,23 @@ test('external evidence follows selected bytes, not working files or a stale res
   write(path, after);
   git('add', path);
   write(path, 'unstaged');
-  // Neither the CLI nor the blob reader may resolve Git from the target.
-  const decoy = process.platform === 'win32' ? 'git.exe' : 'git';
-  write(decoy, 'not a Git executable');
-  chmodSync(join(cwd, decoy), 0o755);
-  const pathKey = Object.keys(env).find(key => key.toUpperCase() === 'PATH');
-  const cleanPath = env[pathKey];
-  env[pathKey] = ['.', '', cwd, cleanPath].join(delimiter);
-  try {
-    assert.equal(JSON.parse(run(process.execPath, args)).status, 'satisfied');
-  } finally {
-    env[pathKey] = cleanPath;
-    rmSync(join(cwd, decoy));
-  }
   const index = read('.git/index');
+  installDecoy();
+  try {
+    run(process.execPath, args.with(1, join(cwd, decoy)), 1, /Expected a trusted CLI outside the repository/);
+    assert.deepEqual(read('.git/index'), index);
+    const preview = JSON.parse(run(process.execPath, [adapter, '--preview', cli, plan, pin], 3));
+    assert.deepEqual(preview.files, [path]);
+    assert.equal(preview.probes.length, 2);
+    assert.deepEqual(read('.git/index'), index);
+    const checked = JSON.parse(run(process.execPath, args));
+    assert.equal(checked.status, 'satisfied');
+    assert.ok(preview.evidenceId);
+    assert.equal(checked.evidenceId, preview.evidenceId);
+    assert.deepEqual(read('.git/index'), index);
+  } finally {
+    restore();
+  }
   assert.equal(JSON.parse(run(process.execPath, args)).status, 'satisfied');
   assert.deepEqual(read('.git/index'), index);
   assert.equal(read(path).toString(), 'unstaged');

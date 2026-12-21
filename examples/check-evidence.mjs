@@ -1,15 +1,12 @@
 // Run from the target repository. Only the owner supplies the CLI, plan, pin and records.
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { outside, scratch, trustedGit } from '../scripts/protected-git.mjs';
 import { prove } from './pdd.mjs';
 
-try {
-  const [cli, plan, pin, records, ...extra] = process.argv.slice(2);
-  if (!cli || !isAbsolute(cli) || !records || extra.length) {
-    throw Error('Usage: node check-evidence.mjs ABSOLUTE_CLI PLAN PIN RECORDS');
-  }
+function measurements(records, pin) {
   const data = JSON.parse(readFileSync(records, 'utf8'));
   if (data.pin !== pin || !Array.isArray(data.rows)) throw Error('Expected records for this plan pin');
   const lookup = new Map();
@@ -24,12 +21,29 @@ try {
     if (lookup.has(id)) throw Error('Duplicate snapshot');
     lookup.set(id, observations);
   }
+  return files => {
+    const snapshot = Object.fromEntries([...files].map(([path, text]) =>
+      [path, text === null ? null : createHash('sha256').update(text).digest('hex')]));
+    const row = lookup.get(key(snapshot));
+    if (!row) throw Error('Missing measurements for selected snapshot: ' + key(snapshot));
+    return row;
+  };
+}
+
+try {
+  const args = process.argv.slice(2);
+  const mode = ['--plan', '--preview'].includes(args[0]) ? args.shift() : 'check';
+  const [cli, plan, pin, records] = args;
+  const count = { '--plan': 2, '--preview': 3, check: 4 };
+  if (args.length !== count[mode] || !isAbsolute(cli) || args.some(arg => !arg)) {
+    throw Error('Usage: node check-evidence.mjs ABSOLUTE_CLI PLAN PIN RECORDS | --plan ABSOLUTE_CLI PLAN | --preview ABSOLUTE_CLI PLAN PIN');
+  }
+  const measure = mode === 'check' ? measurements(records, pin) : null;
   const repo = realpathSync.native(process.cwd());
   const executable = realpathSync.native(cli);
   if (!outside(repo, executable)) throw Error('Expected a trusted CLI outside the repository');
   const git = trustedGit(repo);
   const work = scratch(repo);
-  let report;
   try {
     const cwd = join(work.root, 'view');
     mkdirSync(cwd);
@@ -43,19 +57,21 @@ try {
     const options = { cli: executable, cwd, env, plan: resolve(plan), pin, scope: ['--staged'] };
     // Windows may search the parent's current directory even with an explicit child cwd.
     process.chdir(cwd);
-    report = await prove(options, files => {
-      const snapshot = Object.fromEntries([...files].map(([path, text]) =>
-        [path, text === null ? null : createHash('sha256').update(text).digest('hex')]));
-      const row = lookup.get(key(snapshot));
-      if (!row) throw Error('Missing measurements for selected snapshot: ' + key(snapshot));
-      return row;
-    });
+    if (measure) {
+      const report = await prove(options, measure);
+      console.log(JSON.stringify({ status: report.status, evidenceId: report.evidenceId, blockers: report.blockers }));
+      if (report.status !== 'satisfied') process.exitCode = 3;
+    } else {
+      const command = mode === '--plan' ? ['plan', options.plan]
+        : ['gate', '--staged', '--plan', options.plan, '--pin', pin, '--json'];
+      const result = spawnSync(executable, command, { cwd, env, stdio: ['ignore', 'inherit', 'inherit'], windowsHide: true });
+      if (result.error) throw result.error;
+      process.exitCode = result.status ?? 1;
+    }
   } finally {
     process.chdir(repo);
     work.close();
   }
-  console.log(JSON.stringify({ status: report.status, evidenceId: report.evidenceId, blockers: report.blockers }));
-  if (report.status !== 'satisfied') process.exitCode = 3;
 } catch (error) {
   console.error(error.message);
   process.exitCode = 1;

@@ -292,14 +292,15 @@ Run `npm run test:package` for isolated negative controls. Run `npm run candidat
 
 ### Check external measurements against a staged change
 
-Use a trusted checkout of [check-evidence.mjs](examples/check-evidence.mjs) with [pdd.mjs](examples/pdd.mjs) and [protected-git.mjs](scripts/protected-git.mjs) in their original layout outside the project under review. Use trusted installations of Node, Git and No-Sheep outside the target. The adapter runs from a temporary worktree using the target’s Git metadata and default index, ignoring inherited Git overrides. Local Git configuration and metadata must still be trusted. From the target Git root, pin the [plan](#pdd-gate) **before staging**. Use the same absolute No-Sheep executable throughout.
+Use a trusted checkout of [check-evidence.mjs](examples/check-evidence.mjs) with [pdd.mjs](examples/pdd.mjs) and [protected-git.mjs](scripts/protected-git.mjs) in their original layout outside the project under review. Use trusted installations of Node, Git and No-Sheep outside the target. The adapter runs from a temporary worktree using the target’s Git metadata and default index, ignoring inherited Git overrides. Local Git configuration and metadata must still be trusted. From the target Git root, pin the [plan](#pdd-gate) **before staging**. Set `NODE` and `CLI` to the absolute paths of trusted Node and No-Sheep executables. Set `TOOLS` and `OWNER` to absolute paths outside the target for the trusted checkout and evidence directory. Use a trusted shell with no untrusted startup options or preloads.
 
 ```sh
-pin=$("$CLI" plan "$OWNER/plan.json") || exit 1
+adapter="$TOOLS/examples/check-evidence.mjs"
+pin=$("$NODE" "$adapter" --plan "$CLI" "$OWNER/plan.json") || exit 1
 # Stage the change. Inspect the selected files and probes; missing proof gives exit 3.
-"$CLI" gate --staged --plan "$OWNER/plan.json" --pin "$pin" --json
+"$NODE" "$adapter" --preview "$CLI" "$OWNER/plan.json" "$pin" || [ "$?" -eq 3 ] || exit 1
 # After measuring the snapshots independently:
-node "$TOOLS/examples/check-evidence.mjs" "$CLI" "$OWNER/plan.json" "$pin" "$OWNER/results.json"
+"$NODE" "$adapter" "$CLI" "$OWNER/plan.json" "$pin" "$OWNER/results.json"
 ```
 
 The trusted harness writes one row per distinct baseline, candidate and required omission or key-removal snapshot. For example, inside the harness, given the exact immutable Git blob bytes used for a single-file trial:
