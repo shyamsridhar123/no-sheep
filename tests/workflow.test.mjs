@@ -494,6 +494,11 @@ test('external evidence follows selected bytes, not working files or a stale res
   const pin = run(cli, ['plan', plan]).trim();
   const records = '.git/results.json';
   const args = [adapter, cli, plan, pin, records];
+  // Reject invalid invocations before even opening the (as yet absent) records.
+  const usage = /Usage: node check-evidence\.mjs ABSOLUTE_CLI PLAN PIN RECORDS/;
+  run(process.execPath, args.with(1, './no-sheep'), 1, usage);
+  run(process.execPath, [...args, 'extra'], 1, usage);
+  run(process.execPath, args.slice(0, -1), 1, usage);
   const record = (source, space, quote) => ({ files: { [path]: createHash('sha256').update(source).digest('hex') },
     observations: { space, quote, tab: 'yes' } });
   const rows = [record(before, 'yes', 'no'), record(after, 'no', 'yes'),
@@ -519,6 +524,7 @@ test('external evidence follows selected bytes, not working files or a stale res
     [{ pin, rows: rows.slice(0, 1) }, /Missing measurements for selected snapshot/],
     [{ pin, rows: [...rows, rows[1]] }, /Duplicate snapshot/],
     [{ pin: 'old', rows }, /Expected records for this plan pin/],
+    [{ pin, rows: rows.with(1, record(after, false, 'yes')) }, /Invalid evidence row/],
   ]) {
     write(records, JSON.stringify(bad));
     run(process.execPath, args, 1, diagnostic);
