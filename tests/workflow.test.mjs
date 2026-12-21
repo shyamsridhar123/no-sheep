@@ -1,10 +1,11 @@
+import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { prove, runCli } from '../examples/pdd.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 
 // Verification pins Cargo's host even when build.target is configured. Standalone tests use a normal release build.
@@ -19,10 +20,11 @@ function fixture(t) {
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^GIT_/i.test(key)));
   Object.assign(env, { GIT_CONFIG_NOSYSTEM: '1', GIT_ATTR_NOSYSTEM: '1',
     GIT_CONFIG_GLOBAL: join(cwd, '.git/no-global-config'), GIT_ALLOW_PROTOCOL: '' });
-  function run(program, args, exit = 0) {
+  function run(program, args, exit = 0, diagnostic) {
     const result = spawnSync(program, args, { cwd, env, encoding: 'utf8' });
     assert.ifError(result.error);
     assert.equal(result.status, exit, `${args.join(' ')}: ${result.stderr}`);
+    if (diagnostic) assert.match(result.stderr, diagnostic);
     return result.stdout;
   }
   const git = (...args) => run('git', args);
@@ -469,4 +471,155 @@ test('NS-513: timed trials bound both snapshots and stop before accumulating ove
   git('add', 'extra.txt');
   await assert.rejects(prove(timed, () => assert.fail('over budget')), /blobs exceed 8 MiB/);
   assert.deepEqual((await prove(options, measure)).blockers, [{ code: 'unjustified', probe: 2 }]);
+});
+
+test('external evidence follows selected bytes, not working files or a stale result', t => {
+  const { cwd, env, run, git, write, read } = fixture(t);
+  const adapter = join(import.meta.dirname, '../examples/check-evidence.mjs');
+  const path = 'parser.rs';
+  const before = 'fn allowed(x: u8) -> bool { x <= 32 }\n\nfn quote(x: u8) -> bool { x == 35 }\n';
+  const spaceOnly = before.replace('<=', '<');
+  const quoteOnly = before.replace('35', '34');
+  const after = spaceOnly.replace('35', '34');
+  write(path, before);
+  git('add', path);
+  git('commit', '-m', 'Baseline');
+  const plan = '.git/plan.json';
+  write(plan, JSON.stringify({ version: 1, intent: 'Exclude space, recognize quote and keep tab', precedent: path,
+    files: [{ path, why: 'Predicate owner' }], checks: [
+      { id: 'space', before: 'yes', expected: 'no' },
+      { id: 'quote', before: 'no', expected: 'yes' },
+      { id: 'tab', before: 'yes', expected: 'yes' },
+    ] }));
+  const decoy = process.platform === 'win32' ? 'git.exe' : 'git';
+  const pathKey = Object.keys(env).find(key => key.toUpperCase() === 'PATH');
+  const cleanPath = env[pathKey];
+  function installDecoy() {
+    write(decoy, 'not a Git executable');
+    chmodSync(join(cwd, decoy), 0o755);
+    env[pathKey] = ['.', '', cwd, cleanPath].join(delimiter);
+    env.GIT_INDEX_FILE = join(cwd, 'unrelated.index');
+  }
+  function restore() {
+    delete env.GIT_INDEX_FILE;
+    env[pathKey] = cleanPath;
+    rmSync(join(cwd, decoy));
+  }
+  const baselineIndex = read('.git/index');
+  installDecoy();
+  const pin = run(process.execPath, [adapter, '--plan', cli, plan]).trim();
+  assert.deepEqual(read('.git/index'), baselineIndex);
+  restore();
+  assert.equal(pin, run(cli, ['plan', plan]).trim());
+  const records = '.git/results.json';
+  const args = [adapter, cli, plan, pin, records];
+  // Reject invalid invocations before even opening the (as yet absent) records.
+  const usage = /Usage: node check-evidence\.mjs ABSOLUTE_CLI PLAN PIN RECORDS/;
+  run(process.execPath, args.with(1, './no-sheep'), 1, usage);
+  run(process.execPath, [...args, 'extra'], 1, usage);
+  run(process.execPath, args.slice(0, -1), 1, usage);
+  const record = (source, space, quote) => ({ files: { [path]: createHash('sha256').update(source).digest('hex') },
+    observations: { space, quote, tab: 'yes' } });
+  const rows = [record(before, 'yes', 'no'), record(after, 'no', 'yes'),
+    record(spaceOnly, 'no', 'no'), record(quoteOnly, 'yes', 'yes')];
+  const json = JSON.stringify({ pin, rows });
+  for (const ambiguous of [
+    json.replace('{', '{"pin":"old",'),
+    json.replace('"space":', '"sp\\u0061ce":"conflict","space":'),
+    json.replace('"parser.rs":', '"parser.rs":null,"parser.rs":'),
+  ]) {
+    write(records, ambiguous);
+    run(process.execPath, args, 1, /Duplicate evidence key/);
+  }
+  const sub = join(cwd, 'sub');
+  mkdirSync(sub);
+  const nested = spawnSync(process.execPath, [adapter, '--plan', join(cwd, path), join(cwd, plan)],
+    { cwd: sub, env, encoding: 'utf8' });
+  assert.equal(nested.status, 1);
+  assert.match(nested.stderr, /Expected the repository root/);
+  write(records, JSON.stringify({ pin, rows }));
+  write(path, after);
+  git('add', path);
+  write(path, 'unstaged');
+  const index = read('.git/index');
+  installDecoy();
+  try {
+    run(process.execPath, args.with(1, join(cwd, decoy)), 1, /Expected a trusted CLI outside the repository/);
+    assert.deepEqual(read('.git/index'), index);
+    const preview = JSON.parse(run(process.execPath, [adapter, '--preview', cli, plan, pin], 3));
+    assert.deepEqual(preview.files, [path]);
+    assert.equal(preview.probes.length, 2);
+    assert.deepEqual(read('.git/index'), index);
+    const checked = JSON.parse(run(process.execPath, args));
+    assert.equal(checked.status, 'satisfied');
+    assert.ok(preview.evidenceId);
+    assert.equal(checked.evidenceId, preview.evidenceId);
+    assert.deepEqual(read('.git/index'), index);
+  } finally {
+    restore();
+  }
+  assert.equal(JSON.parse(run(process.execPath, args)).status, 'satisfied');
+  assert.deepEqual(read('.git/index'), index);
+  assert.equal(read(path).toString(), 'unstaged');
+  // Each omission needs its own measurement, even when both endpoints are present.
+  for (const index of [2, 3]) {
+    write(records, JSON.stringify({ pin, rows: rows.filter((_, i) => i !== index) }));
+    run(process.execPath, args, 1, /Missing measurements for selected snapshot/);
+    const changed = structuredClone(rows);
+    changed[index].observations = rows[1].observations;
+    write(records, JSON.stringify({ pin, rows: changed }));
+    assert.ok(JSON.parse(run(process.execPath, args, 3)).blockers.some(b => b.code === 'unjustified'));
+  }
+  for (const [bad, diagnostic] of [
+    [{ pin, rows: rows.slice(0, 1) }, /Missing measurements for selected snapshot/],
+    [{ pin, rows: [...rows, rows[1]] }, /Duplicate snapshot/],
+    [{ pin: 'old', rows }, /Expected records for this plan pin/],
+    [{ pin, rows: rows.with(1, record(after, false, 'yes')) }, /Invalid evidence row/],
+  ]) {
+    write(records, JSON.stringify(bad));
+    run(process.execPath, args, 1, diagnostic);
+  }
+  write(records, JSON.stringify({ pin, rows: rows.with(1, record(after, 'yes', 'yes')) }));
+  assert.equal(JSON.parse(run(process.execPath, args, 3)).status, 'blocked');
+  write(records, JSON.stringify({ pin, rows }));
+  write(path, after + '// changed after measurement\n');
+  git('add', path);
+  run(process.execPath, args, 1, /Missing measurements for selected snapshot/);
+});
+
+test('external evidence distinguishes absent paths from empty files across a replacement', t => {
+  const { run, git, write } = fixture(t);
+  const old = 'old.txt', next = 'new.txt';
+  write(old, 'old');
+  git('add', old);
+  git('commit', '-m', 'Original file');
+  const plan = '.git/plan.json', records = '.git/results.json';
+  write(plan, JSON.stringify({ version: 1, intent: 'Replace the old label', precedent: old,
+    files: [{ path: old, why: 'Retire old label' }, { path: next, why: 'Provide replacement' }],
+    checks: [
+      { id: 'old', before: 'present', expected: 'absent' },
+      { id: 'new', before: 'absent', expected: 'present' },
+      { id: 'encoding', before: 'ascii', expected: 'ascii' },
+    ] }));
+  const pin = run(cli, ['plan', plan]).trim();
+  git('rm', old);
+  write(next, 'new');
+  git('add', next);
+  const args = [join(import.meta.dirname, '../examples/check-evidence.mjs'), cli, plan, pin, records];
+  const hash = text => createHash('sha256').update(text).digest('hex');
+  const row = (hasOld, hasNew) => ({
+    files: { [old]: hasOld ? hash('old') : null, [next]: hasNew ? hash('new') : null },
+    observations: { old: hasOld ? 'present' : 'absent', new: hasNew ? 'present' : 'absent', encoding: 'ascii' },
+  });
+  const rows = [row(true, false), row(false, true), row(true, true), row(false, false)];
+  write(records, JSON.stringify({ pin, rows }));
+  assert.equal(JSON.parse(run(process.execPath, args)).status, 'satisfied');
+  for (const [files, diagnostic] of [
+    [{ [old]: hash(''), [next]: hash('new') }, /Missing measurements for selected snapshot/],
+    [{ [next]: hash('new') }, /Missing measurements for selected snapshot/],
+    [{ [old]: null, [next]: 'not-a-digest' }, /Invalid evidence row/],
+  ]) {
+    write(records, JSON.stringify({ pin, rows: rows.with(1, { ...rows[1], files }) }));
+    run(process.execPath, args, 1, diagnostic);
+  }
 });

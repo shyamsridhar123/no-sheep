@@ -74,6 +74,8 @@ no-sheep gate --staged --plan ../plan.json --pin $pin --json
 
 Have your test process submit measurements with `--proof -` and stop on **any nonzero exit**. The [optional Node adapter](examples/pdd.mjs) does the selection, in-memory trials and resubmission for a caller-supplied measurement function. The Rust CLI never executes project code or installs hooks. Satisfying the plan is not a review verdict, merge approval or proof of untested behavior.
 
+**Already have a test harness or formal verifier?** Run the [external evidence adapter](CONTRIBUTING.md#external-evidence) from your own Git repository. It checks your trusted results against the exact staged bytes without running the proposed code. No project initialization, model or source upload is required.
+
 **The local gate trusts its caller.** An author who controls the harness can supply invented results or skip the check.
 
 ### Rehearse a protected PDD check
