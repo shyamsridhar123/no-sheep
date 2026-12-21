@@ -20,10 +20,11 @@ function fixture(t) {
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^GIT_/i.test(key)));
   Object.assign(env, { GIT_CONFIG_NOSYSTEM: '1', GIT_ATTR_NOSYSTEM: '1',
     GIT_CONFIG_GLOBAL: join(cwd, '.git/no-global-config'), GIT_ALLOW_PROTOCOL: '' });
-  function run(program, args, exit = 0) {
+  function run(program, args, exit = 0, diagnostic) {
     const result = spawnSync(program, args, { cwd, env, encoding: 'utf8' });
     assert.ifError(result.error);
     assert.equal(result.status, exit, `${args.join(' ')}: ${result.stderr}`);
+    if (diagnostic) assert.match(result.stderr, diagnostic);
     return result.stdout;
   }
   const git = (...args) => run('git', args);
@@ -508,20 +509,61 @@ test('external evidence follows selected bytes, not working files or a stale res
   // Each omission needs its own measurement, even when both endpoints are present.
   for (const index of [2, 3]) {
     write(records, JSON.stringify({ pin, rows: rows.filter((_, i) => i !== index) }));
-    run(process.execPath, args, 1);
+    run(process.execPath, args, 1, /Missing measurements for selected snapshot/);
     const changed = structuredClone(rows);
     changed[index].observations = rows[1].observations;
     write(records, JSON.stringify({ pin, rows: changed }));
     assert.ok(JSON.parse(run(process.execPath, args, 3)).blockers.some(b => b.code === 'unjustified'));
   }
-  for (const bad of [{ pin, rows: rows.slice(0, 1) }, { pin, rows: [...rows, rows[1]] }, { pin: 'old', rows }]) {
+  for (const [bad, diagnostic] of [
+    [{ pin, rows: rows.slice(0, 1) }, /Missing measurements for selected snapshot/],
+    [{ pin, rows: [...rows, rows[1]] }, /Duplicate snapshot/],
+    [{ pin: 'old', rows }, /Expected records for this plan pin/],
+  ]) {
     write(records, JSON.stringify(bad));
-    run(process.execPath, args, 1);
+    run(process.execPath, args, 1, diagnostic);
   }
   write(records, JSON.stringify({ pin, rows: rows.with(1, record(after, 'yes', 'yes')) }));
   assert.equal(JSON.parse(run(process.execPath, args, 3)).status, 'blocked');
   write(records, JSON.stringify({ pin, rows }));
   write(path, after + '// changed after measurement\n');
   git('add', path);
-  run(process.execPath, args, 1);
+  run(process.execPath, args, 1, /Missing measurements for selected snapshot/);
+});
+
+test('external evidence distinguishes absent paths from empty files across a replacement', t => {
+  const { run, git, write } = fixture(t);
+  const old = 'old.txt', next = 'new.txt';
+  write(old, 'old');
+  git('add', old);
+  git('commit', '-m', 'Original file');
+  const plan = '.git/plan.json', records = '.git/results.json';
+  write(plan, JSON.stringify({ version: 1, intent: 'Replace the old label', precedent: old,
+    files: [{ path: old, why: 'Retire old label' }, { path: next, why: 'Provide replacement' }],
+    checks: [
+      { id: 'old', before: 'present', expected: 'absent' },
+      { id: 'new', before: 'absent', expected: 'present' },
+      { id: 'encoding', before: 'ascii', expected: 'ascii' },
+    ] }));
+  const pin = run(cli, ['plan', plan]).trim();
+  git('rm', old);
+  write(next, 'new');
+  git('add', next);
+  const args = [join(import.meta.dirname, '../examples/check-evidence.mjs'), cli, plan, pin, records];
+  const hash = text => createHash('sha256').update(text).digest('hex');
+  const row = (hasOld, hasNew) => ({
+    files: { [old]: hasOld ? hash('old') : null, [next]: hasNew ? hash('new') : null },
+    observations: { old: hasOld ? 'present' : 'absent', new: hasNew ? 'present' : 'absent', encoding: 'ascii' },
+  });
+  const rows = [row(true, false), row(false, true), row(true, true), row(false, false)];
+  write(records, JSON.stringify({ pin, rows }));
+  assert.equal(JSON.parse(run(process.execPath, args)).status, 'satisfied');
+  for (const [files, diagnostic] of [
+    [{ [old]: hash(''), [next]: hash('new') }, /Missing measurements for selected snapshot/],
+    [{ [next]: hash('new') }, /Missing measurements for selected snapshot/],
+    [{ [old]: null, [next]: 'not-a-digest' }, /Invalid evidence row/],
+  ]) {
+    write(records, JSON.stringify({ pin, rows: rows.with(1, { ...rows[1], files }) }));
+    run(process.execPath, args, 1, diagnostic);
+  }
 });
