@@ -288,6 +288,36 @@ Run `npm run test:package` for isolated negative controls. Run `npm run candidat
 
 `npm run bundle` builds a separate local archive at `target/bundles/no-sheep-<version>-<platform>-<arch>-<revision>.tar.gz`. It takes the version from the locked Cargo project, not a command-line flag. The `local-bundle` manifest also covers a generated `README.md` with the build identity, release notes and the field guide’s setup and offline review instructions. Compare the archive SHA-256 with an independently trusted digest before extraction (`sha256sum` on Linux or `Get-FileHash` on Windows). Compare the manifest with the intended revision and verify each file before execution. Package tests exercise both installation paths with a simulated reply, not live clients. The host jobs retain the versioned archives as separate `bundle-review-*` artifacts for seven days. Check the run’s event SHA: a PR merge preview is not the merged `main` revision. Verify the downloaded artifact digest, then compute the SHA-256 of the inner `.tar.gz` for distribution, not the enclosing Actions ZIP. Building a bundle neither clears #12 nor publishes anything.
 
+<a id="external-evidence"></a>
+
+### Check external measurements against a staged change
+
+Use a trusted checkout of [check-evidence.mjs](examples/check-evidence.mjs) and its sibling [pdd.mjs](examples/pdd.mjs) outside the project under review. From the target Git root, pin the [plan](#pdd-gate) **before staging**. Use the same absolute No-Sheep executable throughout.
+
+```sh
+pin=$("$CLI" plan "$OWNER/plan.json") || exit 1
+# Stage the change. Inspect the selected files and probes; missing proof gives exit 3.
+"$CLI" gate --staged --plan "$OWNER/plan.json" --pin "$pin" --json
+# After measuring the snapshots independently:
+node "$TOOLS/examples/check-evidence.mjs" "$CLI" "$OWNER/plan.json" "$pin" "$OWNER/results.json"
+```
+
+The trusted harness writes one row per distinct baseline, candidate and required omission or key-removal snapshot. For example, inside the harness, given the exact immutable Git blob bytes used for a single-file trial:
+
+```js
+import { createHash } from 'node:crypto';
+const row = (bytes, observations) => ({
+  files: { 'src/read.rs': createHash('sha256').update(bytes).digest('hex') },
+  observations,
+});
+// observations maps every plan check ID to its measured string value.
+// Serialize { pin, rows: [row(before, beforeResults), row(after, afterResults), ...] }.
+```
+
+Include every selected path in each row, with lowercase SHA-256 of the original UTF-8 bytes (no newline conversion) or JSON null for absence. Keep dependencies, flags, contracts and source context fixed independently. Do not reuse rows after changing them. Measure each distinct reduction too; an unknown snapshot stops the check and reports its file digests. Never copy an expected result into an unmeasured row.
+
+Exit 0 means the supplied observations satisfied the plan, 3 means blocked, 1 means an error such as stale or duplicate records. Stop on any nonzero exit. Review-dependent alternatives require the full adapter API. This lookup neither invokes a verifier nor authenticates its output. Keep records outside author control; a fabricated record can lie. Verifier errors and timeouts are not observations.
+
 ### Apple Silicon review builds · NS-707
 
 Run the same candidate and bundle checks on native arm64 macOS with arm64 Node, Python 3 and the `aarch64-apple-darwin` Rust host. Set `COPYFILE_DISABLE=1` when packaging to exclude local Apple metadata. The [host test](tests/install_bundle.py) builds the earlier `0.1.0-dev` CLI from pinned Git source (`a1a1a9a`) with frozen Cargo dependencies. It wraps that binary in a temporary installer fixture. On each host it installs that CLI, upgrades to the current review bundle and rolls back, checking the exact executable digest, version on PATH outside Git, and review of the same staged patch without changing the index at each step. Neither the fixture nor its test-only pins are distributed. This tests two working CLIs, not two published releases.

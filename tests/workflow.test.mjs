@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { prove, runCli } from '../examples/pdd.mjs';
 import assert from 'node:assert/strict';
@@ -469,4 +470,43 @@ test('NS-513: timed trials bound both snapshots and stop before accumulating ove
   git('add', 'extra.txt');
   await assert.rejects(prove(timed, () => assert.fail('over budget')), /blobs exceed 8 MiB/);
   assert.deepEqual((await prove(options, measure)).blockers, [{ code: 'unjustified', probe: 2 }]);
+});
+test('external evidence follows selected bytes, not working files or a stale result', async t => {
+  const { cwd, env, run, git, write, read } = fixture(t);
+  const adapter = join(import.meta.dirname, '../examples/check-evidence.mjs');
+  const path = 'parser.rs';
+  const before = 'fn allowed(x: u8) -> bool { x <= 32 }\n';
+  const after = before.replace('<=', '<');
+  write(path, before);
+  git('add', path);
+  git('commit', '-m', 'Baseline');
+  const plan = '.git/plan.json';
+  write(plan, JSON.stringify({ version: 1, intent: 'Exclude space but keep tab', precedent: path,
+    files: [{ path, why: 'Predicate owner' }], checks: [
+      { id: 'space', before: 'yes', expected: 'no' }, { id: 'tab', before: 'yes', expected: 'yes' },
+    ] }));
+  const pin = run(cli, ['plan', plan]).trim();
+  const records = '.git/results.json';
+  const args = [adapter, cli, plan, pin, records];
+  const record = (source, space) => ({ files: { [path]: createHash('sha256').update(source).digest('hex') },
+    observations: { space, tab: 'yes' } });
+  const rows = [record(before, 'yes'), record(after, 'no')];
+  write(records, JSON.stringify({ pin, rows }));
+  write(path, after);
+  git('add', path);
+  write(path, 'unstaged');
+  const index = read('.git/index');
+  assert.equal(JSON.parse(run(process.execPath, args)).status, 'satisfied');
+  assert.deepEqual(read('.git/index'), index);
+  assert.equal(read(path).toString(), 'unstaged');
+  for (const bad of [{ pin, rows: rows.slice(0, 1) }, { pin, rows: [...rows, rows[1]] }, { pin: 'old', rows }]) {
+    write(records, JSON.stringify(bad));
+    run(process.execPath, args, 1);
+  }
+  write(records, JSON.stringify({ pin, rows: [rows[0], record(after, 'yes')] }));
+  assert.equal(JSON.parse(run(process.execPath, args, 3)).status, 'blocked');
+  write(records, JSON.stringify({ pin, rows }));
+  write(path, after + '// changed after measurement\n');
+  git('add', path);
+  run(process.execPath, args, 1);
 });
