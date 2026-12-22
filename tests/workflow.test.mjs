@@ -537,13 +537,13 @@ test('NS-513: inspect the exact request before measuring and the generated proof
   }), { code: 'ETIMEDOUT' });
 });
 
-test('NS-513: reject a late CLI result even if close runs before the timer', async t => {
-  const { cwd, env, write } = fixture(t);
-  let command = 'process.stdout.write("done")';
-  if (process.platform !== 'win32') {
-    // The worker stays in the leader's group without holding its output pipes open.
+for (const killSignal of ['SIGKILL', 'SIGTERM']) {
+  test(`NS-513: stop redirected workers on late CLI close (${killSignal})`, async t => {
+    const { cwd, env, write } = fixture(t);
+    // On Windows avoid relying on Node's own child cleanup. On POSIX keep the group.
     const worker = `
       const fs = require('node:fs');
+      process.on('SIGTERM', () => fs.writeFileSync('term', '1'));
       process.send('ready');
       const timer = setInterval(() => {
         if (!fs.existsSync('returned')) return;
@@ -551,25 +551,26 @@ test('NS-513: reject a late CLI result even if close runs before the timer', asy
         clearInterval(timer);
       }, 20);
       setTimeout(() => clearInterval(timer), 10000).unref();`;
-    command = `
+    const command = `
       const child = require('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(worker)}],
-        { stdio: ['ignore', 'ignore', 'ignore', 'ipc'] });
+        { stdio: ['ignore', 'ignore', 'ignore', 'ipc'], detached: process.platform === 'win32', windowsHide: true });
       child.once('message', () => {
         require('node:fs').writeFileSync('started', '1');
         child.disconnect();
         child.unref();
       });`;
-  }
-  const result = runCli(process.execPath, ['-e', command], { cwd, env, timeout: 5000, maxBuffer: 1024 });
-  t.mock.method(performance, 'now', () => Number.MAX_SAFE_INTEGER);
-  await assert.rejects(result, { code: 'ETIMEDOUT' });
-  if (process.platform !== 'win32') {
+    const result = runCli(process.execPath, ['-e', command], { cwd, env, timeout: 5000, maxBuffer: 1024, killSignal });
+    t.mock.method(performance, 'now', () => Number.MAX_SAFE_INTEGER);
+    await assert.rejects(result, { code: 'ETIMEDOUT' });
     assert.ok(existsSync(join(cwd, 'started')));
+    if (process.platform !== 'win32' && killSignal === 'SIGTERM') {
+      assert.ok(existsSync(join(cwd, 'term')), 'allow the controller to relay cancellation before escalating');
+    }
     write('returned', '1');
     await wait(300);
     assert.ok(!existsSync(join(cwd, 'survived')), 'worker continued after late close');
-  }
-});
+  });
+}
 
 test('NS-513: timed-out plan and gate commands stop the Git processes they started', async t => {
   const { cwd, write } = fixture(t);
@@ -610,7 +611,7 @@ test('NS-513: timed-out plan and gate commands stop the Git processes they start
     const exit = `require('node:child_process').spawn('git', [], { stdio: ['ignore', 'inherit', 'ignore'] }).unref();`;
     runs.exited = runCli(process.execPath, ['-e', exit], { cwd, env: env('exited'), maxBuffer: 1024, timeout: 1000 });
   }
-  // Windows tree cleanup is synchronous and can delay another phase's timer.
+  // Observe each return independently. The two cleanup paths can finish at different times.
   await Promise.all(Object.entries(runs).map(async ([phase, run]) => {
     await assert.rejects(run, { code: 'ETIMEDOUT' });
     writeFileSync(join(tools, `${phase}.returned`), '1');
@@ -620,6 +621,22 @@ test('NS-513: timed-out plan and gate commands stop the Git processes they start
     assert.ok(existsSync(join(tools, `${phase}.started`)), phase);
     assert.ok(!existsSync(join(tools, `${phase}.survived`)), `${phase}: Git continued after timeout`);
   }
+});
+
+test('NS-513: timed execution preserves arguments, binary streams and exit status', async t => {
+  const { cwd, env } = fixture(t);
+  const args = ['', 'a "quoted" word', 'café', 'trailing slash \\', 'a&b'];
+  const input = Buffer.from([0, 13, 10, 255]);
+  const command = `
+    process.stderr.write(JSON.stringify(process.argv.slice(1)));
+    process.stdin.pipe(process.stdout);
+    process.exitCode = 3;`;
+  const result = await runCli(process.execPath, ['-e', command, ...args],
+    { cwd, env, input, timeout: 5000, maxBuffer: 1024 });
+  assert.equal(result.status, 3);
+  assert.equal(result.signal, null);
+  assert.deepEqual(result.stdout, input);
+  assert.deepEqual(JSON.parse(result.stderr), args);
 });
 
 test('NS-513: timed CLI capture never accepts truncated output', async t => {

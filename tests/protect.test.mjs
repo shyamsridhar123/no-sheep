@@ -402,6 +402,26 @@ test('NS-514: a failed newer attempt supersedes an older job even if review byte
 
 // Inject faults from the trusted test process only, never via a runner option.
 const preload = driver => ['--import', 'data:text/javascript,' + encodeURIComponent(driver)];
+if (process.platform === 'win32') {
+  test('NS-513: a different Windows job launcher invalidates the freeze before registration', t => {
+    const { owner, supervise } = fixture(t);
+    const active = join(owner, 'active-attempt');
+    const previous = readFileSync(active);
+    const changed = preload(`
+      import fs from 'node:fs';
+      import { syncBuiltinESMExports } from 'node:module';
+      const read = fs.readFileSync;
+      fs.readFileSync = (path, ...args) => {
+        const bytes = read(path, ...args);
+        if (String(path).endsWith('windows-job.exe')) bytes[0] ^= 1;
+        return bytes;
+      };
+      syncBuiltinESMExports();`);
+    assert.deepEqual(supervise('owner', changed), { code: 'changed_policy' });
+    assert.deepEqual(readFileSync(active), previous);
+  });
+}
+
 function duringTrial(fault, at = 1) {
   const driver = `
     import cp from 'node:child_process';
@@ -603,10 +623,15 @@ function phases(expected, afterExit = '', phase = 'check') {
     const spawn = cp.spawn, seen = [], jobs = new Set();
     cp.spawn = (exe, args, opts) => {
       const child = spawn(exe, args, opts);
-      if (exe === process.execPath && args[0] === ${JSON.stringify(script)}) child.once('close', status => {
+      if ((opts.argv0 ?? exe) === process.execPath && args[0] === ${JSON.stringify(script)}) child.once('close', status => {
         jobs.add(args.at(-1));
         seen.push([args[1], status]);
-        if (args[1] === ${JSON.stringify(phase)}) { ${afterExit} }
+        if (args[1] === ${JSON.stringify(phase)}) {
+          // A competing standalone check has its own lifetime and no supervisor control pipe.
+          const check = id => cp.spawnSync(process.execPath, [args[0], 'check', ...args.slice(2, -1), id],
+            { cwd: opts.cwd, env: opts.env, windowsHide: true });
+          ${afterExit}
+        }
       });
       return child;
     };
@@ -689,7 +714,7 @@ test('NS-514: the shared deadline and the outer watchdog stop children and remov
       import { syncBuiltinESMExports } from 'node:module';
       const spawn = cp.spawn, timer = setTimeout;
       cp.spawn = (exe, args, opts) => {
-        if (exe === process.execPath && args[1] === '${action}') {
+        if ((opts.argv0 ?? exe) === process.execPath && args[1] === '${action}') {
           ${arm(stage)}
           args.unshift(...${JSON.stringify(stage === 'trial' ? trial : [])});
           globalThis.setTimeout = (cancel, ms) => {
@@ -751,9 +776,7 @@ test('NS-514: a delayed confirmation cannot overtake a newer registration on the
   const { owner, supervise, completions } = fixture(t);
   // Let a second real check finish before the first supervisor receives its confirmation.
   const newer = randomBytes(16).toString('hex');
-  const delayed = phases([['check', 0], ['confirm', 0]], `
-    const next = cp.spawnSync(exe, [args[0], 'check', ...args.slice(2, -1), '${newer}'], opts);
-    assert.equal(next.status, 0);`, 'confirm');
+  const delayed = phases([['check', 0], ['confirm', 0]], `assert.equal(check('${newer}').status, 0);`, 'confirm');
   assert.equal(supervise('owner', delayed).code, 'superseded_job');
   assert.equal(completions().length, 1); // past evidence, not a current pass
   assert.ok(existsSync(join(owner, `${newer}.job`)));
@@ -770,9 +793,7 @@ test('NS-514: a newer check supersedes an author obligation before delivery', t 
   const { owner, supervise, commit, completions } = fixture(t);
   commit({ ...compatible, PRIVATE_cache: false });
   const newer = randomBytes(16).toString('hex');
-  const delayed = phases([['check', 3]], `
-    const next = cp.spawnSync(exe, [...args.slice(0, -1), '${newer}'], opts);
-    assert.equal(next.status, 3);`);
+  const delayed = phases([['check', 3]], `assert.equal(check('${newer}').status, 3);`);
   assert.deepEqual(supervise('owner', delayed), { code: 'superseded_job' });
   assert.ok(existsSync(join(owner, `${newer}.job`)));
   assert.equal(completions().length, 0);

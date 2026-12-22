@@ -47,6 +47,7 @@ export function read(file, limit = 1024 * 1024, optional = false) {
 function inputs(repo, owner) {
   const tools = [
     './protect.mjs', './protected-git.mjs', './measure.mjs', '../examples/pdd.mjs', './supervise.mjs', './entry.mjs',
+    ...(process.platform === 'win32' ? ['../target/windows-job.exe'] : []),
   ].map(name => {
     const path = fileURLToPath(new URL(name, import.meta.url));
     outside(repo, path);

@@ -4,6 +4,7 @@ export const steps = [
   ['Rust lints', 'cargo','clippy','--locked','--all-targets','--','-D','warnings'],
   ['Rust tests', 'cargo','test','--locked'],
   ['Catalog', 'cargo','run','--locked','--release','--target=host-tuple','--target-dir=target','--','check','anti-slop-catalog.json'],
+  ...(process.platform === 'win32' ? [['Windows job launcher',node,'scripts/build-windows-job.mjs']] : []),
   ['Developer workflow (simulated)',node,'--test','tests/workflow.test.mjs'],
   ['Protected PDD (disposable fixtures)',node,'--test','tests/protected-git.test.mjs','tests/measure.test.mjs','tests/protect.test.mjs','tests/supervise.test.mjs'],
   ['Offline drift',node,'scripts/explorer.mjs','--check'],

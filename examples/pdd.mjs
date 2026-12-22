@@ -1,18 +1,55 @@
 // Optional adapter for a trusted test process, not code to load from a proposed change.
 // No-Sheep selects the blobs and decides the gate. Only the caller knows how to measure them.
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { isAbsolute, join } from 'node:path';
+import { statSync } from 'node:fs';
+import { delimiter, isAbsolute, join, resolve } from 'node:path';
+import { setTimeout as wait } from 'node:timers/promises';
 import { isDeepStrictEqual } from 'node:util';
 
 const MiB = 1024 * 1024;
 const expired = () => Object.assign(Error('PDD proof timed out'), { code: 'ETIMEDOUT' });
+
+// The Windows launcher needs an explicit application path. Never search a
+// proposal's working directory for a bare command name.
+function windowsExecutable(cli, cwd, env = process.env) {
+  const path = Object.keys(env).find(key => key.toUpperCase() === 'PATH');
+  const dirs = /[\\/]/.test(cli) ? [cwd ?? '.'] : (env[path] ?? '').split(delimiter).filter(isAbsolute);
+  for (const dir of dirs) {
+    const file = resolve(dir, cli);
+    if (statSync(file, { throwIfNoEntry: false })?.isFile()) return file;
+    if (!/\.exe$/i.test(file) && statSync(file + '.exe', { throwIfNoEntry: false })?.isFile()) return file + '.exe';
+  }
+  throw Object.assign(Error('Missing executable'), { code: 'ENOENT' });
+}
+
+// The leader can exit while a redirected worker is still in its group.
+// Allow the controller to relay SIGTERM to its own gate before escalating.
+async function stopGroup(child, signal) {
+  const group = -child.pid;
+  try {
+    process.kill(group, signal);
+    const start = process.hrtime.bigint();
+    let forced = signal === 'SIGKILL';
+    for (;;) {
+      await wait(20);
+      process.kill(group, 0); // ESRCH ends the wait as soon as the group is gone.
+      const elapsed = Number(process.hrtime.bigint() - start) / 1e6;
+      if (!forced && elapsed >= 500) {
+        process.kill(group, 'SIGKILL');
+        forced = true;
+      }
+      if (elapsed >= 2000) return;
+    }
+  } catch (error) {
+    if (error.code !== 'ESRCH' && child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
+  }
+}
 
 // Killing just the Rust CLI can leave its Git process running. Stop the tree
 // and wait for close before the view is removed.
 export function runCli(cli, args, { cwd, env, input, timeout, maxBuffer, killSignal = 'SIGKILL' }) {
   if (timeout === undefined) return spawnSync(cli, args, { cwd, env, input, maxBuffer, windowsHide: true });
   const win = process.platform === 'win32';
-  if (win && !isAbsolute(process.env.SystemRoot ?? '')) throw Error('Expected a trusted Windows system directory');
   let cancel;
   return new Promise((resolve, reject) => {
     const end = performance.now() + timeout;
@@ -20,8 +57,12 @@ export function runCli(cli, args, { cwd, env, input, timeout, maxBuffer, killSig
     // the controller must relay the watchdog signal even during startup.
     cancel = () => stop(expired());
     if (!win && process.env.NO_SHEEP_SUPERVISOR_END_MS) process.once('SIGTERM', cancel);
-    const child = spawn(cli, args, { cwd, env, windowsHide: true, detached: !win });
-    let failure;
+    const child = win
+      ? spawn(join(import.meta.dirname, '../target/windows-job.exe'), args, {
+          cwd, env, windowsHide: true, argv0: windowsExecutable(cli, cwd, env), stdio: ['pipe', 'pipe', 'pipe', 'pipe'],
+        })
+      : spawn(cli, args, { cwd, env, detached: true });
+    let failure, cleanup, watchdog;
     const timer = setTimeout(cancel, Math.max(1, Math.ceil(end - performance.now())));
     function stop(error) {
       if (failure) return;
@@ -31,17 +72,15 @@ export function runCli(cli, args, { cwd, env, input, timeout, maxBuffer, killSig
       child.stderr?.destroy();
       if (!child.pid) return;
       if (!win) {
-        // The group can outlive the CLI even when no descendant holds its pipes.
-        try { process.kill(-child.pid, killSignal); return; } catch { /* group may be gone */ }
+        cleanup = stopGroup(child, killSignal);
+        return;
       }
-      if (child.exitCode !== null || child.signalCode !== null) return;
-      if (win) {
-        const taskkill = join(process.env.SystemRoot, 'System32', 'taskkill.exe');
-        if (spawnSync(taskkill, ['/PID', String(child.pid), '/T', '/F'], {
-          windowsHide: true, stdio: 'ignore', timeout: 2000,
-        }).status === 0) return;
+      if (child.exitCode === null && child.signalCode === null) {
+        // Closing the private pipe requests cleanup. If the launcher itself
+        // stalls, closing its last job handle also terminates the tree.
+        child.stdio[3].destroy();
+        watchdog = setTimeout(() => child.kill('SIGKILL'), 2500);
       }
-      child.kill('SIGKILL');
     }
     function collect(stream) {
       const chunks = [];
@@ -53,10 +92,13 @@ export function runCli(cli, args, { cwd, env, input, timeout, maxBuffer, killSig
       return chunks;
     }
     child.once('error', stop);
+    child.stdio?.[3]?.on('error', stop);
     const out = collect(child.stdout), err = collect(child.stderr);
-    child.once('close', (status, signal) => {
+    child.once('close', async (status, signal) => {
       clearTimeout(timer);
+      clearTimeout(watchdog);
       if (!failure && performance.now() >= end) cancel();
+      if (cleanup) await cleanup;
       if (failure) reject(failure);
       else resolve({ status, signal, stdout: Buffer.concat(out), stderr: Buffer.concat(err) });
     });
