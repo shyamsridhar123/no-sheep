@@ -1,4 +1,5 @@
 import { checkDirectory, checkoutRoot, clean, evidenceFile } from './checkout.mjs';
+import { inCI } from './entry.mjs';
 import { hasEvidence } from './build-plan.mjs';
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmdirSync, statSync, writeFileSync } from 'node:fs';
@@ -6,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { delimiter, isAbsolute, join, relative, sep } from 'node:path';
 
 // Advisory only. Keep model calls out of CI and never run them on untrusted PRs.
-if ('CI' in process.env || 'GITHUB_ACTIONS' in process.env) throw Error('Local reviews only');
+if (inCI()) throw Error('Local reviews only');
 const checkout = checkoutRoot();
 const git = (...args) => execFileSync('git', args, {encoding:'utf8'}).trim();
 const snapshot = readFileSync(evidenceFile(),'utf8');
