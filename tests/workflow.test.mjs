@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { prove, runCli } from '../examples/pdd.mjs';
+import { pairedResults } from '../examples/paired-results.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
@@ -13,6 +14,73 @@ const target = process.env.NO_SHEEP_VERIFY === '1'
   ? execFileSync('rustc', ['--print', 'host-tuple'], { encoding: 'utf8' }).trim() : '';
 const cli = join(import.meta.dirname, '../target', target, 'release', process.platform === 'win32' ? 'no-sheep.exe' : 'no-sheep');
 const required = 'Show the formatted total and remember the order once on open, never on render.';
+
+test('NS-704: six synthetic pairs keep failures, dissent and missing measurements in the denominator', () => {
+  const plan = { round: 'fixture', tasks: ['a', 'b', 'c', 'd', 'e', 'f'] };
+  const arm = packet => ({
+    packet, complete: true, checksPassed: true, blinded: true, regression: false, unresolvedHarm: false,
+    setupSeconds: 0, elapsedSeconds: 1200,
+    intervals: [['planning', 0, 8], ['counterexample', 2, 4], ['counterexample', 5, 10], ['simplification', 1198, 1200]],
+    reviews: [1, 2].map(i => ({ packet, reviewer: packet + i, verdict: 'met', seconds: 30, locked: true })),
+  });
+  const rows = plan.tasks.map(task => ({
+    round: plan.round, task, ordinary: arm(task + 'o'), guided: arm(task + 'g'), decision: 'tie',
+  }));
+  rows[0].decision = 'win';
+  rows[1].decision = 'loss';
+  const full = pairedResults(plan, rows);
+  assert.deepEqual(full.counts, { win: 1, tie: 4, loss: 1, unknown: 0 });
+  assert.deepEqual(full.problems, []);
+  assert.equal(full.pairs[0].guided.pddSeconds, 12);
+  assert.deepEqual(full.pairs[0].guided.reviewSeconds, [30, 30]);
+  assert.deepEqual(pairedResults(plan, rows.toReversed()), full);
+  const partial = pairedResults(plan, rows.slice(1));
+  assert.equal(partial.counts.unknown, 1);
+  assert.equal(partial.counts.win, 0);
+  assert.equal(partial.pairs.length, 6);
+  assert.deepEqual(pairedResults(plan, []).counts, { win: 0, tie: 0, loss: 0, unknown: 6 });
+
+  for (const [field, value] of [['intervals', null], ['intervals', []], ['elapsedSeconds', 1201],
+    ['elapsedSeconds', 1199], ['intervals', rows[0].guided.intervals.slice(1)],
+    ['setupSeconds', -1], ['complete', false], ['checksPassed', false], ['regression', true],
+    ['unresolvedHarm', true], ['blinded', false], ['reviews', []]]) {
+    const altered = structuredClone(rows);
+    altered[0].guided[field] = value;
+    const result = pairedResults(plan, altered);
+    assert.equal(result.counts.win, 0, field);
+    assert.deepEqual(result.problems.map(p => [p.task, p.arm]), [['a', 'guided']], field);
+  }
+  const dissent = structuredClone(rows);
+  dissent[0].ordinary.reviews[1].verdict = 'missed';
+  const disputed = pairedResults(plan, dissent);
+  assert.equal(disputed.counts.unknown, 1);
+  assert.deepEqual(disputed.pairs[0].ordinary.verdicts, ['met', 'missed']);
+  for (const change of [{ locked: false }, { seconds: null }, { seconds: 0 }]) {
+    const altered = structuredClone(rows);
+    Object.assign(altered[0].guided.reviews[1], change);
+    assert.equal(pairedResults(plan, altered).counts.unknown, 1);
+  }
+  const ambiguous = structuredClone(rows);
+  ambiguous[0].decision = undefined;
+  assert.equal(pairedResults(plan, ambiguous).counts.unknown, 1);
+  assert.equal(pairedResults(plan, ambiguous).problems[0].reason, 'unknown comparison decision');
+  ambiguous[0].guided.reviews[0].reviewer = rows[1].ordinary.reviews[0].reviewer;
+  assert.throws(() => pairedResults(plan, ambiguous), /reviewer ID/);
+  ambiguous[0].guided.reviews[0].packet = rows[1].ordinary.packet;
+  assert.throws(() => pairedResults(plan, ambiguous), /another packet/);
+  assert.deepEqual(pairedResults(plan, rows).counts, full.counts);
+});
+
+test('NS-704: do not pool rounds, replace a task or reuse a submission or review', () => {
+  const plan = { round: 'fixture', tasks: ['a', 'b', 'c', 'd', 'e', 'f'] };
+  const row = { round: plan.round, task: 'a', guided: { packet: 'one' } };
+  assert.throws(() => pairedResults(plan, [row, row]), /task/);
+  assert.throws(() => pairedResults(plan, [{ ...row, round: 'old' }]), /round/);
+  assert.throws(() => pairedResults(plan, [{ ...row, task: 'extra' }]), /task/);
+  assert.throws(() => pairedResults(plan, [row, { ...row, task: 'b' }]), /packet/);
+  assert.throws(() => pairedResults({ ...plan, tasks: [...plan.tasks, 'g'] }, []), /six/);
+  assert.throws(() => pairedResults({ ...plan, tasks: [...plan.tasks.slice(1), 'b'] }, []), /six/);
+});
 
 function fixture(t) {
   const cwd = mkdtempSync(join(tmpdir(), 'no-sheep-workflow-'));

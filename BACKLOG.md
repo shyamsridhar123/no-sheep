@@ -326,7 +326,7 @@ Apply Proof-Driven Development (PDD) to every backlog item, starting now. NS-104
 - [x] Make PDD explicit in the roadmap, existing issues and portable agent instructions. Carry the vision questions into future work.
 - [x] Show how evidence scales with risk. A typo needs a diff check. A feature needs a counterexample such as a decoder that silently drops valid v1 labels. Critical logic needs an explicit invariant such as one reservation per business reference after a retry.
 - [x] Include a justified addition. Keep a compatibility branch when deleting it loses a promised v1 field, and demonstrate the loss with an example.
-- [ ] Use existing work products as evidence. Formal proofs are optional. Measure added effort in the pilot.
+- [ ] Use existing work products as evidence. Formal proofs are optional. Measure added effort in the pilot. [Count overlapping intervals once](docs/release/0.2.0-quality.md#reconcile-one-comparison-after-review) and preserve missing measurements as unknown.
 
 **Verify:** A frozen v1 label `AB` must decode to `AB`, not disappear. After a lost response and a new transport ID, independently confirm one reservation per tenant and business reference. Apply PDD now; collect timing in the pilot. A green build cannot establish intent.
 
@@ -392,11 +392,13 @@ A useful adapter, compatibility path, or operational safeguard can look redundan
 
 The worked examples illustrate the approach. Establish how it performs on real tasks.
 
-- [ ] Select at least six shareable tasks across two repositories, including a bug fix, a feature, and a change that already meets the brief cleanly.
+- [x] Select at least six shareable tasks across two repositories, including a bug fix, a feature, and a change that already meets the brief cleanly.
 - [ ] Compare ordinary and guided attempts with the same task, starting revision, model settings, and time budget. Keep paired diffs and record limitations.
 - [ ] Have maintainers review the diffs in shuffled order for requirement coverage, unnecessary work, missed context, and harmful removals. Record disagreement.
 
 **Required PDD acceptance** ([#14](https://github.com/shyamsridhar123/no-sheep/issues/14), guided by [#13](https://github.com/shyamsridhar123/no-sheep/issues/13)) — Define the expected behavior and a plausible wrong solution before each attempt. Record time spent on PDD separately from reviewer effort and preserve the work products for blinded review.
+
+**Selection only.** The private post-release proposal contains a bug, a feature and a no-change control in each of two languages. All 105 archived files, including both license notices, matched their pinned public Git trees. The proposal uses the released brief. No attempts were made. Repository and recipient permissions, eligibility, preregistration and independent assignments must still be confirmed before launch.
 
 **Verify:** Freeze the rubric from NS-302 before the first run. Retain at least 12 arm records across six tasks, two repositories and two languages. Keep tool access constant, record setup, PDD and review time separately, and withhold the arm key until verdicts are recorded.
 
@@ -663,6 +665,8 @@ Checks here record local implementation, not sign-off. See [how to rehearse the 
 
 **Developer workflow:** Try the brief → set up an existing repo → implement → review the staged diff → check the evidence → commit through the usual Git workflow.
 
+**Coordinator check.** [Reconcile the six pairs](docs/release/0.2.0-quality.md#reconcile-one-comparison-after-review) only after the verdicts are locked. The example has synthetic coverage for missing tasks, disagreement, timing gaps and reused records. No study outcomes are recorded here.
+
 <a id="ns-705"></a>
 
 ### NS-705 · P0 · Reach a useful decision in the first five minutes
@@ -694,6 +698,8 @@ Checks here record local implementation, not sign-off. See [how to rehearse the 
 **Verified on `main` at `4d98dde`:** The [Apple Silicon job](https://github.com/shyamsridhar123/no-sheep/actions/runs/50576618613/job/156062169712) built the native CLI and checked installation on PATH, staged review, replacement of a fixture, rollback and removal. [Linux and Windows passed in the same run](https://github.com/shyamsridhar123/no-sheep/actions/runs/50576618613). For all three downloaded development bundles, the Actions ZIP digest, manifest, executable architecture, payload hashes and committed portable files matched. This checks the review builds, not release signatures or an upgrade between two Mac versions.
 
 **Two native versions on December 21, 2026.** The [Apple Silicon job](https://github.com/shyamsridhar123/no-sheep/actions/runs/50755024248/job/156623068966) on `main` at `fd9b6e8` rebuilt `0.1.0-dev` from `a1a1a9a`, upgraded to `0.2.0-dev` and rolled back. The [installer test](tests/install_bundle.py) checked the staged diff and index at each step, then removed the restored CLI. [Linux and Windows](https://github.com/shyamsridhar123/no-sheep/actions/runs/50755024248) passed the same five tests. The signed archive still needs the [owner rehearsal](CONTRIBUTING.md#apple-silicon-review-builds--ns-707).
+
+**Merged development bundles.** At `7ab0d51`, [all five jobs](https://github.com/shyamsridhar123/no-sheep/actions/runs/50958516260) passed. A separate inspection of the three downloaded archives matched the Actions ZIP digests, manifest revisions, all ten payload hashes and eight committed portable files per host. The macOS executable header identified arm64. This inspection did not check a release signature or Gatekeeper.
 
 <a id="ns-708"></a>
 
