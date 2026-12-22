@@ -97,6 +97,22 @@ test('NS-704: missing tasks and one-sided submissions keep both arms readable', 
   ]);
 });
 
+test('NS-704: report each arm over 20 minutes but count the pair as unknown only once', () => {
+  const { plan, rows } = pairedFixture();
+  rows[0].ordinary.setupSeconds = 60; // Both arms use exactly 1,200 elapsed seconds.
+  rows[1].guided.elapsedSeconds = 1201;
+  rows[2].ordinary.elapsedSeconds = 1200.01;
+  rows[2].guided.elapsedSeconds = 1201;
+  const { problems, pairs, counts } = pairedResults(plan, rows);
+  assert.deepEqual(problems, [
+    { task: 'b', arm: 'guided', kind: 'failure', reason: 'exceeded budget' },
+    { task: 'c', arm: 'ordinary', kind: 'failure', reason: 'exceeded budget' },
+    { task: 'c', arm: 'guided', kind: 'failure', reason: 'exceeded budget' },
+  ]);
+  assert.deepEqual(pairs.slice(0, 3).map(pair => pair.outcome), ['win', 'unknown', 'unknown']);
+  assert.deepEqual(counts, { win: 1, tie: 3, loss: 0, unknown: 2 });
+});
+
 test('NS-704: six synthetic pairs keep failures, dissent and missing measurements in the denominator', () => {
   const { plan, rows } = pairedFixture();
   const full = pairedResults(plan, rows);
@@ -111,7 +127,7 @@ test('NS-704: six synthetic pairs keep failures, dissent and missing measurement
   assert.equal(partial.pairs.length, 6);
   assert.deepEqual(pairedResults(plan, []).counts, { win: 0, tie: 0, loss: 0, unknown: 6 });
 
-  for (const [field, value] of [['intervals', null], ['intervals', []], ['elapsedSeconds', 1201],
+  for (const [field, value] of [['intervals', null], ['intervals', []],
     ['elapsedSeconds', 1199], ['intervals', rows[0].guided.intervals.slice(1)],
     ['setupSeconds', -1], ['complete', false], ['checksPassed', false], ['regression', true],
     ['unresolvedHarm', true], ['blinded', false], ['reviews', []]]) {
