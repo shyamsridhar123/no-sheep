@@ -2,23 +2,28 @@
 // Use only opaque IDs and measured fields. No files, network or model calls.
 const id = value => typeof value === 'string' && value.length > 0 && value.trim() === value;
 const seconds = value => Number.isFinite(value) && value >= 0;
+const phaseNames = ['planning', 'counterexample', 'simplification'];
 
 // The observer supplies complete intervals in start order. Count overlaps once.
-function activeSeconds(intervals, elapsed) {
-  if (!Array.isArray(intervals) || !seconds(elapsed)) return null;
+function activeSeconds(intervals, elapsed, zeroPhases = []) {
+  if (!Array.isArray(intervals) || !Array.isArray(zeroPhases) || !seconds(elapsed)) return null;
   const phases = new Set();
   let lastStart = 0, covered = 0, total = 0;
   for (const interval of intervals) {
     if (!Array.isArray(interval) || interval.length !== 3) return null;
     const [phase, start, end] = interval;
-    if (!['planning', 'counterexample', 'simplification'].includes(phase) ||
+    if (!phaseNames.includes(phase) ||
         !seconds(start) || !seconds(end) || start < lastStart || end <= start || end > elapsed) return null;
     phases.add(phase);
     total += Math.max(0, end - Math.max(covered, start));
     covered = Math.max(covered, end);
     lastStart = start;
   }
-  return phases.size === 3 ? total : null;
+  for (const phase of zeroPhases) {
+    if (!phaseNames.includes(phase) || phases.has(phase)) return null;
+    phases.add(phase);
+  }
+  return phases.size === phaseNames.length ? total : null;
 }
 
 export function pairedResults(plan, rows) {
@@ -50,7 +55,7 @@ export function pairedResults(plan, rows) {
     if (record.blinded !== true) report('blinding unconfirmed');
 
     const { setupSeconds, elapsedSeconds } = record;
-    const pddSeconds = activeSeconds(record.intervals, elapsedSeconds);
+    const pddSeconds = activeSeconds(record.intervals, elapsedSeconds, record.zeroPhases);
     if (!seconds(setupSeconds) || !seconds(elapsedSeconds) || !elapsedSeconds || pddSeconds === null) {
       report('incomplete timing');
     }

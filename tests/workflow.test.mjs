@@ -15,7 +15,7 @@ const target = process.env.NO_SHEEP_VERIFY === '1'
 const cli = join(import.meta.dirname, '../target', target, 'release', process.platform === 'win32' ? 'no-sheep.exe' : 'no-sheep');
 const required = 'Show the formatted total and remember the order once on open, never on render.';
 
-test('NS-704: six synthetic pairs keep failures, dissent and missing measurements in the denominator', () => {
+function pairedFixture() {
   const plan = { round: 'fixture', tasks: ['a', 'b', 'c', 'd', 'e', 'f'] };
   const arm = packet => ({
     packet, complete: true, checksPassed: true, blinded: true, regression: false, unresolvedHarm: false,
@@ -28,6 +28,33 @@ test('NS-704: six synthetic pairs keep failures, dissent and missing measurement
   }));
   rows[0].decision = 'win';
   rows[1].decision = 'loss';
+  return { plan, rows };
+}
+
+test('NS-704: only an observed zero can complete a phase without intervals', () => {
+  const { plan, rows } = pairedFixture();
+  const arm = rows[0].ordinary;
+  arm.intervals.pop();
+  arm.zeroPhases = ['simplification'];
+  const measured = pairedResults(plan, rows);
+  assert.equal(measured.pairs[0].ordinary.pddSeconds, 10);
+  assert.equal(measured.pairs[0].outcome, 'win');
+  for (const zeroPhases of [undefined, null, 'simplification', ['other'],
+    ['simplification', 'simplification'], ['simplification', 'planning']]) {
+    arm.zeroPhases = zeroPhases;
+    const result = pairedResults(plan, rows);
+    assert.equal(result.pairs[0].ordinary.pddSeconds, null);
+    assert.equal(result.pairs[0].outcome, 'unknown');
+  }
+  arm.intervals = [];
+  arm.zeroPhases = ['planning', 'counterexample', 'simplification'];
+  const inactive = pairedResults(plan, rows);
+  assert.equal(inactive.pairs[0].ordinary.pddSeconds, 0);
+  assert.deepEqual(inactive.problems, []);
+});
+
+test('NS-704: six synthetic pairs keep failures, dissent and missing measurements in the denominator', () => {
+  const { plan, rows } = pairedFixture();
   const full = pairedResults(plan, rows);
   assert.deepEqual(full.counts, { win: 1, tie: 4, loss: 1, unknown: 0 });
   assert.deepEqual(full.problems, []);
