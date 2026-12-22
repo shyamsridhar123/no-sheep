@@ -1,4 +1,4 @@
-"""Exercise the distribution path without network, user directories or client calls."""
+"""Exercise installation privately. Only the owner's notarization check may need network access."""
 import hashlib
 import importlib.util
 import io
@@ -20,6 +20,14 @@ spec.loader.exec_module(installer)
 
 def digest(data):
     return hashlib.sha256(data).hexdigest()
+
+
+def check_signed_mac(path, cert):
+    # Use the installed bytes, before either --version or review can run them.
+    if subprocess.check_output(['/usr/bin/lipo', '-archs', path], text=True).strip() != 'arm64':
+        raise ValueError('Expected an arm64 executable')
+    subprocess.run(['/usr/bin/codesign', '--verify', '--strict', '--check-notarization',
+                    f'-R=notarized and certificate leaf = H"{cert}"', path], check=True)
 
 
 class InstallTests(unittest.TestCase):
@@ -83,6 +91,47 @@ class InstallTests(unittest.TestCase):
             installer.uninstall(self.bin)
         self.assertFalse(self.target.exists())
 
+    @patch.object(installer.sys, 'platform', 'darwin')
+    @patch.object(installer, 'BINARY', 'no-sheep')
+    @patch.object(installer.platform, 'machine', return_value='arm64')
+    def test_owner_checks_signed_bytes_before_launch(self, _machine):
+        self.target = self.bin / 'no-sheep'
+        revision, cert = 'a' * 40, 'b' * 40
+        archive = self.archive('0.2.0', host='aarch64-apple-darwin')
+        self.pins.clear()
+        with patch.object(self, 'check_upgrade') as upgrade, \
+                patch.object(subprocess, 'check_output') as arch, \
+                patch.object(subprocess, 'run') as verify:
+            with self.assertRaisesRegex(AssertionError, 'archive digest'):
+                self.check_bundle(archive, revision, '0' * 64, cert)
+            pin = digest(archive.read_bytes())
+            with self.assertRaisesRegex(AssertionError, 'archive digest'):
+                self.check_bundle(archive, revision, None, cert)
+            for bad_cert in (None, '', 'f' * 39):
+                with self.assertRaisesRegex(AssertionError, 'certificate'):
+                    self.check_bundle(archive, revision, pin, bad_cert)
+            dev = self.archive('0.2.0-dev', host='aarch64-apple-darwin')
+            with self.assertRaisesRegex(AssertionError, 'release version'):
+                self.check_bundle(dev, revision, digest(dev.read_bytes()), cert)
+            arch.assert_not_called()
+            arch.return_value = 'x86_64'
+            with self.assertRaisesRegex(ValueError, 'arm64'):
+                self.check_bundle(archive, revision, pin, cert)
+            arch.assert_called_once_with(['/usr/bin/lipo', '-archs', self.target], text=True)
+            verify.assert_not_called()
+            arch.return_value = 'arm64'
+            verify.side_effect = subprocess.CalledProcessError(1, 'codesign')
+            with self.assertRaises(subprocess.CalledProcessError):
+                self.check_bundle(archive, revision, pin, cert)
+            upgrade.assert_not_called()
+            verify.assert_called_once_with(['/usr/bin/codesign', '--verify', '--strict',
+                                            '--check-notarization', f'-R=notarized and certificate leaf = H"{cert}"',
+                                            self.target], check=True)
+            verify.side_effect = None
+            self.check_bundle(archive, revision, pin, cert)
+            upgrade.assert_called_once_with('0.2.0', archive)
+            self.assertFalse(self.target.exists())
+
     def test_round_trip(self):
         old, new = self.archive('old'), self.archive('new')
         self.bin.mkdir()
@@ -115,19 +164,45 @@ class InstallTests(unittest.TestCase):
         binary = target / host / 'release' / installer.BINARY
         return self.archive('0.1.0-dev', source=revision, payload=binary.read_bytes())
 
-    @unittest.skipUnless(os.environ.get('NS_TEST_BUNDLE_REVISION'), 'requires a fresh host build')
     def test_host_binary_on_path(self):
-        # The host job has just built and checked this archive. This isolated
-        # test pin exercises installation, not trust in an external download.
+        pin, cert = os.getenv('NS_TEST_MACOS_SHA256'), os.getenv('NS_TEST_MACOS_CERT')
+        if pin is None and cert is None and 'NS_TEST_BUNDLE_REVISION' not in os.environ:
+            self.skipTest('requires a fresh host build')
+        if pin is not None or cert is not None:
+            self.assertFalse('CI' in os.environ or 'GITHUB_ACTIONS' in os.environ,
+                             'Run the signed rehearsal on the release owner’s Mac outside CI')
         revision = os.environ['NS_TEST_BUNDLE_REVISION']
+        self.assertRegex(revision, r'^[0-9a-f]{40}\Z')
         directory = ROOT / 'target/bundles'
         (archive,) = directory.glob(f'no-sheep-*-{installer.sys.platform}-{installer.host_arch()}-{revision}.tar.gz')
-        with tarfile.open(archive, 'r:gz') as tar:
+        self.check_bundle(archive, revision, pin, cert)
+
+    def check_bundle(self, archive, revision, pin, cert):
+        data = archive.read_bytes()
+        archive_hash = digest(data)
+        signed = pin is not None or cert is not None
+        if signed:
+            self.assertEqual(installer.sys.platform, 'darwin')
+            self.assertRegex(cert or '', r'^[0-9a-fA-F]{40}\Z', 'Invalid certificate fingerprint')
+            # Check the independent owner pin before reading any archive metadata.
+            self.assertEqual(archive_hash, pin, 'Wrong owner archive digest')
+        with tarfile.open(fileobj=io.BytesIO(data), mode='r:gz') as tar:
             manifest = json.load(tar.extractfile('manifest.json'))
         version = manifest['version']
+        if signed:
+            self.assertRegex(version, r'^[0-9]+\.[0-9]+\.[0-9]+\Z', 'Expected a release version')
+            self.assertEqual(manifest['host'], 'aarch64-apple-darwin')
+        # Host CI uses its own fresh build. The installer rechecks the archive
+        # and executable digests on every install, even after a file replacement.
         self.pins[version] = (revision, {installer.sys.platform: (
-            digest(archive.read_bytes()), manifest['sha256'][installer.BINARY])})
+            archive_hash, manifest['sha256'][installer.BINARY])})
         self.assertNotEqual(version, '0.1.0-dev')
+        # Remove the candidate itself as well as the old CLI left by rollback.
+        installer.install(self.bin, version, archive)
+        if signed:
+            check_signed_mac(self.target, cert)
+        installer.uninstall(self.bin)
+        self.assertFalse(self.target.exists())
         foreign_index = self.root / 'foreign.index'
         with patch.dict(os.environ, {'GIT_INDEX_FILE': str(foreign_index)}):
             self.check_upgrade(version, archive)

@@ -327,7 +327,18 @@ To repeat, use a full checkout with the pinned toolchain and dependencies alread
 
 **Release owner only, after version approval.** In a fresh trusted checkout on Apple Silicon, use `COPYFILE_DISABLE=1 npm run bundle -- --sign-macos <fingerprint>` **instead of** the ordinary bundle command. Replace `<fingerprint>` with the 40 hexadecimal digits identifying the approved Developer ID Application certificate in the owner's local keychain. Never export the key. This opt-in requires a final `X.Y.Z` version and rejects known CI markers. Environment checks cannot establish that a machine is local; use only an owner-controlled workstation outside CI. The packager requests hardened runtime and a secure timestamp, checks the signature against the selected certificate and Developer ID policy, then hashes the signed bytes. Extracted bytes must match. Signing or verification failure stops packaging; do not fall back to an unsigned archive.
 
-Signing does not authorize distribution. Submit a ZIP of the exact signed executable for [Apple notarization](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution) outside PR jobs. Retain the accepted result, verify the digest, signature and Gatekeeper assessment on a clean Mac, and repeat install, review, upgrade, rollback and removal on the final bytes before adding reviewed pins. On failure withhold the archive. Do not put signing credentials in CI or change the 0.1.0 pins. No Intel support or Homebrew formula.
+Submit a ZIP of the exact signed executable for [Apple notarization](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution) outside PR jobs. Retain the accepted result and the SHA-256 of the original signed `.tar.gz` independently. Do not rebuild it on the test machine.
+
+**Clean Apple Silicon Mac.** In a trusted full checkout of the approved revision with the baseline dependencies cached, place only that revision's signed bundle in `target/bundles/`. Set `REVISION` to the approved full commit ID, `ARCHIVE_SHA256` to the retained lowercase tarball digest and `CERT` to the signing certificate fingerprint. Use the release owner's records for all three. Run outside CI without the signing key.
+
+```sh
+NS_TEST_BUNDLE_REVISION="${REVISION:?}" NS_TEST_MACOS_SHA256="${ARCHIVE_SHA256:?}" \
+  NS_TEST_MACOS_CERT="${CERT:?}" python3 -I tests/install_bundle.py -v InstallTests.test_host_binary_on_path
+```
+
+The [rehearsal](tests/install_bundle.py) checks the archive before reading its manifest, installs into a temporary directory and checks the executable architecture, certificate and [notarization](https://developer.apple.com/forums/thread/130560) before running the upgrade test. Ticket lookup can require network access. The test removes the candidate, then installs the baseline, upgrades, checks the staged review, rolls back and removes the baseline. Supplying neither Mac variable selects the ordinary development test. A skip or ordinary test cannot qualify a signed build.
+
+Retain the clean Mac's Gatekeeper assessment separately. Withhold distribution on any failure or missing evidence. Only add reviewed pins after release-owner clearance. Keep signing credentials out of CI and preserve the 0.1.0 pins. No Intel support or Homebrew formula.
 
 ## Change control · v0.1.0
 

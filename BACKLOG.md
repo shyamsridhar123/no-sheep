@@ -675,12 +675,15 @@ Checks here record local implementation, not sign-off. See [how to rehearse the 
 
 ### NS-707 · P0 · Add verified macOS distribution
 
-- [ ] After NS-706, decide supported architectures, signing and distribution ownership. Evaluate Homebrew without advertising an unavailable formula. Build and smoke-test natively on every claimed architecture, including install, staged review, upgrade and removal.
+- [x] After NS-706, decide supported architectures, signing and distribution ownership. Evaluate Homebrew without advertising an unavailable formula. Build and smoke-test natively on every claimed architecture, including install, staged review, upgrade and removal.
 - [x] Retain Linux and Windows coverage. An untested architecture is unsupported; do not relabel v0.1.0 or reuse its tag.
+- [ ] Have the release owner sign and notarize the final Apple Silicon build. Verify that archive on a clean Mac, including Gatekeeper, install, staged review, upgrade, rollback and removal, before adding a distribution pin.
 
 **Decision:** The maintainer selected Apple Silicon first, with signing and notarization by the release owner. Defer Intel and Homebrew: a tap needs a second package definition and an owner for checksums, upgrades and withdrawals. [Native review builds](CONTRIBUTING.md#apple-silicon-review-builds--ns-707) use test pins only. Distribution still requires signed, notarized final bytes and a clean native upgrade check.
 
 **Verified on `main` at `4d98dde`:** The [Apple Silicon job](https://github.com/shyamsridhar123/no-sheep/actions/runs/50576618613/job/156062169712) built the native CLI and checked installation on PATH, staged review, replacement of a fixture, rollback and removal. [Linux and Windows passed in the same run](https://github.com/shyamsridhar123/no-sheep/actions/runs/50576618613). For all three downloaded development bundles, the Actions ZIP digest, manifest, executable architecture, payload hashes and committed portable files matched. This checks the review builds, not release signatures or an upgrade between two Mac versions.
+
+**Two native versions on December 21, 2026.** The [Apple Silicon job](https://github.com/shyamsridhar123/no-sheep/actions/runs/50755024248/job/156623068966) on `main` at `fd9b6e8` rebuilt `0.1.0-dev` from `a1a1a9a`, upgraded to `0.2.0-dev` and rolled back. The [installer test](tests/install_bundle.py) checked the staged diff and index at each step, then removed the restored CLI. [Linux and Windows](https://github.com/shyamsridhar123/no-sheep/actions/runs/50755024248) passed the same five tests. The signed archive still needs the [owner rehearsal](CONTRIBUTING.md#apple-silicon-review-builds--ns-707).
 
 <a id="ns-708"></a>
 
