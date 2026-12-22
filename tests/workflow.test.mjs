@@ -553,6 +553,27 @@ if (process.platform === 'win32') {
     assert.equal(result.stdout.toString().trim(), process.execPath);
   });
 
+  test('NS-513: timed Windows lookup uses the same PATH spelling as the child', async t => {
+    const { cwd } = fixture(t);
+    const nodeDir = dirname(process.execPath);
+    const run = env => runCli('node', ['-p', 'process.env.PATH'], {
+      cwd, env: Object.assign(env, { SystemRoot: process.env.SystemRoot }), timeout: 5000, maxBuffer: 1024,
+    });
+    for (const env of [
+      { Path: cwd, PATH: nodeDir },
+      { PATH: nodeDir, Path: cwd },
+      Object.assign(Object.create({ PaTh: nodeDir }), { path: cwd }),
+    ]) {
+      const result = await run(env);
+      assert.equal(result.status, 0);
+      assert.equal(result.stdout.toString().trim(), nodeDir);
+    }
+    // A missing executable in the selected PATH must not revive another spelling.
+    for (const PATH of [cwd, '', undefined]) {
+      await assert.rejects(run({ Path: nodeDir, PATH }), { code: 'ENOENT' });
+    }
+  });
+
   test('NS-513: timed Windows lookup skips an extensionless shell shim', async t => {
     const { cwd } = fixture(t);
     const tools = mkdtempSync(join(tmpdir(), 'no-sheep-shim-'));

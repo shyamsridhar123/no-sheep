@@ -18,8 +18,17 @@ function windowsExecutable(cli, cwd, env = process.env) {
     throw Object.assign(Error('Timed Windows commands require an .exe target'), { code: 'EINVAL' });
   }
   const name = extension ? cli : cli + '.exe';
-  const path = Object.keys(env).find(key => key.toUpperCase() === 'PATH');
-  const dirs = /[\\/]/.test(cli) ? [cwd ?? '.'] : (env[path] ?? '').split(delimiter).filter(isAbsolute);
+  let dirs;
+  if (/[\\/]/.test(cli)) {
+    dirs = [cwd ?? '.'];
+  } else {
+    // Node includes inherited enumerable keys and keeps the first spelling in lexical order.
+    let pathKey;
+    for (const key in env) {
+      if (key.toUpperCase() === 'PATH' && (pathKey === undefined || key < pathKey)) pathKey = key;
+    }
+    dirs = pathKey === undefined ? [] : (env[pathKey] ?? '').split(delimiter).filter(isAbsolute);
+  }
   for (const dir of dirs) {
     const file = resolve(dir, name);
     if (statSync(file, { throwIfNoEntry: false })?.isFile()) return file;
