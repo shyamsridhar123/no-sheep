@@ -22,12 +22,19 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def check_signed_mac(path, cert):
-    # Use the installed bytes, before either --version or review can run them.
+def check_mac_arch(path):
     if subprocess.check_output(['/usr/bin/lipo', '-archs', path], text=True).strip() != 'arm64':
         raise ValueError('Expected an arm64 executable')
+
+
+def mac_requirement(cert):
+    return f'notarized and certificate leaf = H"{cert}"'
+
+
+def check_signed_mac(path, cert):
+    check_mac_arch(path)
     subprocess.run(['/usr/bin/codesign', '--verify', '--strict', '--check-notarization',
-                    f'-R=notarized and certificate leaf = H"{cert}"', path], check=True)
+                    '-R=' + mac_requirement(cert), path], check=True)
 
 
 class InstallTests(unittest.TestCase):
@@ -90,6 +97,19 @@ class InstallTests(unittest.TestCase):
             self.assertTrue(self.target.exists())
             installer.uninstall(self.bin)
         self.assertFalse(self.target.exists())
+
+    @patch.object(installer.sys, 'platform', 'darwin')
+    @patch.object(installer.platform, 'machine', return_value='arm64')
+    def test_mac_upgrade_rejects_intel_baseline_before_launch(self, _machine):
+        # The earlier CLI is compiled separately. Its fixture copies the host
+        # architecture into the manifest even if rustc targeted an Intel Mac.
+        old = self.archive('0.1.0-dev')
+        new = self.archive('0.2.0-dev')
+        with patch.object(self, 'baseline_archive', return_value=old), \
+                patch.object(subprocess, 'check_output', return_value='x86_64\n') as command:
+            with self.assertRaisesRegex(ValueError, 'arm64'):
+                self.check_upgrade('0.2.0-dev', new)
+            command.assert_called_once_with(['/usr/bin/lipo', '-archs', self.target], text=True)
 
     @patch.object(installer.sys, 'platform', 'darwin')
     @patch.object(installer, 'BINARY', 'no-sheep')
@@ -186,6 +206,10 @@ class InstallTests(unittest.TestCase):
                              'Run the signed rehearsal on the release owner’s Mac outside CI')
         revision = os.environ['NS_TEST_BUNDLE_REVISION']
         self.assertRegex(revision, r'^[0-9a-f]{40}\Z')
+        if installer.sys.platform == 'darwin' and cert is None and pin is None:
+            # Exercise the native requirement parser without a key or ticket lookup.
+            subprocess.run(['/usr/bin/csreq', '-r-', '-t'], input=mac_requirement('0' * 40),
+                           text=True, stdout=subprocess.DEVNULL, check=True)
         directory = ROOT / 'target/bundles'
         (archive,) = directory.glob(f'no-sheep-*-{installer.sys.platform}-{installer.host_arch()}-{revision}.tar.gz')
         self.check_bundle(archive, revision, pin, cert)
@@ -238,6 +262,8 @@ class InstallTests(unittest.TestCase):
             installer.install(self.bin, expected, bundle)
             _, platforms = self.pins[expected]
             self.assertEqual(digest(self.target.read_bytes()), platforms[installer.sys.platform][1])
+            if installer.sys.platform == 'darwin':
+                check_mac_arch(self.target)
             # Windows resolves executables using the parent's PATH.
             with patch.dict(os.environ, dict(env, PATH=str(self.bin)), clear=True):
                 output = subprocess.check_output([installer.BINARY, '--version'], cwd=self.root, text=True)
