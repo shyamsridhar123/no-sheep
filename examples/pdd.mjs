@@ -31,7 +31,7 @@ export function runCli(cli, args, { cwd, env, input, timeout, maxBuffer, killSig
       child.stderr?.destroy();
       if (!child.pid) return;
       if (!win) {
-        // Git can keep the detached group and output pipes alive after the CLI exits.
+        // The group can outlive the CLI even when no descendant holds its pipes.
         try { process.kill(-child.pid, killSignal); return; } catch { /* group may be gone */ }
       }
       if (child.exitCode !== null || child.signalCode !== null) return;
@@ -56,8 +56,8 @@ export function runCli(cli, args, { cwd, env, input, timeout, maxBuffer, killSig
     const out = collect(child.stdout), err = collect(child.stderr);
     child.once('close', (status, signal) => {
       clearTimeout(timer);
+      if (!failure && performance.now() >= end) cancel();
       if (failure) reject(failure);
-      else if (performance.now() >= end) reject(expired());
       else resolve({ status, signal, stdout: Buffer.concat(out), stderr: Buffer.concat(err) });
     });
     child.stdin?.on('error', stop).end(input);

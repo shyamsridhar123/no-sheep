@@ -538,11 +538,37 @@ test('NS-513: inspect the exact request before measuring and the generated proof
 });
 
 test('NS-513: reject a late CLI result even if close runs before the timer', async t => {
-  const { cwd, env } = fixture(t);
-  const result = runCli(process.execPath, ['-e', 'process.stdout.write("done")'],
-    { cwd, env, timeout: 5000, maxBuffer: 1024 });
+  const { cwd, env, write } = fixture(t);
+  let command = 'process.stdout.write("done")';
+  if (process.platform !== 'win32') {
+    // The worker stays in the leader's group without holding its output pipes open.
+    const worker = `
+      const fs = require('node:fs');
+      process.send('ready');
+      const timer = setInterval(() => {
+        if (!fs.existsSync('returned')) return;
+        fs.writeFileSync('survived', '1');
+        clearInterval(timer);
+      }, 20);
+      setTimeout(() => clearInterval(timer), 10000).unref();`;
+    command = `
+      const child = require('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(worker)}],
+        { stdio: ['ignore', 'ignore', 'ignore', 'ipc'] });
+      child.once('message', () => {
+        require('node:fs').writeFileSync('started', '1');
+        child.disconnect();
+        child.unref();
+      });`;
+  }
+  const result = runCli(process.execPath, ['-e', command], { cwd, env, timeout: 5000, maxBuffer: 1024 });
   t.mock.method(performance, 'now', () => Number.MAX_SAFE_INTEGER);
   await assert.rejects(result, { code: 'ETIMEDOUT' });
+  if (process.platform !== 'win32') {
+    assert.ok(existsSync(join(cwd, 'started')));
+    write('returned', '1');
+    await wait(300);
+    assert.ok(!existsSync(join(cwd, 'survived')), 'worker continued after late close');
+  }
 });
 
 test('NS-513: timed-out plan and gate commands stop the Git processes they started', async t => {
