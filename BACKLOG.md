@@ -392,13 +392,15 @@ A useful adapter, compatibility path, or operational safeguard can look redundan
 
 The worked examples illustrate the approach. Establish how it performs on real tasks.
 
-- [x] Select at least six shareable tasks across two repositories, including a bug fix, a feature, and a change that already meets the brief cleanly.
+- [ ] Select at least six shareable tasks across two repositories, including a bug fix, a feature, and a change that already meets the brief cleanly.
 - [ ] Compare ordinary and guided attempts with the same task, starting revision, model settings, and time budget. Keep paired diffs and record limitations.
 - [ ] Have maintainers review the diffs in shuffled order for requirement coverage, unnecessary work, missed context, and harmful removals. Record disagreement.
 
 **Required PDD acceptance** ([#14](https://github.com/shyamsridhar123/no-sheep/issues/14), guided by [#13](https://github.com/shyamsridhar123/no-sheep/issues/13)) — Define the expected behavior and a plausible wrong solution before each attempt. Record time spent on PDD separately from reviewer effort and preserve the work products for blinded review.
 
-**Selection only.** The private post-release proposal contains a bug, a feature and a no-change control in each of two languages. All 105 archived files, including both license notices, matched their pinned public Git trees. The proposal uses the released brief. No attempts were made. Repository and recipient permissions, eligibility, preregistration and independent assignments must still be confirmed before launch.
+**Six candidates identified.** The private post-release proposal uses the released brief and includes a bug, a feature and a no-change control in each of two languages. All 105 archived files, including both license notices, matched their pinned public Git trees. No attempts were made. Permission to share diffs remains unconfirmed.
+
+Before launching or sharing any diff, the coordinator must [confirm permission for each repository, recipient and model use](docs/adr/003-experimental-agent-review.md#experimental-protocol). Keep the selection open until task eligibility and sharing permissions are confirmed. The [post-release comparison](docs/adr/005-experimental-release.md#one-post-release-comparison) also requires preregistration and independent assignments.
 
 **Verify:** Freeze the rubric from NS-302 before the first run. Retain at least 12 arm records across six tasks, two repositories and two languages. Keep tool access constant, record setup, PDD and review time separately, and withhold the arm key until verdicts are recorded.
 
