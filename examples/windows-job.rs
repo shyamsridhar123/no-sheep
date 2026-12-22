@@ -139,8 +139,9 @@ fn run() -> std::io::Result<i32> {
             }
         }
         let handle = job.as_raw_handle();
-        check(TerminateJobObject(handle, 125))?;
-        let end = Instant::now() + Duration::from_secs(2);
+        // The leader's exit code is provisional while workers can still write
+        // to inherited pipes. Node keeps the original deadline on the control pipe.
+        let mut cleanup_end = None;
         loop {
             let mut counts = JOBOBJECT_BASIC_ACCOUNTING_INFORMATION::default();
             check(QueryInformationJobObject(
@@ -153,8 +154,14 @@ fn run() -> std::io::Result<i32> {
             if counts.ActiveProcesses == 0 {
                 return Ok(status as i32);
             }
-            if Instant::now() >= end {
-                return Err(Error::other("job cleanup timed out"));
+            if let Some(end) = cleanup_end {
+                if Instant::now() >= end {
+                    return Err(Error::other("job cleanup timed out"));
+                }
+            } else if !connected(control) {
+                check(TerminateJobObject(handle, 125))?;
+                status = 125;
+                cleanup_end = Some(Instant::now() + Duration::from_secs(2));
             }
             std::thread::sleep(Duration::from_millis(10));
         }

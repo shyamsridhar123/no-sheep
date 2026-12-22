@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { delimiter, join } from 'node:path';
+import { delimiter, dirname, join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 
 // Verification pins Cargo's host even when build.target is configured. Standalone tests use a normal release build.
@@ -537,8 +537,48 @@ test('NS-513: inspect the exact request before measuring and the generated proof
   }), { code: 'ETIMEDOUT' });
 });
 
-for (const killSignal of ['SIGKILL', 'SIGTERM']) {
-  test(`NS-513: stop redirected workers on late CLI close (${killSignal})`, async t => {
+if (process.platform === 'win32') {
+  test('NS-513: timed bare commands ignore empty and relative Windows PATH entries', async t => {
+    const { cwd, write } = fixture(t);
+    write('node.exe', 'working directory decoy');
+    const env = { SystemRoot: process.env.SystemRoot, Path: ['', '.', '.\\', ''].join(delimiter) };
+    const run = () => runCli('node', ['-p', 'process.execPath'], { cwd, env, timeout: 5000, maxBuffer: 1024 });
+    await assert.rejects(run(), { code: 'ENOENT' });
+    env.Path += delimiter + dirname(process.execPath);
+    const result = await run();
+    assert.equal(result.status, 0);
+    assert.equal(result.stdout.toString().trim(), process.execPath);
+  });
+}
+
+for (const stdout of ['inherit', 'ignore']) {
+  test(`NS-513: wait for a finishing worker after leader exit (stdout: ${stdout})`, async t => {
+    const { cwd, env, read } = fixture(t);
+    const worker = `setTimeout(() => {
+      require('node:fs').writeFileSync('finished', 'yes');
+      process.stdout.write(' after');
+    }, 150);`;
+    const command = `
+      process.stdout.write('before');
+      require('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(worker)}],
+        { stdio: ['ignore', '${stdout}', 'ignore'], detached: process.platform === 'win32', windowsHide: true }).unref();`;
+    const result = await runCli(process.execPath, ['-e', command], { cwd, env, timeout: 5000, maxBuffer: 1024 });
+    assert.equal(result.status, 0);
+    assert.equal(result.stdout.toString(), stdout === 'inherit' ? 'before after' : 'before');
+    assert.equal(read('finished').toString(), 'yes');
+  });
+}
+
+test('NS-513: reject a late result even when all workers close before the timer runs', async t => {
+  const { cwd, env } = fixture(t);
+  const result = runCli(process.execPath, ['-e', 'process.stdout.write("done")'],
+    { cwd, env, timeout: 5000, maxBuffer: 1024 });
+  t.mock.method(performance, 'now', () => Number.MAX_SAFE_INTEGER);
+  await assert.rejects(result, { code: 'ETIMEDOUT' });
+});
+
+for (const [killSignal, late] of [['SIGKILL', true], ['SIGTERM', true], ['SIGTERM', false]]) {
+  test(`NS-513: stop redirected workers on ${late ? 'late' : 'early'} CLI close (${killSignal})`, async t => {
     const { cwd, env, write } = fixture(t);
     // On Windows avoid relying on Node's own child cleanup. On POSIX keep the group.
     const worker = `
@@ -559,8 +599,8 @@ for (const killSignal of ['SIGKILL', 'SIGTERM']) {
         child.disconnect();
         child.unref();
       });`;
-    const result = runCli(process.execPath, ['-e', command], { cwd, env, timeout: 5000, maxBuffer: 1024, killSignal });
-    t.mock.method(performance, 'now', () => Number.MAX_SAFE_INTEGER);
+    const result = runCli(process.execPath, ['-e', command], { cwd, env, timeout: 1500, maxBuffer: 1024, killSignal });
+    if (late) t.mock.method(performance, 'now', () => Number.MAX_SAFE_INTEGER);
     await assert.rejects(result, { code: 'ETIMEDOUT' });
     assert.ok(existsSync(join(cwd, 'started')));
     if (process.platform !== 'win32' && killSignal === 'SIGTERM') {

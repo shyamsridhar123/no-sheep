@@ -170,11 +170,13 @@ For separate proposal and confirmation times, the original lower-level commands 
 
 The supervisor reserves the last five seconds of each available child budget for cleanup and won't start a phase with only cleanup time left. The controller counts startup against the shared cutoff. Each phase gets its own temporary directory. After the controller closes, the supervisor checks the directory identity and removes any remaining Git view or trial directories, even if the controller could not clean them up.
 
-On POSIX the watchdog sends `SIGTERM` to the controller's process group. This gives the controller 500 ms to relay cancellation to the separate group for a timed `plan` or `gate`. The adapter sends `SIGKILL` to any remaining group members and checks for group exit for up to two seconds total, including the grace period. A late close follows the same cleanup path even if descendants have redirected their output.
+The original deadline covers both the leader and its workers. If the leader exits first, the adapter waits for the remaining processes and any inherited output pipes. Redirecting output does not release a worker from the deadline. A timeout blocks the attempt even if the leader exited successfully.
 
-On Windows each timed process starts inside a private Job Object. When the leader exits or the adapter closes the control pipe, the launcher terminates the job and checks for zero active processes for up to two seconds. If the launcher stalls during cancellation, the adapter stops it after 2.5 seconds. Closing the last job handle also terminates members. There is no fallback to an uncontained launch.
+On POSIX the watchdog sends `SIGTERM` to the controller's process group. This gives the controller 500 ms to relay cancellation to the separate group for a timed `plan` or `gate`. The adapter sends `SIGKILL` to any remaining group members and checks for group exit for up to two seconds total, including the grace period.
 
-A timeout always blocks. A forced supervisor exit, failed cleanup or a process that escapes the tree can still leave files or processes behind. Do not reuse an interrupted job.
+On Windows each timed process starts inside a private Job Object. The launcher returns the leader's status only after the job empties normally. Closing the control pipe cancels the job. The launcher then terminates any remaining processes and checks for zero active processes for up to two seconds. If the launcher stalls during cancellation, the adapter stops it after 2.5 seconds. Closing the last job handle also terminates members. There is no fallback to an uncontained launch.
+
+A forced supervisor exit, failed cleanup or a process that escapes the tree can still leave files or processes behind. Do not reuse an interrupted job.
 
 The runner requires the frozen base to be an ancestor of the local head. It cannot know a remote moved or atomically lock a merge. To roll back locally, pause automation and return to explicit review; missing results never count as passes.
 

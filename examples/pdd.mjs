@@ -95,6 +95,18 @@ export function runCli(cli, args, { cwd, env, input, timeout, maxBuffer, killSig
     child.stdio?.[3]?.on('error', stop);
     const out = collect(child.stdout), err = collect(child.stderr);
     child.once('close', async (status, signal) => {
+      // Redirected workers can outlive both the leader and its pipes. Keep the
+      // original timer armed until the group exits or cancellation starts.
+      if (!win && child.pid) {
+        while (!failure && performance.now() < end) {
+          try { process.kill(-child.pid, 0); }
+          catch (error) {
+            if (error.code !== 'ESRCH') stop(error);
+            break;
+          }
+          await wait(20);
+        }
+      }
       clearTimeout(timer);
       clearTimeout(watchdog);
       if (!failure && performance.now() >= end) cancel();
