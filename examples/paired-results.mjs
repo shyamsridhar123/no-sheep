@@ -2,6 +2,7 @@
 // Use only opaque IDs and measured fields. No files, network or model calls.
 const id = value => typeof value === 'string' && value.length > 0 && value.trim() === value;
 const seconds = value => Number.isFinite(value) && value >= 0;
+const missingReview = review => review === null || review === undefined;
 const phaseNames = ['planning', 'counterexample', 'simplification'];
 
 // The observer supplies complete intervals in start order. Count overlaps once.
@@ -77,10 +78,15 @@ export function pairedResults(plan, rows) {
     }
     if (seconds(elapsedSeconds) && elapsedSeconds > 1200) fail('exceeded budget');
     const reviews = Array.isArray(record.reviews) ? record.reviews : [];
-    if (reviews.length !== 2) unknown('expected two reviews');
+    if (reviews.length !== 2 || missingReview(reviews[0]) || missingReview(reviews[1])) unknown('expected two reviews');
     const verdicts = [], reviewSeconds = [];
     for (const review of reviews) {
-      if (review?.packet !== record.packet) throw Error('Review cites another packet');
+      if (missingReview(review)) {
+        verdicts.push('unknown');
+        reviewSeconds.push(null);
+        continue;
+      }
+      if (review.packet !== record.packet) throw Error('Review cites another packet');
       if (!id(review.reviewer) || reviewers.has(review.reviewer)) throw Error('Missing or repeated reviewer ID');
       reviewers.add(review.reviewer);
       status(review.locked, true, 'unlocked review', 'unknown review lock status');

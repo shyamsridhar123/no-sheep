@@ -99,6 +99,35 @@ test('NS-704: missing tasks and one-sided submissions keep both arms readable', 
   ]);
 });
 
+test('NS-704: missing review slots preserve the other verdict, timing and five unaffected pairs', () => {
+  const { plan, rows } = pairedFixture();
+  const full = pairedResults(plan, rows);
+  const reviews = rows[0].guided.reviews;
+  const missed = { ...reviews[1], verdict: 'missed', seconds: 42 };
+  for (const slots of [[null, missed], [missed, undefined], [, missed]]) {
+    rows[0].guided.reviews = slots;
+    const { problems, counts, pairs } = pairedResults(plan, rows);
+    assert.deepEqual(counts, { win: 0, tie: 4, loss: 1, unknown: 1 });
+    assert.deepEqual(pairs.slice(1), full.pairs.slice(1));
+    assert.equal(pairs[0].outcome, 'unknown');
+    assert.deepEqual(pairs[0].guided.verdicts, slots[0] ? ['missed', 'unknown'] : ['unknown', 'missed']);
+    assert.deepEqual(pairs[0].guided.reviewSeconds, slots[0] ? [42, null] : [null, 42]);
+    assert.deepEqual(problems, [
+      { task: 'a', arm: 'guided', kind: 'failure', reason: 'requirement missed' },
+      { task: 'a', arm: 'guided', kind: 'unknown', reason: 'expected two reviews' },
+    ]);
+  }
+  // A gap alone must exclude the pair, even if two actual reviews follow it.
+  for (const slots of [[null, reviews[1]], Array(2), [null, ...reviews]]) {
+    rows[0].guided.reviews = slots;
+    assert.deepEqual(pairedResults(plan, rows).counts, { win: 0, tie: 4, loss: 1, unknown: 1 });
+  }
+  rows[0].guided.reviews = [null, rows[1].guided.reviews[0]];
+  assert.throws(() => pairedResults(plan, rows), /another packet/);
+  rows[0].guided.reviews = [null, { ...reviews[1], reviewer: rows[0].ordinary.reviews[0].reviewer }];
+  assert.throws(() => pairedResults(plan, rows), /reviewer ID/);
+});
+
 test('NS-704: report each arm over 20 minutes but count the pair as unknown only once', () => {
   const { plan, rows } = pairedFixture();
   rows[0].ordinary.setupSeconds = 60; // Both arms use exactly 1,200 elapsed seconds.
