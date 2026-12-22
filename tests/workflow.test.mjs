@@ -53,6 +53,26 @@ test('NS-704: only an observed zero can complete a phase without intervals', () 
   assert.deepEqual(inactive.problems, []);
 });
 
+test('NS-704: report observed failures first and preserve each arm’s status on excluded pairs', () => {
+  const { plan, rows } = pairedFixture();
+  delete rows[0].ordinary.regression;
+  rows[1].guided.regression = true;
+  rows[2].ordinary.reviews[0].verdict = 'unknown';
+  rows[2].guided.reviews[0].verdict = 'missed';
+  const { problems, counts, pairs } = pairedResults(plan, rows);
+  assert.deepEqual(problems, [
+    { task: 'b', arm: 'guided', kind: 'failure', reason: 'regression' },
+    { task: 'c', arm: 'guided', kind: 'failure', reason: 'requirement missed' },
+    { task: 'a', arm: 'ordinary', kind: 'unknown', reason: 'unknown regression status' },
+    { task: 'c', arm: 'ordinary', kind: 'unknown', reason: 'unknown requirement verdict' },
+  ]);
+  assert.deepEqual(counts, { win: 0, tie: 3, loss: 0, unknown: 3 });
+  assert.equal(pairs[0].ordinary.regression, null);
+  assert.equal(pairs[1].ordinary.regression, false);
+  assert.equal(pairs[1].guided.regression, true);
+  assert.deepEqual(pairs[2].guided.verdicts, ['missed', 'met']);
+});
+
 test('NS-704: six synthetic pairs keep failures, dissent and missing measurements in the denominator', () => {
   const { plan, rows } = pairedFixture();
   const full = pairedResults(plan, rows);

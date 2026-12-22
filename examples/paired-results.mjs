@@ -39,58 +39,72 @@ export function pairedResults(plan, rows) {
     byTask.set(row.task, row);
   }
 
-  const packets = new Set(), reviewers = new Set(), problems = [];
+  const packets = new Set(), reviewers = new Set();
+  const failures = [], gaps = [];
+  const problemCount = () => failures.length + gaps.length;
   function inspect(task, arm, record) {
-    const report = reason => problems.push({ task, arm, reason });
+    const fail = reason => failures.push({ task, arm, kind: 'failure', reason });
+    const unknown = reason => gaps.push({ task, arm, kind: 'unknown', reason });
+    function status(value, expected, failure, missing) {
+      if (typeof value !== 'boolean') {
+        unknown(missing);
+        return null;
+      }
+      if (value !== expected) fail(failure);
+      return value;
+    }
     if (!record) {
-      report('missing submission');
+      unknown('missing submission');
       return null;
     }
     if (!id(record.packet) || packets.has(record.packet)) throw Error('Missing or repeated packet ID');
     packets.add(record.packet);
-    if (record.complete !== true) report('incomplete submission');
-    if (record.checksPassed !== true) report('failed or missing checks');
-    if (record.regression !== false) report('regression or unknown regression status');
-    if (record.unresolvedHarm !== false) report('unresolved or unknown harm');
-    if (record.blinded !== true) report('blinding unconfirmed');
+    const submission = {
+      complete: status(record.complete, true, 'incomplete submission', 'unknown completion status'),
+      checksPassed: status(record.checksPassed, true, 'failed checks', 'unknown check results'),
+      regression: status(record.regression, false, 'regression', 'unknown regression status'),
+      unresolvedHarm: status(record.unresolvedHarm, false, 'unresolved harm', 'unknown harm status'),
+      blinded: status(record.blinded, true, 'broken blinding', 'unknown blinding status'),
+    };
 
     const { setupSeconds, elapsedSeconds } = record;
     const pddSeconds = activeSeconds(record.intervals, elapsedSeconds, record.zeroPhases);
     if (!seconds(setupSeconds) || !seconds(elapsedSeconds) || !elapsedSeconds || pddSeconds === null) {
-      report('incomplete timing');
+      unknown('incomplete timing');
     }
-    if (seconds(elapsedSeconds) && elapsedSeconds > 1200) report('exceeded budget');
+    if (seconds(elapsedSeconds) && elapsedSeconds > 1200) fail('exceeded budget');
     const reviews = Array.isArray(record.reviews) ? record.reviews : [];
-    if (reviews.length !== 2) report('expected two reviews');
+    if (reviews.length !== 2) unknown('expected two reviews');
     const verdicts = [], reviewSeconds = [];
     for (const review of reviews) {
       if (review?.packet !== record.packet) throw Error('Review cites another packet');
       if (!id(review.reviewer) || reviewers.has(review.reviewer)) throw Error('Missing or repeated reviewer ID');
       reviewers.add(review.reviewer);
-      if (review.locked !== true) report('unlocked review');
+      status(review.locked, true, 'unlocked review', 'unknown review lock status');
       const measured = seconds(review.seconds) && review.seconds > 0;
-      if (!measured) report('missing review time');
-      if (review.verdict !== 'met') report('requirement missed or unknown');
+      if (!measured) unknown('missing review time');
+      if (review.verdict === 'missed') fail('requirement missed');
+      else if (review.verdict !== 'met') unknown('unknown requirement verdict');
       verdicts.push(['met', 'missed'].includes(review.verdict) ? review.verdict : 'unknown');
       reviewSeconds.push(measured ? review.seconds : null);
     }
-    return { setupSeconds: seconds(setupSeconds) ? setupSeconds : null,
+    return { ...submission, setupSeconds: seconds(setupSeconds) ? setupSeconds : null,
       elapsedSeconds: seconds(elapsedSeconds) ? elapsedSeconds : null, pddSeconds, reviewSeconds, verdicts };
   }
 
   const counts = { win: 0, tie: 0, loss: 0, unknown: 0 };
   const pairs = plan.tasks.map(task => {
     const row = byTask.get(task);
-    const prior = problems.length;
+    const prior = problemCount();
     const ordinary = inspect(task, 'ordinary', row?.ordinary);
     const guided = inspect(task, 'guided', row?.guided);
     // Only a supplied, adjudicated decision can count. Never infer a win from time.
-    if (prior === problems.length && !['win', 'tie', 'loss'].includes(row.decision)) {
-      problems.push({ task, arm: null, reason: 'unknown comparison decision' });
+    if (prior === problemCount() && !['win', 'tie', 'loss'].includes(row.decision)) {
+      gaps.push({ task, arm: null, kind: 'unknown', reason: 'unknown comparison decision' });
     }
-    const outcome = prior === problems.length ? row.decision : 'unknown';
+    const outcome = prior === problemCount() ? row.decision : 'unknown';
     counts[outcome]++;
     return { task, ordinary, guided, outcome };
   });
-  return { problems, counts, pairs };
+  return { problems: failures.concat(gaps), counts, pairs };
 }
