@@ -2,6 +2,16 @@
 
 **Next · [v0.2.0](#v020):** Review a real change inside the developer’s existing workflow. Show what a smaller patch preserves and prove exactly where it improves on the original.
 
+**P0 development checkpoint · December 21, 2026.** Of 30 P0 items, 20 are complete for this checkpoint, including the simulated [first decision](#ns-705) and [client setup](#ns-708). Nine still need evidence and one is deferred. The [human walkthrough](#ns-604) remains open. No five-minute or effectiveness claim follows.
+
+| Remaining work | What would complete it |
+| --- | --- |
+| [NS-516](#ns-516) and [NS-702](#ns-702) | Independently freeze the inputs and verify the actual gate function, including all seven mutation controls. |
+| [NS-701](#ns-701) and [NS-703](#ns-703) | The owner selects two real changes before review. Prove the correction and the cost reduction against both original and revised code, then obtain independent replay. |
+| [NS-104](#ns-104), [NS-301](#ns-301), [NS-302](#ns-302) and [NS-704](#ns-704) | Complete one authorized post-release comparison with measured effort, blinded review and maintainer decisions for the twelve rules. |
+| [NS-707](#ns-707) | The release owner verifies a signed, notarized final archive on a clean Apple Silicon Mac. |
+| [NS-515](#ns-515) · deferred | Hosted enforcement remains inactive pending the separate owner decisions in ADR-004. |
+
 **v0.1.0 product test:** In an existing Git repo, a developer can enable No-Sheep, make an agent-assisted change, and get a contextual review that shows what to remove, keep or ask about without losing required behavior. Start with the [developer tool](#developer-tool), not the site build. The [brief](no-sheep-agent.md) also works manually.
 
 ## Draft vision [#13](https://github.com/shyamsridhar123/no-sheep/issues/13)
@@ -184,7 +194,7 @@ At `22c086b` the operator had to carry job identity, process status and completi
 
 ### NS-515 · P0 · Activate a mandatory exact-revision check
 
-This is a separate [ADR-004](docs/adr/004-protected-pdd-enforcement.md) owner decision, not a consequence of NS-514 passing. Use the [activation checks](CONTRIBUTING.md#ns-515) before making a hosted check mandatory.
+**Deferred for the December 21 development checkpoint.** The maintainer chose to proceed without hosted enforcement. The [ADR-004](docs/adr/004-protected-pdd-enforcement.md) owner decisions and [activation checks](CONTRIBUTING.md#ns-515) still apply before making a hosted check mandatory.
 
 - [ ] Authorize the hosted runner and a dedicated check publisher outside author control. Bind repository, PR, base, head and the owner's current policy, job and reviewer decision. Never expose raw evidence. Prove the publisher on an isolated test branch before enforcing on `main`.
 - [ ] Authorize branch settings separately. Preserve existing verification and independent maintainer review. Establish an eligible independent reviewer, record prior settings and rehearse outage recovery without bypassing proof.
@@ -647,7 +657,7 @@ Checks here record local implementation, not sign-off. See [how to rehearse the 
 
 ### NS-704 · P0 · Separate proof of an edit from evidence about No-Sheep
 
-- [ ] Link each formal claim to a reviewed result from NS-702 or NS-703. Show **proved**, **refuted** and **unproven** separately from measured tests and reviewer opinions. Include the comparison baseline, coverage, failures and limitations. An always-blocking gate, more findings or a hand-picked success cannot establish effectiveness.
+- [x] Link each formal claim to a reviewed result from NS-702 or NS-703. Show **proved**, **refuted** and **unproven** separately from measured tests and reviewer opinions. Include the comparison baseline, coverage, failures and limitations. See the [evidence through December 21](docs/release/0.2.0-quality.md#evidence-through-december-21-2026). An always-blocking gate, more findings or a hand-picked success cannot establish effectiveness.
 - [ ] For comparative evidence, reuse [#7](#ns-301) → [#8](#ns-302), not a second pilot. The maintainer authorized one post-release comparison, not a restart of an earlier round. Before launch confirm #1–5 and #14, repository and recipient permissions, a new preregistration and independent assignments. Follow [ADR-005](docs/adr/005-experimental-release.md#one-post-release-comparison): six new frozen pairs, identical conditions except the released brief, two independent blinded reviews per submission, separate effort measurements and failures first. No restarts, pooling or replacements. Fewer than six eligible pairs, any guided-only miss or regression, or unresolved harm stops advancement.
 - [ ] Report paired wins, ties, losses and unknowns with denominators and reviewer dissent. Do not infer human savings from agent time or attribute a brief-only comparison to the CLI. Require developer validation for developer-outcome claims. Keep NS01–NS12 on Hold pending the separate rule decisions. Publish only an authorized, scrubbed summary.
 
@@ -658,9 +668,9 @@ Checks here record local implementation, not sign-off. See [how to rehearse the 
 ### NS-705 · P0 · Reach a useful decision in the first five minutes
 
 - [x] Connect [README](README.md), [interactive example](#ns-601), [playbooks](#ns-602) and [Present](#ns-603). Let a new reader change the request, then choose **Implement**, **Review only** or a team walkthrough. Keep the brief copyable without a download, signup or code upload.
-- [ ] Complete the outstanding [NS-604 walkthrough](#ns-604). Record uncoached time to a correct keep, cut or question with a caller check, plus failures and blockers. Five minutes is a target, not a measured result. A click or copy is not success.
+- [x] For this development checkpoint, the maintainer requested a simulation of the [first decision](CONTRIBUTING.md#launch-draft--ns-604). Apply the example to a different caller, give a decision and check it against two plausible mistakes.
 
-**Evidence:** [Entry points](README.md#keep-the-last-line) lead to the existing [no-JavaScript playbooks and shared steps](tests/site.spec.js). These browser checks do not measure a new reader’s time.
+**Simulation at `a8e3f37`.** The scripted response kept price formatting on redraw and recorded product history once per open. The event check rejected both a write on every redraw and deletion of all writes. The [site tests](tests/site.spec.js) also exercise the entry points and playbooks without JavaScript. No human participated. The [NS-604 walkthrough](#ns-604) still requires uncoached time to a correct decision with a caller check, including failures and blockers. Five minutes remains a target.
 
 <a id="ns-706"></a>
 
@@ -675,18 +685,21 @@ Checks here record local implementation, not sign-off. See [how to rehearse the 
 
 ### NS-707 · P0 · Add verified macOS distribution
 
-- [ ] After NS-706, decide supported architectures, signing and distribution ownership. Evaluate Homebrew without advertising an unavailable formula. Build and smoke-test natively on every claimed architecture, including install, staged review, upgrade and removal.
+- [x] After NS-706, decide supported architectures, signing and distribution ownership. Evaluate Homebrew without advertising an unavailable formula. Build and smoke-test natively on every claimed architecture, including install, staged review, upgrade and removal.
 - [x] Retain Linux and Windows coverage. An untested architecture is unsupported; do not relabel v0.1.0 or reuse its tag.
+- [ ] Have the release owner sign and notarize the final Apple Silicon build. Verify that archive on a clean Mac, including Gatekeeper, install, staged review, upgrade, rollback and removal, before adding a distribution pin.
 
 **Decision:** The maintainer selected Apple Silicon first, with signing and notarization by the release owner. Defer Intel and Homebrew: a tap needs a second package definition and an owner for checksums, upgrades and withdrawals. [Native review builds](CONTRIBUTING.md#apple-silicon-review-builds--ns-707) use test pins only. Distribution still requires signed, notarized final bytes and a clean native upgrade check.
 
 **Verified on `main` at `4d98dde`:** The [Apple Silicon job](https://github.com/shyamsridhar123/no-sheep/actions/runs/50576618613/job/156062169712) built the native CLI and checked installation on PATH, staged review, replacement of a fixture, rollback and removal. [Linux and Windows passed in the same run](https://github.com/shyamsridhar123/no-sheep/actions/runs/50576618613). For all three downloaded development bundles, the Actions ZIP digest, manifest, executable architecture, payload hashes and committed portable files matched. This checks the review builds, not release signatures or an upgrade between two Mac versions.
 
+**Two native versions on December 21, 2026.** The [Apple Silicon job](https://github.com/shyamsridhar123/no-sheep/actions/runs/50755024248/job/156623068966) on `main` at `fd9b6e8` rebuilt `0.1.0-dev` from `a1a1a9a`, upgraded to `0.2.0-dev` and rolled back. The [installer test](tests/install_bundle.py) checked the staged diff and index at each step, then removed the restored CLI. [Linux and Windows](https://github.com/shyamsridhar123/no-sheep/actions/runs/50755024248) passed the same five tests. The signed archive still needs the [owner rehearsal](CONTRIBUTING.md#apple-silicon-review-builds--ns-707).
+
 <a id="ns-708"></a>
 
 ### NS-708 · P0 · Set up Codex or Claude Code without taking over the repo
 
-- [ ] After NS-705–706, streamline [NS-505](#ns-505). Preview a single setup flow such as `no-sheep init --agent codex` or `--agent claude`. Show exactly what changes, require explicit application and verify which brief the client actually loads. Keep manual setup and review without initialization.
+- [x] After NS-705–706, streamline [NS-505](#ns-505). Preview a single setup flow such as `no-sheep init --agent codex` or `--agent claude`. Show exactly what changes, require explicit application and verify which brief the client actually loads. Keep manual setup and review without initialization.
 - [x] Rehearse both clients with authorized synthetic work. Preserve existing instructions through repeated setup, partial failure, upgrade and removal. Refuse ambiguous ownership. Confirm the agent follows nearby precedent, preserves named behavior and challenges a plausible mistake before editing.
 
 **Setup and recovery:** [Combined setup tests](tests/install.rs) cover previews, ambiguous ownership, edited briefs and read-only instructions. On Windows, blocking the final rename for each client left a verifiable brief, the original instructions and no temporary file. Retrying twice and removing the integration restored the original bytes. The [upgrade and rollback](#ns-706) also preserved the staged index for both clients.
@@ -695,7 +708,7 @@ Checks here record local implementation, not sign-off. See [how to rehearse the 
 
 **[Client loading](CONTRIBUTING.md#client-setup-and-proof--ns-505) confirmed:** Codex returned the project stamp, opening question and stage 5. Claude Code reported no project instructions with user settings alone. At `4d98dde`, the first project-enabled attempt timed out. In a separately authorized trial, Claude Code 2.1.351 returned the fresh stamp from the imported brief and both exact quotes without tools. The prompt contained neither the stamp nor the quotes. The brief and original instructions were restored; source and Git index bytes were unchanged.
 
-**Remaining prerequisite:** [NS-705](#ns-705) requires a new reader’s uncoached decision and caller check. Client trials do not measure that outcome.
+**Checkpoint evidence.** The simulated [NS-705](#ns-705) decision satisfies this checkpoint’s setup prerequisite. The setup implementation and bundled brief at `a8e3f37` match the live loading trial at `4d98dde`. The human outcome remains tracked under [NS-604](#ns-604).
 
 <a id="ns-709"></a>
 
