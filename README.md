@@ -220,7 +220,7 @@ The [architecture decision in #13](https://github.com/shyamsridhar123/no-sheep/i
 | [Astro, Starlight and MDX · #16](https://github.com/shyamsridhar123/no-sheep/issues/16) | Build static pages from the catalog and existing Markdown. Use Astro Islands for interactive controls and keep the [offline explorer](BACKLOG.md#ns-403) independent. |
 | [GitHub Actions · #17](https://github.com/shyamsridhar123/no-sheep/issues/17) | Run Cargo tests, catalog checks, the site build and Playwright checks on the same revision. Produce review artifacts, not an automatic release. |
 
-From a checkout with rustup, Node 24 and npm 11:
+Use a checkout with rustup, Node 24 and npm 11. On Linux, `npm run verify` also needs `python3` with the standard library's `ctypes` module for the [orphaned worker test](CONTRIBUTING.md#protected-pdd).
 
 ```sh
 npm ci
