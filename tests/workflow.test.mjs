@@ -596,7 +596,7 @@ for delay in (0, 0.25):
         os._exit(0)
 os._exit(0)`;
     const driver = `
-      import { runCli } from '${new URL('../examples/pdd.mjs', import.meta.url)}';
+      import { runCli } from ${JSON.stringify(new URL('../examples/pdd.mjs', import.meta.url).href)};
       const result = await runCli('python3', ['-I', '-c', process.argv[1]], { timeout: 3000, maxBuffer: 1024 });
       if (result.status !== 0) throw Error('leader failed');`;
     execFileSync('python3', ['-I', '-c', subreaper, process.execPath, '--input-type=module', '-e', driver, leader],
