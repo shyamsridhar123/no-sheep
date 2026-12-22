@@ -9,6 +9,21 @@ import { isDeepStrictEqual } from 'node:util';
 const MiB = 1024 * 1024;
 const expired = () => Object.assign(Error('PDD proof timed out'), { code: 'ETIMEDOUT' });
 
+// A semicolon inside a quoted directory is part of its name. Never search
+// fragments of a relative or unterminated entry as separate directories.
+function* windowsPathDirs(value) {
+  let start = 0;
+  for (let end = 0; end <= value.length; end++) {
+    if (end < value.length && value[end] !== delimiter) continue;
+    const first = value[start];
+    const quoted = first === '"' || first === "'";
+    if (quoted && (end === start + 1 || value[end - 1] !== first)) continue;
+    const dir = quoted ? value.slice(start + 1, end - 1) : value.slice(start, end);
+    if (isAbsolute(dir)) yield dir;
+    start = end + 1;
+  }
+}
+
 // The Windows launcher needs an explicit application path. Never search a
 // proposal's working directory for a bare command name.
 function windowsExecutable(cli, cwd, env = process.env) {
@@ -27,7 +42,7 @@ function windowsExecutable(cli, cwd, env = process.env) {
     for (const key in env) {
       if (key.toUpperCase() === 'PATH' && (pathKey === undefined || key < pathKey)) pathKey = key;
     }
-    dirs = pathKey === undefined ? [] : (env[pathKey] ?? '').split(delimiter).filter(isAbsolute);
+    dirs = pathKey === undefined ? [] : windowsPathDirs(env[pathKey] ?? '');
   }
   for (const dir of dirs) {
     const file = resolve(dir, name);

@@ -510,6 +510,14 @@ test('NS-513: inspect the exact request before measuring and the generated proof
     observations: [{ id: 'title', before: 'A', after: 'B' }, { id: 'length', before: '1', after: '1' }], reductions: [] }]);
   assert.deepEqual(report, { ...request, status: 'satisfied', blockers: [] });
 
+  if (process.platform === 'win32') {
+    const tools = mkdtempSync(join(tmpdir(), 'no-sheep tools;quoted-'));
+    t.after(() => rmSync(tools, { recursive: true, force: true, maxRetries: 3 }));
+    copyFileSync(cli, join(tools, 'quoted-cli.exe'));
+    const quoted = { ...options, cli: 'quoted-cli', env: { ...env, PATH: `"${tools}"${delimiter}${process.env.PATH}` } };
+    assert.deepEqual(await prove(quoted, measure), report);
+  }
+
   const stop = () => assert.fail('must not measure');
   await assert.rejects(prove({ ...options, onRequest() { throw Error('wrong head'); } }, stop), /wrong head/);
   await assert.rejects(prove({ ...options, cli: join(cwd, 'missing') }, stop), { code: 'ENOENT' });
@@ -541,16 +549,22 @@ test('NS-513: inspect the exact request before measuring and the generated proof
 if (process.platform === 'win32') {
   const launcher = join(import.meta.dirname, '../target/windows-job.exe');
 
-  test('NS-513: timed bare commands ignore empty and relative Windows PATH entries', async t => {
+  test('NS-513: timed Windows lookup accepts quoted absolute entries and skips empty or relative ones', async t => {
     const { cwd, write } = fixture(t);
     write('node.exe', 'working directory decoy');
-    const env = { SystemRoot: process.env.SystemRoot, Path: ['', '.', '.\\', ''].join(delimiter) };
+    const dir = dirname(process.execPath);
+    const ignored = ['', '.', '.\\', '""', '"."', `"relative;${dir};part"`, ''].join(delimiter);
+    const env = { SystemRoot: process.env.SystemRoot, Path: ignored };
     const run = () => runCli('node', ['-p', 'process.execPath'], { cwd, env, timeout: 5000, maxBuffer: 1024 });
     await assert.rejects(run(), { code: 'ENOENT' });
-    env.Path += delimiter + dirname(process.execPath);
-    const result = await run();
-    assert.equal(result.status, 0);
-    assert.equal(result.stdout.toString().trim(), process.execPath);
+    env.Path = `"unterminated;${dir}`;
+    await assert.rejects(run(), { code: 'ENOENT' });
+    for (const entry of [dir, `"${dir}"`, `'${dir}'`]) {
+      env.Path = ignored + delimiter + entry;
+      const result = await run();
+      assert.equal(result.status, 0);
+      assert.equal(result.stdout.toString().trim(), process.execPath);
+    }
   });
 
   test('NS-513: timed Windows lookup uses the same PATH spelling as the child', async t => {
