@@ -123,6 +123,13 @@ jobs:
           echo 'COPYFILE_DISABLE=1' >> "$GITHUB_ENV"
       - name: Verify host CLI
         run: cargo test --locked
+      - name: Exercise worker cleanup and watchdogs in disposable repositories on Apple Silicon
+        if: runner.os == 'macOS'
+        env:
+          NO_SHEEP_VERIFY: '1'
+        run: |
+          cargo build --locked --release --target=host-tuple --target-dir=target
+          node --test tests/workflow.test.mjs tests/protect.test.mjs
       - name: Exercise archive controls
         run: node --test tests/package.test.mjs
       - name: Rebuild and verify extracted development candidate
