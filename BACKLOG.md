@@ -2,6 +2,16 @@
 
 **Next · [v0.2.0](#v020):** Review a real change inside the developer’s existing workflow. Show what a smaller patch preserves and prove exactly where it improves on the original.
 
+**P0 development checkpoint · December 21, 2026.** Of 30 P0 items, 20 are complete for this checkpoint, including the simulated [first decision](#ns-705) and [client setup](#ns-708). Nine still need evidence and one is deferred. The [human walkthrough](#ns-604) remains open. No five-minute or effectiveness claim follows.
+
+| Remaining work | What would complete it |
+| --- | --- |
+| [NS-516](#ns-516) and [NS-702](#ns-702) | Independently freeze the inputs and verify the actual gate function, including all seven mutation controls. |
+| [NS-701](#ns-701) and [NS-703](#ns-703) | The owner selects two real changes before review. Prove the correction and the cost reduction against both original and revised code, then obtain independent replay. |
+| [NS-104](#ns-104), [NS-301](#ns-301), [NS-302](#ns-302) and [NS-704](#ns-704) | Complete one authorized post-release comparison with measured effort, blinded review and maintainer decisions for the twelve rules. |
+| [NS-707](#ns-707) | The release owner verifies a signed, notarized final archive on a clean Apple Silicon Mac. |
+| [NS-515](#ns-515) · deferred | Hosted enforcement remains inactive pending the separate owner decisions in ADR-004. |
+
 **v0.1.0 product test:** In an existing Git repo, a developer can enable No-Sheep, make an agent-assisted change, and get a contextual review that shows what to remove, keep or ask about without losing required behavior. Start with the [developer tool](#developer-tool), not the site build. The [brief](no-sheep-agent.md) also works manually.
 
 ## Draft vision [#13](https://github.com/shyamsridhar123/no-sheep/issues/13)
@@ -184,7 +194,7 @@ At `22c086b` the operator had to carry job identity, process status and completi
 
 ### NS-515 · P0 · Activate a mandatory exact-revision check
 
-This is a separate [ADR-004](docs/adr/004-protected-pdd-enforcement.md) owner decision, not a consequence of NS-514 passing. Use the [activation checks](CONTRIBUTING.md#ns-515) before making a hosted check mandatory.
+**Deferred for the December 21 development checkpoint.** The maintainer chose to proceed without hosted enforcement. The [ADR-004](docs/adr/004-protected-pdd-enforcement.md) owner decisions and [activation checks](CONTRIBUTING.md#ns-515) still apply before making a hosted check mandatory.
 
 - [ ] Authorize the hosted runner and a dedicated check publisher outside author control. Bind repository, PR, base, head and the owner's current policy, job and reviewer decision. Never expose raw evidence. Prove the publisher on an isolated test branch before enforcing on `main`.
 - [ ] Authorize branch settings separately. Preserve existing verification and independent maintainer review. Establish an eligible independent reviewer, record prior settings and rehearse outage recovery without bypassing proof.
@@ -658,9 +668,9 @@ Checks here record local implementation, not sign-off. See [how to rehearse the 
 ### NS-705 · P0 · Reach a useful decision in the first five minutes
 
 - [x] Connect [README](README.md), [interactive example](#ns-601), [playbooks](#ns-602) and [Present](#ns-603). Let a new reader change the request, then choose **Implement**, **Review only** or a team walkthrough. Keep the brief copyable without a download, signup or code upload.
-- [ ] Complete the outstanding [NS-604 walkthrough](#ns-604). Record uncoached time to a correct keep, cut or question with a caller check, plus failures and blockers. Five minutes is a target, not a measured result. A click or copy is not success.
+- [x] For this development checkpoint, the maintainer requested a simulation of the [first decision](CONTRIBUTING.md#launch-draft--ns-604). Apply the example to a different caller, give a decision and check it against two plausible mistakes.
 
-**Evidence:** [Entry points](README.md#keep-the-last-line) lead to the existing [no-JavaScript playbooks and shared steps](tests/site.spec.js). These browser checks do not measure a new reader’s time.
+**Simulation at `a8e3f37`.** The scripted response kept price formatting on redraw and recorded product history once per open. The event check rejected both a write on every redraw and deletion of all writes. The [site tests](tests/site.spec.js) also exercise the entry points and playbooks without JavaScript. No human participated. The [NS-604 walkthrough](#ns-604) still requires uncoached time to a correct decision with a caller check, including failures and blockers. Five minutes remains a target.
 
 <a id="ns-706"></a>
 
@@ -689,7 +699,7 @@ Checks here record local implementation, not sign-off. See [how to rehearse the 
 
 ### NS-708 · P0 · Set up Codex or Claude Code without taking over the repo
 
-- [ ] After NS-705–706, streamline [NS-505](#ns-505). Preview a single setup flow such as `no-sheep init --agent codex` or `--agent claude`. Show exactly what changes, require explicit application and verify which brief the client actually loads. Keep manual setup and review without initialization.
+- [x] After NS-705–706, streamline [NS-505](#ns-505). Preview a single setup flow such as `no-sheep init --agent codex` or `--agent claude`. Show exactly what changes, require explicit application and verify which brief the client actually loads. Keep manual setup and review without initialization.
 - [x] Rehearse both clients with authorized synthetic work. Preserve existing instructions through repeated setup, partial failure, upgrade and removal. Refuse ambiguous ownership. Confirm the agent follows nearby precedent, preserves named behavior and challenges a plausible mistake before editing.
 
 **Setup and recovery:** [Combined setup tests](tests/install.rs) cover previews, ambiguous ownership, edited briefs and read-only instructions. On Windows, blocking the final rename for each client left a verifiable brief, the original instructions and no temporary file. Retrying twice and removing the integration restored the original bytes. The [upgrade and rollback](#ns-706) also preserved the staged index for both clients.
@@ -698,7 +708,7 @@ Checks here record local implementation, not sign-off. See [how to rehearse the 
 
 **[Client loading](CONTRIBUTING.md#client-setup-and-proof--ns-505) confirmed:** Codex returned the project stamp, opening question and stage 5. Claude Code reported no project instructions with user settings alone. At `4d98dde`, the first project-enabled attempt timed out. In a separately authorized trial, Claude Code 2.1.351 returned the fresh stamp from the imported brief and both exact quotes without tools. The prompt contained neither the stamp nor the quotes. The brief and original instructions were restored; source and Git index bytes were unchanged.
 
-**Remaining prerequisite:** [NS-705](#ns-705) requires a new reader’s uncoached decision and caller check. Client trials do not measure that outcome.
+**Checkpoint evidence.** The simulated [NS-705](#ns-705) decision satisfies this checkpoint’s setup prerequisite. The setup implementation and bundled brief at `a8e3f37` match the live loading trial at `4d98dde`. The human outcome remains tracked under [NS-604](#ns-604).
 
 <a id="ns-709"></a>
 
