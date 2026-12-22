@@ -2,15 +2,19 @@
 
 **Next · [v0.2.0](#v020):** Review a real change inside the developer’s existing workflow. Show what a smaller patch preserves and prove exactly where it improves on the original.
 
-**P0 development checkpoint · December 21, 2026.** Of 30 P0 items, 20 are complete for this checkpoint, including the simulated [first decision](#ns-705) and [client setup](#ns-708). Nine still need evidence and one is deferred. The [human walkthrough](#ns-604) remains open. No five-minute or effectiveness claim follows.
+<a id="p0-checkpoint"></a>
 
-| Remaining work | What would complete it |
-| --- | --- |
-| [NS-516](#ns-516) and [NS-702](#ns-702) | Independently freeze the inputs and verify the actual gate function, including all seven mutation controls. |
-| [NS-701](#ns-701) and [NS-703](#ns-703) | The owner selects two real changes before review. Prove the correction and the cost reduction against both original and revised code, then obtain independent replay. |
-| [NS-104](#ns-104), [NS-301](#ns-301), [NS-302](#ns-302) and [NS-704](#ns-704) | Complete one authorized post-release comparison with measured effort, blinded review and maintainer decisions for the twelve rules. |
-| [NS-707](#ns-707) | The release owner verifies a signed, notarized final archive on a clean Apple Silicon Mac. |
-| [NS-515](#ns-515) · deferred | Hosted enforcement remains inactive pending the separate owner decisions in ADR-004. |
+**P0 development checkpoint closed · December 22, 2026 · 30/30 accounted for.** The [December 21 checkpoint](https://github.com/shyamsridhar123/no-sheep/blob/3faf9106d9f6a1607c2cc81d0e574966d96d3985/BACKLOG.md) covered 20 items, including the simulated [first decision](#ns-705) and [client setup](#ns-708). At the maintainer’s request, [nine more items used simulations](docs/release/0.2.0-quality.md#p0-development-simulation) and macOS distribution was skipped. That gives **29 completed in scope and one excluded**.
+
+The checkboxes below track this development scope. The original evidence requirements remain under each item. The [human walkthrough](#ns-604), formal work, research, hosted activation and signed distribution remain open outside the checkpoint. No performance or release decision follows.
+
+| Items | Checkpoint result | Still required outside the checkpoint |
+| --- | --- | --- |
+| [NS-515](#ns-515) | Simulated publication and withdrawal | Separate owner decisions and a live isolated merge-boundary test |
+| [NS-516](#ns-516) and [NS-702](#ns-702) | Exercised seven control inputs at the CLI | Owner freeze, production Verus proof, mutation controls and independent replay |
+| [NS-701](#ns-701) and [NS-703](#ns-703) | Simulated correction and traversal reuse | Two owner-selected production changes with proof and replay |
+| [NS-104](#ns-104), [NS-301](#ns-301), [NS-302](#ns-302) and [NS-704](#ns-704) | Reconciled fictional pairs, effort, dissent and twelve example dispositions | Authorized blinded comparison, measured effort and maintainer decisions |
+| [NS-707](#ns-707) | Skipped by request | Signed and notarized archive verified on a clean Apple Silicon Mac |
 
 **v0.1.0 product test:** In an existing Git repo, a developer can enable No-Sheep, make an agent-assisted change, and get a contextual review that shows what to remove, keep or ask about without losing required behavior. Start with the [developer tool](#developer-tool), not the site build. The [brief](no-sheep-agent.md) also works manually.
 
@@ -184,9 +188,13 @@ At `22c086b` the operator had to carry job identity, process status and completi
 
 **Unproven · December 18, 2026.** The owner-authorized feasibility run superseded the dependency preflight. The pinned verifier stopped on an internal error involving generated deserialization code before checking the unchanged `assess` at `e64774d`. This is neither a counterexample nor evidence of unsupported Rust. No proof, mutation results or independent verdict. See [NS-702](#ns-702) for the separately authorized follow-up.
 
-- [ ] Have the owner pin the [NS-512](#ns-512) revision, independent contract, trusted tools, assumptions, controls and attempt limits. Check whether Verus can analyze the actual `assess` body in [src/gate.rs](src/gate.rs#L254-L318) without executing target code. Stop as unsupported rather than proving a copy.
-- [ ] With explicit opt-in outside CI, have AI generate proof annotations and lemmas only. Have the owner run pinned Verus locally in a disposable repository. Retain private, revision-bound results for independent review.
-- [ ] Check both directions of the contract and challenge it with the [mutation controls](docs/adr/006-verus-assess.md#verification). Report unproved obligations and effort separately. Leave the CLI, measurement gate and protected runner unchanged.
+- [x] [Simulation](docs/release/0.2.0-quality.md#p0-development-simulation) · Exercise the seven distinguishing inputs against the CLI with synthetic measurements in a disposable repository.
+
+**The production experiment remains unproven.**
+
+- Have the owner pin the [NS-512](#ns-512) revision, independent contract, trusted tools, assumptions, controls and attempt limits. Check whether Verus can analyze the actual `assess` body in [src/gate.rs](src/gate.rs#L254-L318) without executing target code. Stop as unsupported rather than proving a copy.
+- With explicit opt-in outside CI, have AI generate proof annotations and lemmas only. Have the owner run pinned Verus locally in a disposable repository. Retain private, revision-bound results for independent review.
+- Check both directions of the contract and challenge it with the [mutation controls](docs/adr/006-verus-assess.md#verification). Report unproved obligations and effort separately. Leave the CLI, measurement gate and protected runner unchanged.
 
 **PDD proof:** `Ok(())` alone is insufficient: `assess` can also append blockers. A missing observation, regression, incomplete probe or smaller variant meeting every check must not pass assessment. Complete valid evidence must add no blocker, including with zero probes. Preserve earlier blockers. A timeout or unrelated verifier error is not a counterexample.
 
@@ -194,11 +202,15 @@ At `22c086b` the operator had to carry job identity, process status and completi
 
 ### NS-515 · P0 · Activate a mandatory exact-revision check
 
-**Deferred for the December 21 development checkpoint.** The maintainer chose to proceed without hosted enforcement. The [ADR-004](docs/adr/004-protected-pdd-enforcement.md) owner decisions and [activation checks](CONTRIBUTING.md#ns-515) still apply before making a hosted check mandatory.
+The maintainer chose to proceed without hosted enforcement. The [ADR-004](docs/adr/004-protected-pdd-enforcement.md) owner decisions and [activation checks](CONTRIBUTING.md#ns-515) still apply before making a hosted check mandatory.
 
-- [ ] Authorize the hosted runner and a dedicated check publisher outside author control. Bind repository, PR, base, head and the owner's current policy, job and reviewer decision. Never expose raw evidence. Prove the publisher on an isolated test branch before enforcing on `main`.
-- [ ] Authorize branch settings separately. Preserve existing verification and independent maintainer review. Establish an eligible independent reviewer, record prior settings and rehearse outage recovery without bypassing proof.
-- [ ] Demonstrate at the actual merge boundary that missing, failed, skipped, wrong-source or stale checks block. A moved base or a withdrawn decision on an unchanged head must invalidate green; a delayed earlier job cannot restore it. Demonstrate a valid reviewed change remains eligible. Do not automate the merge.
+- [x] [Simulation](docs/release/0.2.0-quality.md#p0-development-simulation) · Reject mismatched, delayed, withdrawn and unavailable results and accept a fresh matching job in memory.
+
+**Hosted activation remains deferred.**
+
+- Authorize the hosted runner and a dedicated check publisher outside author control. Bind repository, PR, base, head and the owner's current policy, job and reviewer decision. Never expose raw evidence. Prove the publisher on an isolated test branch before enforcing on `main`.
+- Authorize branch settings separately. Preserve existing verification and independent maintainer review. Establish an eligible independent reviewer, record prior settings and rehearse outage recovery without bypassing proof.
+- Demonstrate at the actual merge boundary that missing, failed, skipped, wrong-source or stale checks block. A moved base or a withdrawn decision on an unchanged head must invalidate green; a delayed earlier job cannot restore it. Demonstrate a valid reviewed change remains eligible. Do not automate the merge.
 
 ## Delivery and marketing north star
 
@@ -326,7 +338,11 @@ Apply Proof-Driven Development (PDD) to every backlog item, starting now. NS-104
 - [x] Make PDD explicit in the roadmap, existing issues and portable agent instructions. Carry the vision questions into future work.
 - [x] Show how evidence scales with risk. A typo needs a diff check. A feature needs a counterexample such as a decoder that silently drops valid v1 labels. Critical logic needs an explicit invariant such as one reservation per business reference after a retry.
 - [x] Include a justified addition. Keep a compatibility branch when deleting it loses a promised v1 field, and demonstrate the loss with an example.
-- [ ] Use existing work products as evidence. Formal proofs are optional. Measure added effort in the pilot. [Count overlapping intervals once](docs/release/0.2.0-quality.md#reconcile-one-comparison-after-review) and preserve missing measurements as unknown.
+- [x] [Simulation](docs/release/0.2.0-quality.md#p0-development-simulation) · Reconcile overlapping active intervals and preserve missing reviewer time in the six-pair simulation.
+
+**Real effort remains unmeasured.**
+
+- Use existing work products as evidence. Formal proofs are optional. Measure added effort in the pilot. [Count overlapping intervals once](docs/release/0.2.0-quality.md#reconcile-one-comparison-after-review) and preserve missing measurements as unknown.
 
 **Verify:** A frozen v1 label `AB` must decode to `AB`, not disappear. After a lost response and a new transport ID, independently confirm one reservation per tenant and business reference. Apply PDD now; collect timing in the pilot. A green build cannot establish intent.
 
@@ -392,9 +408,13 @@ A useful adapter, compatibility path, or operational safeguard can look redundan
 
 The worked examples illustrate the approach. Establish how it performs on real tasks.
 
-- [ ] Select at least six shareable tasks across two repositories, including a bug fix, a feature, and a change that already meets the brief cleanly.
-- [ ] Compare ordinary and guided attempts with the same task, starting revision, model settings, and time budget. Keep paired diffs and record limitations.
-- [ ] Have maintainers review the diffs in shuffled order for requirement coverage, unnecessary work, missed context, and harmful removals. Record disagreement.
+- [x] [Simulation](docs/release/0.2.0-quality.md#p0-development-simulation) · Reconcile six fictional bug, feature and no-op cases across two example projects, retaining disagreement and missing evidence.
+
+**The post-release comparison remains open.**
+
+- Select at least six shareable tasks across two repositories, including a bug fix, a feature, and a change that already meets the brief cleanly.
+- Compare ordinary and guided attempts with the same task, starting revision, model settings, and time budget. Keep paired diffs and record limitations.
+- Have maintainers review the diffs in shuffled order for requirement coverage, unnecessary work, missed context, and harmful removals. Record disagreement.
 
 **Required PDD acceptance** ([#14](https://github.com/shyamsridhar123/no-sheep/issues/14), guided by [#13](https://github.com/shyamsridhar123/no-sheep/issues/13)) — Define the expected behavior and a plausible wrong solution before each attempt. Record time spent on PDD separately from reviewer effort and preserve the work products for blinded review.
 
@@ -412,9 +432,13 @@ Before launching or sharing any diff, the coordinator must [confirm permission f
 
 A rule that generates more review work than it saves needs revision.
 
-- [ ] Publish a per-rule summary of useful suggestions, rejected suggestions and reasons, missed opportunities, and any behavior lost.
-- [ ] Record the decision to keep, revise, or defer each rule with examples. Resolve any harmful recommendations before including the affected rule.
-- [ ] Update the agent instructions and field guide together and document the scope of the pilot.
+- [x] [Simulation](docs/release/0.2.0-quality.md#p0-development-simulation) · Apply the rubric to twelve fictional examples, including harm, rejection and no exposure. All actual rules remain on Hold.
+
+**Real per-rule decisions remain open.**
+
+- Publish a per-rule summary of useful suggestions, rejected suggestions and reasons, missed opportunities, and any behavior lost.
+- Record the decision to keep, revise, or defer each rule with examples. Resolve any harmful recommendations before including the affected rule.
+- Update the agent instructions and field guide together and document the scope of the pilot.
 
 **Required PDD acceptance** ([#14](https://github.com/shyamsridhar123/no-sheep/issues/14), guided by [#13](https://github.com/shyamsridhar123/no-sheep/issues/13)) — Report requirement failures and regressions first. For correct pairs, weigh avoided work and useful simplifications against false positives, reviewer effort and PDD overhead before choosing which rules to ship.
 
@@ -629,9 +653,13 @@ Checks here record local implementation, not sign-off. See [how to rehearse the 
 
 ### NS-701 · P0 · Define the quality claim before inspecting results
 
-- [ ] Before review, have the requirement owner pin the original agent patch **B**, the input and initial-state domain **D**, and observable obligations: outputs, errors, allowed effects, ordering and termination where required. Record the exact No-Sheep recommendation and the resulting patch **C** against the same base. Isolate the recommended edit from unrelated fixes.
-- [ ] Define **V(P)** as the set of (input, obligation) pairs that program P violates on D. For a **correctness improvement**, prove **V(C) ⊊ V(B)**: no new violation anywhere and a concrete violation removed. Require **V(C) = ∅** before calling C correct under that contract. An unchanged bug is not a fix.
-- [ ] For a **simplification of already correct code**, prove both satisfy the contract, preserve required observations and do no more work on any input under a frozen cost measure, with a strict decrease on at least one witness. Name the unit, e.g. redundant traversals, not a composite quality score. A tie, fewer lines or an improvement on one example alone does not qualify.
+- [x] [Simulation](docs/release/0.2.0-quality.md#p0-development-simulation) · Specify the required price, history writes and traversal cost before checking the two simulated changes.
+
+**A production contract still requires independent selection.**
+
+- Before review, have the requirement owner pin the original agent patch **B**, the input and initial-state domain **D**, and observable obligations: outputs, errors, allowed effects, ordering and termination where required. Record the exact No-Sheep recommendation and the resulting patch **C** against the same base. Isolate the recommended edit from unrelated fixes.
+- Define **V(P)** as the set of (input, obligation) pairs that program P violates on D. For a **correctness improvement**, prove **V(C) ⊊ V(B)**: no new violation anywhere and a concrete violation removed. Require **V(C) = ∅** before calling C correct under that contract. An unchanged bug is not a fix.
+- For a **simplification of already correct code**, prove both satisfy the contract, preserve required observations and do no more work on any input under a frozen cost measure, with a strict decrease on at least one witness. Name the unit, e.g. redundant traversals, not a composite quality score. A tie, fewer lines or an improvement on one example alone does not qualify.
 
 **[Formal obligations and counterexamples](docs/release/0.2.0-quality.md):** The definitions are specified; no owner-pinned production pair or machine-checked improvement yet. Reject a shorter formatter that loses a supported export or changes an error. Require a nonempty domain and reachable witnesses; do not narrow the domain after seeing a failure.
 
@@ -639,8 +667,12 @@ Checks here record local implementation, not sign-off. See [how to rehearse the 
 
 ### NS-702 · P0 · Establish what the review gate actually guarantees
 
-- [ ] The maintainer authorized one fresh [NS-516](#ns-516) attempt. Obtain a new independent owner freeze before running it. The previous Verus attempt stopped before verifying the production function; status remains **unproven**. Follow [ADR-006](docs/adr/006-verus-assess.md) without substituting a copy, weakening the contract or assuming valid evidence.
-- [ ] Check both directions of the assessment contract, preservation of earlier blockers and all mutation controls. Include valid zero-probe evidence and a missing observation that returns success but adds a blocker. Require independent review of the pinned source, assumptions and verifier results.
+- [x] [Simulation](docs/release/0.2.0-quality.md#p0-development-simulation) · Check valid zero-probe evidence, malformed rows, missing measurements and retention of an earlier review blocker in the simulated gate scenarios.
+
+**The independent proof and replay remain open.**
+
+- The maintainer authorized one fresh [NS-516](#ns-516) attempt. Obtain a new independent owner freeze before running it. The previous Verus attempt stopped before verifying the production function; status remains **unproven**. Follow [ADR-006](docs/adr/006-verus-assess.md) without substituting a copy, weakening the contract or assuming valid evidence.
+- Check both directions of the assessment contract, preservation of earlier blockers and all mutation controls. Include valid zero-probe evidence and a missing observation that returns success but adds a blocker. Require independent review of the pinned source, assumptions and verifier results.
 
 **Limit:** The [source audit](docs/release/0.2.0-quality.md#source-audit-of-the-gate) traces both directions of the check and preservation of earlier blockers. It cannot establish measurement origin, replace independent Verus replay or activate [NS-515](#ns-515).
 
@@ -651,9 +683,13 @@ Checks here record local implementation, not sign-off. See [how to rehearse the 
 **Depends on:** [NS-701](#ns-701) and [ADR-007](docs/adr/007-recommendation-proofs.md) (accepted). The two implementation pairs still need owner selection and a pre-review freeze. This is independent of whether NS-702 succeeds.
 
 - [x] Start with the [order-history example](anti-slop-field-guide.md#review) as a control. For display only, prove the same formatted output and zero history writes for every allowed render sequence. Exhibit B’s unwanted write. Under the tracking contract, require exactly one write per open and none on re-render. Deleting every write must fail; missing intent calls for **Ask**.
-- [ ] To complete NS-703, prove one correctness improvement and one behavior-preserving cost improvement on pinned, non-demo implementations. Connect each theorem to the actual before/after executable bodies and caller contract. A proof of a model alone is not a proof of the implementation. Record any trusted libraries, bounds and excluded behavior.
-- [ ] Prove a reusable rule for one class of simplification and check its preconditions at the real call site. For example, reusing a pure, deterministic traversal of unchanged input must preserve results and failures while reducing element visits from 2n to n. Include n = 0 (tie), n > 0 (strict gain) and a stateful traversal where reuse is unsound.
-- [ ] Have an independent reviewer reproduce each result from pinned inputs. Change the implementation, invalidate stale evidence and require a relevant mutant to fail at the intended obligation. Reject unchecked bodies, new axioms and proof gaps. A checked counterexample refutes the claim; a timeout, unsupported construct or missing result leaves it **unproven**.
+- [x] [Simulation](docs/release/0.2.0-quality.md#p0-development-simulation) · Compare six open and render traces and three list lengths. Include a stateful counterexample to traversal reuse.
+
+**Production implementation proofs remain open.**
+
+- Prove one correctness improvement and one behavior-preserving cost improvement on pinned, non-demo implementations. Connect each theorem to the actual before/after executable bodies and caller contract. A proof of a model alone is not a proof of the implementation. Record any trusted libraries, bounds and excluded behavior.
+- Prove a reusable rule for one class of simplification and check its preconditions at the real call site. For example, reusing a pure, deterministic traversal of unchanged input must preserve results and failures while reducing element visits from 2n to n. Include n = 0 (tie), n > 0 (strict gain) and a stateful traversal where reuse is unsound.
+- Have an independent reviewer reproduce each result from pinned inputs. Change the implementation, invalidate stale evidence and require a relevant mutant to fail at the intended obligation. Reject unchecked bodies, new axioms and proof gaps. A checked counterexample refutes the claim; a timeout, unsupported construct or missing result leaves it **unproven**.
 
 **Evidence:** The [scanner comparison](docs/release/0.2.0-quality.md#where-the-scanner-saves-work) accounts for early failures, dotted calls and the bare target at the actual caller. This retrospective analysis leaves both prospective comparisons open. Keep private, replayable records of revisions, recommendation, contract, verifier and options, proof artifacts, witnesses, mutation results, review and effort. State the exact property proved, never global minimality or universal benefit.
 
@@ -662,8 +698,12 @@ Checks here record local implementation, not sign-off. See [how to rehearse the 
 ### NS-704 · P0 · Separate proof of an edit from evidence about No-Sheep
 
 - [x] Link each formal claim to a reviewed result from NS-702 or NS-703. Show **proved**, **refuted** and **unproven** separately from measured tests and reviewer opinions. Include the comparison baseline, coverage, failures and limitations. See the [evidence through December 21](docs/release/0.2.0-quality.md#evidence-through-december-21-2026). An always-blocking gate, more findings or a hand-picked success cannot establish effectiveness.
-- [ ] For comparative evidence, reuse [#7](#ns-301) → [#8](#ns-302), not a second pilot. The maintainer authorized one post-release comparison, not a restart of an earlier round. Before launch confirm #1–5 and #14, repository and recipient permissions, a new preregistration and independent assignments. Follow [ADR-005](docs/adr/005-experimental-release.md#one-post-release-comparison): six new frozen pairs, identical conditions except the released brief, two independent blinded reviews per submission, separate effort measurements and failures first. No restarts, pooling or replacements. Fewer than six eligible pairs, any guided-only miss or regression, or unresolved harm stops advancement.
-- [ ] Report paired wins, ties, losses and unknowns with denominators and reviewer dissent. Do not infer human savings from agent time or attribute a brief-only comparison to the CLI. Require developer validation for developer-outcome claims. Keep NS01–NS12 on Hold pending the separate rule decisions. Publish only an authorized, scrubbed summary.
+- [x] [Simulation](docs/release/0.2.0-quality.md#p0-development-simulation) · Count all six fictional pairs, keep failures first and stop on the simulated regression. No comparative claim follows.
+
+**The actual study and effectiveness assessment remain open.**
+
+- For comparative evidence, reuse [#7](#ns-301) → [#8](#ns-302), not a second pilot. The maintainer authorized one post-release comparison, not a restart of an earlier round. Before launch confirm #1–5 and #14, repository and recipient permissions, a new preregistration and independent assignments. Follow [ADR-005](docs/adr/005-experimental-release.md#one-post-release-comparison): six new frozen pairs, identical conditions except the released brief, two independent blinded reviews per submission, separate effort measurements and failures first. No restarts, pooling or replacements. Fewer than six eligible pairs, any guided-only miss or regression, or unresolved harm stops advancement.
+- Report paired wins, ties, losses and unknowns with denominators and reviewer dissent. Do not infer human savings from agent time or attribute a brief-only comparison to the CLI. Require developer validation for developer-outcome claims. Keep NS01–NS12 on Hold pending the separate rule decisions. Publish only an authorized, scrubbed summary.
 
 **Developer workflow:** Try the brief → set up an existing repo → implement → review the staged diff → check the evidence → commit through the usual Git workflow.
 
@@ -693,7 +733,11 @@ Checks here record local implementation, not sign-off. See [how to rehearse the 
 
 - [x] After NS-706, decide supported architectures, signing and distribution ownership. Evaluate Homebrew without advertising an unavailable formula. Build and smoke-test natively on every claimed architecture, including install, staged review, upgrade and removal.
 - [x] Retain Linux and Windows coverage. An untested architecture is unsupported; do not relabel v0.1.0 or reuse its tag.
-- [ ] Have the release owner sign and notarize the final Apple Silicon build. Verify that archive on a clean Mac, including Gatekeeper, install, staged review, upgrade, rollback and removal, before adding a distribution pin.
+- [x] [Skipped](#p0-checkpoint) · Exclude macOS distribution from this development checkpoint at the maintainer’s request. Linux and Windows coverage stays in place.
+
+**Before distributing a Mac build, the following is still required.**
+
+- Have the release owner sign and notarize the final Apple Silicon build. Verify that archive on a clean Mac, including Gatekeeper, install, staged review, upgrade, rollback and removal, before adding a distribution pin.
 
 **Decision:** The maintainer selected Apple Silicon first, with signing and notarization by the release owner. Defer Intel and Homebrew: a tap needs a second package definition and an owner for checksums, upgrades and withdrawals. [Native review builds](CONTRIBUTING.md#apple-silicon-review-builds--ns-707) use test pins only. Distribution still requires signed, notarized final bytes and a clean native upgrade check.
 

@@ -242,6 +242,184 @@ function onOpen(order, history) {
 }
 function render(order, history) { return `$${order.total.toFixed(2)}`; }
 
+// Development simulations only. No publisher, reviewer, study or verifier is contacted.
+test('P0 simulation NS-515: an old success cannot authorize a new job or a withdrawn review', () => {
+  const current = { repo: 'fixture', pr: 1, base: 'a', head: 'b', policy: 'v1',
+    job: 1, publisher: 'owner', reviewer: 'reader', decision: 'keep' };
+  const receipt = () => ({ ...current, status: 'success' });
+  let verified = true;
+  const eligible = report => verified && report?.status === 'success' && current.decision === 'keep' &&
+    current.reviewer !== 'author' && Object.entries(current).every(([key, value]) => report[key] === value);
+  const first = receipt();
+  assert.equal(eligible(first), true);
+  verified = false;
+  assert.equal(eligible(first), false);
+  verified = true;
+  assert.equal(eligible(undefined), false);
+  for (const status of ['failed', 'skipped', 'timeout', 'unavailable']) {
+    assert.equal(eligible({ ...first, status }), false);
+  }
+  for (const key of Object.keys(current)) {
+    assert.equal(eligible({ ...first, [key]: 'different' }), false, key);
+  }
+  current.reviewer = 'author';
+  assert.equal(eligible(receipt()), false);
+  current.reviewer = 'reader';
+  current.decision = 'withdrawn';
+  assert.equal(eligible(first), false);
+  assert.equal(eligible(receipt()), false);
+  current.decision = 'keep';
+  current.job++;
+  assert.equal(eligible(first), false); // A delayed success after recovery.
+  assert.equal(eligible(receipt()), true);
+});
+
+test('P0 simulation NS-516/702: distinguish the seven assessment controls at the CLI', t => {
+  const { run, git, read, write } = fixture(t);
+  const path = 'labels.json', plan = '.git/plan.json', proof = '.git/proof.json';
+  write(path, '{"title":"Old"}');
+  git('add', path);
+  git('commit', '-m', 'Labels');
+  const checks = [
+    { id: 'title', before: 'Old', expected: 'New' },
+    { id: 'count', before: '2', expected: '2', counterexample: '1' },
+  ];
+  function pin(requireReview) {
+    write(plan, JSON.stringify({ version: 1, intent: 'Rename the title and preserve count.',
+      precedent: path, files: [{ path, why: 'Labels' }], checks, requireReview }));
+    return run(cli, ['plan', plan]).trim();
+  }
+  const plain = pin(false);
+  const observations = checks.map(({ id, before, expected }) => ({ id, before, after: expected }));
+  function stage(values, count, planId = plain) {
+    write(path, JSON.stringify({ title: 'New', ...values }));
+    git('add', path);
+    const args = ['gate', '--staged', '--json', '--plan', plan, '--pin', planId];
+    const report = JSON.parse(run(cli, args, 3));
+    assert.equal(report.probes.length, count);
+    return (delta, expected) => {
+      write(proof, JSON.stringify({ version: 1, planId, evidenceId: report.evidenceId,
+        observations, reductions: [], ...delta }));
+      const submit = [...args, '--proof', proof];
+      if (expected instanceof RegExp) return run(cli, submit, 1, expected);
+      const result = JSON.parse(run(cli, submit, expected.length ? 3 : 0));
+      assert.deepEqual(result.blockers, expected);
+      assert.equal(result.status, expected.length ? 'blocked' : 'satisfied');
+    };
+  }
+  const zero = stage({}, 0);
+  zero({}, []);
+  zero({ reductions: [{ probe: 0, check: 'count', actual: '1' }] }, /unknown reduction probe/);
+  zero({ observations: observations.slice(0, 1) }, [{ code: 'missing_check', check: 'count' }]);
+  const regression = { observations: [observations[0], { ...observations[1], after: '1' }] };
+  const failure = { code: 'regression', check: 'count' };
+  zero(regression, [failure]);
+
+  const two = stage({ prefix: 'Order', suffix: 'items' }, 2);
+  const reductions = [
+    { probe: 0, check: 'title', actual: 'Old' }, { probe: 0, check: 'count', actual: '2' },
+    { probe: 1, check: 'title', actual: 'New' }, { probe: 1, check: 'count', actual: '1' },
+  ];
+  two({ reductions: reductions.toReversed() }, []);
+  two({ reductions: reductions.toSpliced(2, 1) }, [{ code: 'missing_reduction', probe: 1 }]);
+  two({ reductions: reductions.with(1, { ...reductions[1], actual: '3' }) },
+    [{ code: 'unexpected_reduction', probe: 0, check: 'count' }]);
+  two({ reductions: reductions.with(3, { ...reductions[3], actual: '2' }) }, [{ code: 'unjustified', probe: 1 }]);
+
+  git('restore', '--staged', path);
+  const pending = stage({}, 0, pin(true));
+  const index = read('.git/index');
+  pending({}, [{ code: 'missing_review' }]);
+  pending(regression, [{ code: 'missing_review' }, failure]);
+  assert.deepEqual(read('.git/index'), index);
+});
+
+test('P0 simulation NS-701/703: correct a lost write and reject a cheaper but incorrect traversal', () => {
+  const order = { id: 42, total: 3.5 };
+  function violations(open) {
+    const broken = [];
+    for (const events of ['', 'r', 'o', 'orr', 'oor', 'orro']) {
+      const history = [];
+      for (const event of events) {
+        if (event === 'o') open(order, history);
+        else assert.equal(render(order, history), '$3.50');
+      }
+      const expected = [...events].filter(e => e === 'o').map(() => order.id);
+      if (JSON.stringify(history) !== JSON.stringify(expected)) broken.push(events);
+    }
+    return broken;
+  }
+  assert.deepEqual(violations(silent), ['o', 'orr', 'oor', 'orro']);
+  assert.deepEqual(violations(onOpen), []);
+
+  // Only the value of the count is observed. Reusing a stateful result changes it.
+  function countTwice(items, reuse, stateful = false) {
+    let visits = 0, calls = 0;
+    function count() {
+      let total = stateful ? calls++ : 0;
+      for (const item of items) {
+        visits++;
+        if (item === order.id) total++;
+      }
+      return total;
+    }
+    const first = count();
+    return { values: [first, reuse ? first : count()], visits };
+  }
+  for (const items of [[], [42], [42, 7, 42, 9]]) {
+    const n = items.length, expected = items.filter(id => id === 42).length;
+    assert.deepEqual(countTwice(items, false), { values: [expected, expected], visits: 2 * n });
+    assert.deepEqual(countTwice(items, true), { values: [expected, expected], visits: n });
+  }
+  assert.notDeepEqual(countTwice([42], false, true).values, countTwice([42], true, true).values);
+});
+
+test('P0 simulation NS-104/301/302/704: retain failures and effort across six fictional pairs', () => {
+  const { plan, rows } = pairedFixture();
+  for (const { ordinary } of rows) {
+    ordinary.intervals = [['planning', 0, 8]];
+    ordinary.zeroPhases = ['counterexample', 'simplification'];
+  }
+  rows[3].guided.regression = true;
+  rows[3].guided.reviews[1].verdict = 'missed';
+  rows[4].decision = 'win';
+  rows[5].guided.reviews[1].seconds = null;
+  const { problems, counts, pairs } = pairedResults(plan, rows.toReversed());
+  assert.deepEqual(problems.map(p => [p.task, p.arm, p.kind, p.reason]), [
+    ['d', 'guided', 'failure', 'regression'], ['d', 'guided', 'failure', 'requirement missed'],
+    ['f', 'guided', 'unknown', 'missing review time'],
+  ]);
+  assert.deepEqual(counts, { win: 2, tie: 1, loss: 1, unknown: 2 });
+  assert.deepEqual(pairs.map(p => p.outcome), ['win', 'loss', 'tie', 'unknown', 'win', 'unknown']);
+  assert.deepEqual(pairs[3].guided.verdicts, ['met', 'missed']);
+  assert.deepEqual(pairs[5].guided.reviewSeconds, [30, null]);
+  for (const pair of pairs) assert.deepEqual([pair.ordinary.pddSeconds, pair.guided.pddSeconds], [8, 12]);
+  const reviewTimes = pairs.flatMap(p => [...p.ordinary.reviewSeconds, ...p.guided.reviewSeconds]);
+  assert.deepEqual(reviewTimes, [...Array(23).fill(30), null]);
+
+  // Keep every rule in the fictional worksheet, including those without an opportunity.
+  const guide = readFileSync('docs/release/0.2.0-quality.md', 'utf8');
+  const rules = guide.split(/\r?\n/).filter(line => line.startsWith('| NS'))
+    .map(line => line.split('|').slice(1, -1).map(value => value.trim()));
+  const { framework } = JSON.parse(readFileSync('anti-slop-catalog.json', 'utf8'));
+  assert.deepEqual(rules.map(([id]) => id), framework.rules.map(rule => rule.id));
+  for (const [id, task, values, reason, decision] of rules) {
+    assert.ok(reason && ['Keep', 'Revise', 'Defer'].includes(decision), id);
+    if (task === '—') {
+      assert.deepEqual([values, decision], ['—', 'Defer'], id);
+      continue;
+    }
+    assert.ok(plan.tasks.includes(task), id);
+    assert.match(values, /^1 \/ [01] \/ [01] \/ [01]$/, id);
+    const [opportunities, useful, rejected, missed] = values.split(' / ').map(Number);
+    assert.equal(useful + rejected + missed, opportunities, id);
+    if (decision === 'Keep') {
+      assert.equal(useful, 1, id);
+      assert.notEqual(pairs.find(pair => pair.task === task).outcome, 'unknown', id);
+    }
+  }
+});
+
 for (const [client, instructions] of [['codex', 'AGENTS.md'], ['claude', 'CLAUDE.md']]) {
   test(`NS-506 simulated ${client} handoff (no client invoked)`, t => {
     const { run, git, read, write } = fixture(t);
