@@ -1,11 +1,14 @@
 import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { prove, runCli } from '../examples/pdd.mjs';
+import { pairedResults } from '../examples/paired-results.mjs';
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { ChildProcess, execFileSync, spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
+import fs, { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
-import { delimiter, join } from 'node:path';
+import { delimiter, dirname, join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 
 // Verification pins Cargo's host even when build.target is configured. Standalone tests use a normal release build.
@@ -13,6 +16,189 @@ const target = process.env.NO_SHEEP_VERIFY === '1'
   ? execFileSync('rustc', ['--print', 'host-tuple'], { encoding: 'utf8' }).trim() : '';
 const cli = join(import.meta.dirname, '../target', target, 'release', process.platform === 'win32' ? 'no-sheep.exe' : 'no-sheep');
 const required = 'Show the formatted total and remember the order once on open, never on render.';
+
+function pairedFixture() {
+  const plan = { round: 'fixture', tasks: ['a', 'b', 'c', 'd', 'e', 'f'] };
+  const arm = packet => ({
+    packet, complete: true, checksPassed: true, blinded: true, regression: false, unresolvedHarm: false,
+    setupSeconds: 0, elapsedSeconds: 1200,
+    intervals: [['planning', 0, 8], ['counterexample', 2, 4], ['counterexample', 5, 10], ['simplification', 1198, 1200]],
+    reviews: [1, 2].map(i => ({ packet, reviewer: packet + i, verdict: 'met', seconds: 30, locked: true })),
+  });
+  const rows = plan.tasks.map(task => ({
+    round: plan.round, task, ordinary: arm(task + 'o'), guided: arm(task + 'g'), decision: 'tie',
+  }));
+  rows[0].decision = 'win';
+  rows[1].decision = 'loss';
+  return { plan, rows };
+}
+
+test('NS-704: only an observed zero can complete a phase without intervals', () => {
+  const { plan, rows } = pairedFixture();
+  const arm = rows[0].ordinary;
+  arm.intervals.pop();
+  arm.zeroPhases = ['simplification'];
+  const measured = pairedResults(plan, rows);
+  assert.equal(measured.pairs[0].ordinary.pddSeconds, 10);
+  assert.equal(measured.pairs[0].outcome, 'win');
+  for (const zeroPhases of [undefined, null, 'simplification', ['other'],
+    ['simplification', 'simplification'], ['simplification', 'planning']]) {
+    arm.zeroPhases = zeroPhases;
+    const result = pairedResults(plan, rows);
+    assert.equal(result.pairs[0].ordinary.pddSeconds, null);
+    assert.equal(result.pairs[0].outcome, 'unknown');
+  }
+  arm.intervals = [];
+  arm.zeroPhases = ['planning', 'counterexample', 'simplification'];
+  const inactive = pairedResults(plan, rows);
+  assert.equal(inactive.pairs[0].ordinary.pddSeconds, 0);
+  assert.deepEqual(inactive.problems, []);
+});
+
+test('NS-704: report observed failures first and preserve each arm’s status on excluded pairs', () => {
+  const { plan, rows } = pairedFixture();
+  delete rows[0].ordinary.regression;
+  rows[1].guided.regression = true;
+  rows[2].ordinary.reviews[0].verdict = 'unknown';
+  rows[2].guided.reviews[0].verdict = 'missed';
+  const { problems, counts, pairs } = pairedResults(plan, rows);
+  assert.deepEqual(problems, [
+    { task: 'b', arm: 'guided', kind: 'failure', reason: 'regression' },
+    { task: 'c', arm: 'guided', kind: 'failure', reason: 'requirement missed' },
+    { task: 'a', arm: 'ordinary', kind: 'unknown', reason: 'unknown regression status' },
+    { task: 'c', arm: 'ordinary', kind: 'unknown', reason: 'unknown requirement verdict' },
+  ]);
+  assert.deepEqual(counts, { win: 0, tie: 3, loss: 0, unknown: 3 });
+  assert.equal(pairs[0].ordinary.regression, null);
+  assert.equal(pairs[1].ordinary.regression, false);
+  assert.equal(pairs[1].guided.regression, true);
+  assert.deepEqual(pairs[2].guided.verdicts, ['missed', 'met']);
+});
+
+test('NS-704: missing tasks and one-sided submissions keep both arms readable', () => {
+  const { plan, rows } = pairedFixture();
+  rows[1].ordinary = null;
+  rows[1].guided.regression = true;
+  delete rows[2].guided;
+  const { pairs, problems, counts } = pairedResults(plan, rows.slice(1));
+  const missing = {
+    complete: null, checksPassed: null, regression: null, unresolvedHarm: null, blinded: null,
+    setupSeconds: null, elapsedSeconds: null, pddSeconds: null, reviewSeconds: [], verdicts: [],
+  };
+  assert.deepEqual(pairs[0].ordinary, missing);
+  assert.deepEqual(pairs[0].guided, missing);
+  assert.deepEqual(pairs[1].ordinary, missing);
+  assert.equal(pairs[1].guided.regression, true);
+  assert.equal(pairs[2].ordinary.regression, false);
+  assert.deepEqual(pairs[2].guided, missing);
+  assert.deepEqual(counts, { win: 0, tie: 3, loss: 0, unknown: 3 });
+  assert.deepEqual(problems.map(p => [p.task, p.arm, p.reason]), [
+    ['b', 'guided', 'regression'],
+    ['a', 'ordinary', 'missing submission'], ['a', 'guided', 'missing submission'],
+    ['b', 'ordinary', 'missing submission'], ['c', 'guided', 'missing submission'],
+  ]);
+});
+
+test('NS-704: missing review slots preserve the other verdict, timing and five unaffected pairs', () => {
+  const { plan, rows } = pairedFixture();
+  const full = pairedResults(plan, rows);
+  const reviews = rows[0].guided.reviews;
+  const missed = { ...reviews[1], verdict: 'missed', seconds: 42 };
+  for (const slots of [[null, missed], [missed, undefined], [, missed]]) {
+    rows[0].guided.reviews = slots;
+    const { problems, counts, pairs } = pairedResults(plan, rows);
+    assert.deepEqual(counts, { win: 0, tie: 4, loss: 1, unknown: 1 });
+    assert.deepEqual(pairs.slice(1), full.pairs.slice(1));
+    assert.equal(pairs[0].outcome, 'unknown');
+    assert.deepEqual(pairs[0].guided.verdicts, slots[0] ? ['missed', 'unknown'] : ['unknown', 'missed']);
+    assert.deepEqual(pairs[0].guided.reviewSeconds, slots[0] ? [42, null] : [null, 42]);
+    assert.deepEqual(problems, [
+      { task: 'a', arm: 'guided', kind: 'failure', reason: 'requirement missed' },
+      { task: 'a', arm: 'guided', kind: 'unknown', reason: 'expected two reviews' },
+    ]);
+  }
+  // A gap alone must exclude the pair, even if two actual reviews follow it.
+  for (const slots of [[null, reviews[1]], Array(2), [null, ...reviews]]) {
+    rows[0].guided.reviews = slots;
+    assert.deepEqual(pairedResults(plan, rows).counts, { win: 0, tie: 4, loss: 1, unknown: 1 });
+  }
+  rows[0].guided.reviews = [null, rows[1].guided.reviews[0]];
+  assert.throws(() => pairedResults(plan, rows), /another packet/);
+  rows[0].guided.reviews = [null, { ...reviews[1], reviewer: rows[0].ordinary.reviews[0].reviewer }];
+  assert.throws(() => pairedResults(plan, rows), /reviewer ID/);
+});
+
+test('NS-704: report each arm over 20 minutes but count the pair as unknown only once', () => {
+  const { plan, rows } = pairedFixture();
+  rows[0].ordinary.setupSeconds = 60; // Both arms use exactly 1,200 elapsed seconds.
+  rows[1].guided.elapsedSeconds = 1201;
+  rows[2].ordinary.elapsedSeconds = 1200.01;
+  rows[2].guided.elapsedSeconds = 1201;
+  const { problems, pairs, counts } = pairedResults(plan, rows);
+  assert.deepEqual(problems, [
+    { task: 'b', arm: 'guided', kind: 'failure', reason: 'exceeded budget' },
+    { task: 'c', arm: 'ordinary', kind: 'failure', reason: 'exceeded budget' },
+    { task: 'c', arm: 'guided', kind: 'failure', reason: 'exceeded budget' },
+  ]);
+  assert.deepEqual(pairs.slice(0, 3).map(pair => pair.outcome), ['win', 'unknown', 'unknown']);
+  assert.deepEqual(counts, { win: 1, tie: 3, loss: 0, unknown: 2 });
+});
+
+test('NS-704: six synthetic pairs keep failures, dissent and missing measurements in the denominator', () => {
+  const { plan, rows } = pairedFixture();
+  const full = pairedResults(plan, rows);
+  assert.deepEqual(full.counts, { win: 1, tie: 4, loss: 1, unknown: 0 });
+  assert.deepEqual(full.problems, []);
+  assert.equal(full.pairs[0].guided.pddSeconds, 12);
+  assert.deepEqual(full.pairs[0].guided.reviewSeconds, [30, 30]);
+  assert.deepEqual(pairedResults(plan, rows.toReversed()), full);
+  const partial = pairedResults(plan, rows.slice(1));
+  assert.equal(partial.counts.unknown, 1);
+  assert.equal(partial.counts.win, 0);
+  assert.equal(partial.pairs.length, 6);
+  assert.deepEqual(pairedResults(plan, []).counts, { win: 0, tie: 0, loss: 0, unknown: 6 });
+
+  for (const [field, value] of [['intervals', null], ['intervals', []],
+    ['elapsedSeconds', 1199], ['intervals', rows[0].guided.intervals.slice(1)],
+    ['setupSeconds', -1], ['complete', false], ['checksPassed', false], ['regression', true],
+    ['unresolvedHarm', true], ['blinded', false], ['reviews', []]]) {
+    const altered = structuredClone(rows);
+    altered[0].guided[field] = value;
+    const result = pairedResults(plan, altered);
+    assert.equal(result.counts.win, 0, field);
+    assert.deepEqual(result.problems.map(p => [p.task, p.arm]), [['a', 'guided']], field);
+  }
+  const dissent = structuredClone(rows);
+  dissent[0].ordinary.reviews[1].verdict = 'missed';
+  const disputed = pairedResults(plan, dissent);
+  assert.equal(disputed.counts.unknown, 1);
+  assert.deepEqual(disputed.pairs[0].ordinary.verdicts, ['met', 'missed']);
+  for (const change of [{ locked: false }, { seconds: null }, { seconds: 0 }]) {
+    const altered = structuredClone(rows);
+    Object.assign(altered[0].guided.reviews[1], change);
+    assert.equal(pairedResults(plan, altered).counts.unknown, 1);
+  }
+  const ambiguous = structuredClone(rows);
+  ambiguous[0].decision = undefined;
+  assert.equal(pairedResults(plan, ambiguous).counts.unknown, 1);
+  assert.equal(pairedResults(plan, ambiguous).problems[0].reason, 'unknown comparison decision');
+  ambiguous[0].guided.reviews[0].reviewer = rows[1].ordinary.reviews[0].reviewer;
+  assert.throws(() => pairedResults(plan, ambiguous), /reviewer ID/);
+  ambiguous[0].guided.reviews[0].packet = rows[1].ordinary.packet;
+  assert.throws(() => pairedResults(plan, ambiguous), /another packet/);
+  assert.deepEqual(pairedResults(plan, rows).counts, full.counts);
+});
+
+test('NS-704: do not pool rounds, replace a task or reuse a submission or review', () => {
+  const plan = { round: 'fixture', tasks: ['a', 'b', 'c', 'd', 'e', 'f'] };
+  const row = { round: plan.round, task: 'a', guided: { packet: 'one' } };
+  assert.throws(() => pairedResults(plan, [row, row]), /task/);
+  assert.throws(() => pairedResults(plan, [{ ...row, round: 'old' }]), /round/);
+  assert.throws(() => pairedResults(plan, [{ ...row, task: 'extra' }]), /task/);
+  assert.throws(() => pairedResults(plan, [row, { ...row, task: 'b' }]), /packet/);
+  assert.throws(() => pairedResults({ ...plan, tasks: [...plan.tasks, 'g'] }, []), /six/);
+  assert.throws(() => pairedResults({ ...plan, tasks: [...plan.tasks.slice(1), 'b'] }, []), /six/);
+});
 
 function fixture(t) {
   const cwd = mkdtempSync(join(tmpdir(), 'no-sheep-workflow-'));
@@ -354,6 +540,14 @@ test('NS-513: inspect the exact request before measuring and the generated proof
     observations: [{ id: 'title', before: 'A', after: 'B' }, { id: 'length', before: '1', after: '1' }], reductions: [] }]);
   assert.deepEqual(report, { ...request, status: 'satisfied', blockers: [] });
 
+  if (process.platform === 'win32') {
+    const tools = mkdtempSync(join(tmpdir(), 'no-sheep tools;quoted-'));
+    t.after(() => rmSync(tools, { recursive: true, force: true, maxRetries: 3 }));
+    copyFileSync(cli, join(tools, 'quoted-cli.exe'));
+    const quoted = { ...options, cli: 'quoted-cli', env: { ...env, PATH: `"${tools}"${delimiter}${process.env.PATH}` } };
+    assert.deepEqual(await prove(quoted, measure), report);
+  }
+
   const stop = () => assert.fail('must not measure');
   await assert.rejects(prove({ ...options, onRequest() { throw Error('wrong head'); } }, stop), /wrong head/);
   await assert.rejects(prove({ ...options, cli: join(cwd, 'missing') }, stop), { code: 'ENOENT' });
@@ -382,6 +576,312 @@ test('NS-513: inspect the exact request before measuring and the generated proof
   }), { code: 'ETIMEDOUT' });
 });
 
+if (process.platform === 'win32') {
+  const launcher = join(import.meta.dirname, '../target/windows-job.exe');
+
+  function mockStat(t, inspect) {
+    const probe = t.mock.method(fs, 'statSync', inspect);
+    syncBuiltinESMExports();
+    t.after(() => { probe.mock.restore(); syncBuiltinESMExports(); });
+    return probe.mock;
+  }
+
+  test('NS-513: timed Windows lookup accepts quoted absolute entries and skips empty or relative ones', async t => {
+    const { cwd, write } = fixture(t);
+    write('node.exe', 'working directory decoy');
+    const dir = dirname(process.execPath);
+    const ignored = ['', '.', '.\\', '""', '"."', `"relative;${dir};part"`, ''].join(delimiter);
+    const env = { SystemRoot: process.env.SystemRoot, Path: ignored };
+    const run = () => runCli('node', ['-p', 'process.execPath'], { cwd, env, timeout: 5000, maxBuffer: 1024 });
+    await assert.rejects(run(), { code: 'ENOENT' });
+    env.Path = `"unterminated;${dir}`;
+    await assert.rejects(run(), { code: 'ENOENT' });
+    for (const entry of [dir, `"${dir}"`, `'${dir}'`]) {
+      env.Path = ignored + delimiter + entry;
+      const result = await run();
+      assert.equal(result.status, 0);
+      assert.equal(result.stdout.toString().trim(), process.execPath);
+    }
+  });
+
+  test('NS-513: timed Windows lookup rejects commands and skips PATH entries with an implicit drive or directory', async t => {
+    const { cwd } = fixture(t);
+    const env = { SystemRoot: process.env.SystemRoot, Path: dirname(process.execPath) };
+    const run = command => runCli(command, ['--version'], { cwd, env, timeout: 5000, maxBuffer: 1024 });
+    copyFileSync(cli, join(cwd, 'tool.exe'));
+    const relative = await run('.\\tool');
+    assert.equal(relative.status, 0);
+    assert.deepEqual(relative.stdout, execFileSync(cli, ['--version']));
+
+    mockStat(t, () => assert.fail('must not probe a partial Windows path'));
+    for (const name of ['C:node', 'd:bin\\node.exe', 'D:bin/node', '\\bin\\node', '/bin/node.exe']) {
+      await assert.rejects(run(name), { code: 'EINVAL' });
+    }
+    env.Path = 'C:bin;"\\bin";/bin';
+    await assert.rejects(run('node'), { code: 'ENOENT' });
+  });
+
+  test('NS-513: timed Windows lookup cannot probe again or launch once the original deadline expires', async t => {
+    const { cwd } = fixture(t);
+    const env = { SystemRoot: process.env.SystemRoot, Path: [cwd, dirname(process.execPath)].join(delimiter) };
+    const run = command => runCli(command, [], { cwd, env, timeout: 5000, maxBuffer: 1024 });
+    let elapsed = 0, finish;
+    const stat = fs.statSync;
+    const probe = mockStat(t, (file, options) => {
+      elapsed = finish;
+      return stat(file, options);
+    });
+    // Advance in quarter milliseconds to expose deadline rounding.
+    t.mock.method(performance, 'now', () => {
+      const now = elapsed;
+      elapsed += 0.25;
+      return now;
+    });
+    const launch = t.mock.method(ChildProcess.prototype, 'spawn', () => { throw Error('reached spawn'); });
+    for (const [command, ms] of [['node', 5000], [process.execPath, 6000], [join(cwd, 'missing'), 5000]]) {
+      elapsed = 0;
+      finish = ms;
+      probe.resetCalls();
+      await assert.rejects(run(command), { code: 'ETIMEDOUT' });
+      assert.equal(probe.callCount(), 1);
+    }
+
+    // Rounding up the remaining time would give the gate a later deadline.
+    elapsed = 0;
+    finish = 5000;
+    const gate = { cli, cwd, env, scope: ['--staged'], plan: 'plan.json', pin: '0'.repeat(40), timeoutMs: 5000 };
+    await assert.rejects(prove(gate, () => assert.fail('must not measure')), { code: 'ETIMEDOUT' });
+    assert.equal(launch.mock.callCount(), 0);
+    elapsed = 0;
+    finish = 4999;
+    await assert.rejects(run(process.execPath), /reached spawn/);
+    assert.equal(launch.mock.callCount(), 1);
+  });
+
+  test('NS-513: timed Windows lookup uses the same PATH spelling as the child', async t => {
+    const { cwd } = fixture(t);
+    const nodeDir = dirname(process.execPath);
+    const run = env => runCli('node', ['-p', 'process.env.PATH'], {
+      cwd, env: Object.assign(env, { SystemRoot: process.env.SystemRoot }), timeout: 5000, maxBuffer: 1024,
+    });
+    for (const env of [
+      { Path: cwd, PATH: nodeDir },
+      { PATH: nodeDir, Path: cwd },
+      Object.assign(Object.create({ PaTh: nodeDir }), { path: cwd }),
+    ]) {
+      const result = await run(env);
+      assert.equal(result.status, 0);
+      assert.equal(result.stdout.toString().trim(), nodeDir);
+    }
+    // A missing executable in the selected PATH must not revive another spelling.
+    for (const PATH of [cwd, '', undefined]) {
+      await assert.rejects(run({ Path: nodeDir, PATH }), { code: 'ENOENT' });
+    }
+  });
+
+  test('NS-513: timed Windows lookup continues past access denials only', async t => {
+    const { cwd } = fixture(t);
+    const denied = join(cwd, 'denied'), restricted = join(cwd, 'restricted'), broken = join(cwd, 'broken');
+    const faults = new Map([
+      [join(denied, 'node.exe'), 'EACCES'], [join(restricted, 'node.exe'), 'EPERM'], [join(broken, 'node.exe'), 'EIO'],
+    ]);
+    const stat = fs.statSync;
+    mockStat(t, (file, options) => {
+      const code = faults.get(file);
+      if (code) throw Object.assign(Error(code), { code, path: file });
+      return stat(file, options);
+    });
+
+    const env = { SystemRoot: process.env.SystemRoot, Path: [denied, restricted, dirname(process.execPath)].join(delimiter) };
+    const run = (command = 'node') => runCli(command, ['-p', 'process.execPath'], { cwd, env, timeout: 5000, maxBuffer: 1024 });
+    const result = await run();
+    assert.equal(result.status, 0);
+    assert.equal(result.stdout.toString().trim(), process.execPath);
+    await assert.rejects(run(join(restricted, 'node.exe')), { code: 'EPERM' });
+    env.Path = [broken, dirname(process.execPath)].join(delimiter);
+    await assert.rejects(run(), { code: 'EIO' });
+    env.Path = [denied, restricted, join(cwd, 'missing')].join(delimiter);
+    await assert.rejects(run(), { code: 'EACCES', path: join(denied, 'node.exe') });
+  });
+
+  test('NS-513: timed Windows lookup skips an extensionless shell shim', async t => {
+    const { cwd } = fixture(t);
+    const tools = mkdtempSync(join(tmpdir(), 'no-sheep-shim-'));
+    t.after(() => rmSync(tools, { recursive: true, force: true, maxRetries: 3 }));
+    const env = { SystemRoot: process.env.SystemRoot, Path: tools };
+    const run = () => runCli('no-sheep', ['--version'], { cwd, env, timeout: 5000, maxBuffer: 1024 });
+    writeFileSync(join(tools, 'no-sheep'), '#!/bin/sh\nexit 1\n');
+    await assert.rejects(run(), { code: 'ENOENT' });
+
+    const expected = { status: 0, signal: null, stdout: execFileSync(cli, ['--version']), stderr: Buffer.alloc(0) };
+    env.Path = [tools, dirname(cli)].join(delimiter);
+    assert.deepEqual(await run(), expected);
+    copyFileSync(cli, join(tools, 'no-sheep.exe'));
+    env.Path = tools;
+    assert.deepEqual(await run(), expected);
+  });
+
+  test('NS-513: timed Windows calls reject other extensions before spawning', async t => {
+    const { cwd, write } = fixture(t);
+    const env = { SystemRoot: process.env.SystemRoot, Path: cwd };
+    t.mock.method(ChildProcess.prototype, 'spawn', () => assert.fail('must not start the launcher'));
+    for (const name of ['tool.bat', 'tool.CmD', 'tool.com', 'tool.ps1']) {
+      write(name, '');
+      write(name + '.exe', '');
+      for (const target of [name, join(cwd, name)]) {
+        await assert.rejects(runCli(target, [], { cwd, env, timeout: 5000, maxBuffer: 1024 }), { code: 'EINVAL' });
+      }
+    }
+  });
+
+  test('NS-513: the Windows launcher independently requires an exe target', async t => {
+    const { cwd } = fixture(t);
+    for (const [name, status] of [['trusted.ExE', 0], ['trusted.bin', 125]]) {
+      const target = join(cwd, name);
+      copyFileSync(cli, target);
+      const child = spawn(launcher, ['--version'], {
+        cwd, argv0: target, windowsHide: true, timeout: 5000, stdio: ['pipe', 'pipe', 'pipe', 'pipe'],
+      });
+      assert.deepEqual(await once(child, 'close'), [status, null]);
+    }
+  });
+
+  test('NS-513: Windows launcher diagnostics distinguish launch failures from child exit 125', async t => {
+    const { cwd, env, write } = fixture(t);
+    const options = { cwd, env, timeout: 5000, maxBuffer: 1024 };
+    write('PRIVATE-invalid.exe', 'not a Windows executable');
+    const invalid = join(cwd, 'PRIVATE-invalid.exe');
+    const result = await runCli(invalid, ['PRIVATE-argument'], options);
+    assert.equal(result.status, 125);
+    assert.equal(result.stdout.length, 0);
+    assert.match(result.stderr.toString(), /^Windows job launcher failed during process creation \(OS error \d+\)\r?\n$/);
+    const gate = { cli: invalid, cwd, env, scope: ['--staged'], plan: 'PRIVATE-plan', pin: '0'.repeat(40), timeoutMs: 5000 };
+    await assert.rejects(prove(gate, () => assert.fail('must not measure')), { message: result.stderr.toString() });
+
+    const refused = await runCli(launcher, [], options);
+    assert.equal(refused.status, 125);
+    assert.equal(refused.stderr.toString().trim(), 'Windows job launcher failed during target validation');
+    const child = await runCli(process.execPath, ['-e', 'process.exit(125)'], options);
+    assert.equal(child.status, 125);
+    assert.equal(child.stderr.length, 0);
+  });
+
+  test('NS-513: abrupt Windows launcher exit stops a detached worker', async t => {
+    const { cwd } = fixture(t);
+    // The worker keeps stdout open. A survivor writes again before the pipe closes.
+    const worker = "process.stdout.write('ready'); setTimeout(() => process.stdout.write('survived'), 1500);";
+    const leader = `require('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(worker)}],
+      { detached: true, windowsHide: true, stdio: ['ignore', 'inherit', 'ignore'] }).unref();`;
+    const child = spawn(launcher, ['-e', leader], {
+      cwd, argv0: process.execPath, windowsHide: true, timeout: 5000, stdio: ['pipe', 'pipe', 'pipe', 'pipe'],
+    });
+    let output = '';
+    child.stdout.on('data', chunk => {
+      output += chunk;
+      if (output === 'ready') child.kill('SIGKILL');
+    });
+    assert.deepEqual(await once(child, 'close'), [null, 'SIGKILL']);
+    assert.equal(output, 'ready');
+  });
+}
+
+for (const stdout of ['inherit', 'ignore']) {
+  test(`NS-513: wait for a finishing worker after leader exit (stdout: ${stdout})`, async t => {
+    const { cwd, env, read } = fixture(t);
+    const worker = `setTimeout(() => {
+      require('node:fs').writeFileSync('finished', 'yes');
+      process.stdout.write(' after');
+    }, 150);`;
+    const command = `
+      process.stdout.write('before');
+      require('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(worker)}],
+        { stdio: ['ignore', '${stdout}', 'ignore'], detached: process.platform === 'win32', windowsHide: true }).unref();`;
+    const result = await runCli(process.execPath, ['-e', command], { cwd, env, timeout: 5000, maxBuffer: 1024 });
+    assert.equal(result.status, 0);
+    assert.equal(result.stdout.toString(), stdout === 'inherit' ? 'before after' : 'before');
+    assert.equal(read('finished').toString(), 'yes');
+  });
+}
+
+if (process.platform === 'linux') {
+  test('NS-513: wait for live orphans but accept an unreaped zombie group', t => {
+    const { cwd, env, read } = fixture(t);
+    // Adopt both workers and leave them unreaped until the adapter returns,
+    // even on hosts whose init normally collects orphans immediately.
+    const subreaper = `
+import ctypes, os, subprocess, sys
+assert ctypes.CDLL(None).prctl(36, 1, 0, 0, 0) == 0  # PR_SET_CHILD_SUBREAPER
+subprocess.run(sys.argv[1:], check=True)
+for _ in range(2):
+    pid, status = os.waitpid(-1, os.WNOHANG)
+    assert pid > 0 and status == 0`;
+    const leader = `
+import os, time
+for fd in (0, 1, 2):
+    os.close(fd)
+for delay in (0, 0.25):
+    if os.fork() == 0:
+        with open('/proc/self/comm', 'w') as name:
+            name.write('worker ) Z 1 (')
+        time.sleep(delay)
+        if delay:
+            with open('finished', 'w') as marker:
+                marker.write('yes')
+        os._exit(0)
+os._exit(0)`;
+    const driver = `
+      import { runCli } from ${JSON.stringify(new URL('../examples/pdd.mjs', import.meta.url).href)};
+      const result = await runCli('python3', ['-I', '-c', process.argv[1]], { timeout: 3000, maxBuffer: 1024 });
+      if (result.status !== 0) throw Error('leader failed');`;
+    execFileSync('python3', ['-I', '-c', subreaper, process.execPath, '--input-type=module', '-e', driver, leader],
+      { cwd, env, timeout: 10_000 });
+    assert.equal(read('finished').toString(), 'yes');
+  });
+}
+
+test('NS-513: reject a late result even when all workers close before the timer runs', async t => {
+  const { cwd, env } = fixture(t);
+  const result = runCli(process.execPath, ['-e', 'process.stdout.write("done")'],
+    { cwd, env, timeout: 5000, maxBuffer: 1024 });
+  t.mock.method(performance, 'now', () => Number.MAX_SAFE_INTEGER);
+  await assert.rejects(result, { code: 'ETIMEDOUT' });
+});
+
+for (const [killSignal, late] of [['SIGKILL', true], ['SIGTERM', true], ['SIGTERM', false]]) {
+  test(`NS-513: stop redirected workers on ${late ? 'late' : 'early'} CLI close (${killSignal})`, async t => {
+    const { cwd, env, write } = fixture(t);
+    // On Windows avoid relying on Node's own child cleanup. On POSIX keep the group.
+    const worker = `
+      const fs = require('node:fs');
+      process.on('SIGTERM', () => fs.writeFileSync('term', '1'));
+      process.send('ready');
+      const timer = setInterval(() => {
+        if (!fs.existsSync('returned')) return;
+        fs.writeFileSync('survived', '1');
+        clearInterval(timer);
+      }, 20);
+      setTimeout(() => clearInterval(timer), 10000).unref();`;
+    const command = `
+      const child = require('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(worker)}],
+        { stdio: ['ignore', 'ignore', 'ignore', 'ipc'], detached: process.platform === 'win32', windowsHide: true });
+      child.once('message', () => {
+        require('node:fs').writeFileSync('started', '1');
+        child.disconnect();
+        child.unref();
+      });`;
+    const result = runCli(process.execPath, ['-e', command], { cwd, env, timeout: 1500, maxBuffer: 1024, killSignal });
+    if (late) t.mock.method(performance, 'now', () => Number.MAX_SAFE_INTEGER);
+    await assert.rejects(result, { code: 'ETIMEDOUT' });
+    assert.ok(existsSync(join(cwd, 'started')));
+    if (process.platform !== 'win32' && killSignal === 'SIGTERM') {
+      assert.ok(existsSync(join(cwd, 'term')), 'allow the controller to relay cancellation before escalating');
+    }
+    write('returned', '1');
+    await wait(300);
+    assert.ok(!existsSync(join(cwd, 'survived')), 'worker continued after late close');
+  });
+}
+
 test('NS-513: timed-out plan and gate commands stop the Git processes they started', async t => {
   const { cwd, write } = fixture(t);
   const tools = realpathSync.native(mkdtempSync(join(tmpdir(), 'no-sheep-slow-git-')));
@@ -397,7 +897,11 @@ test('NS-513: timed-out plan and gate commands stop the Git processes they start
       let dir = exe.parent().unwrap();
       let phase = std::env::var("PHASE").unwrap();
       std::fs::write(dir.join(format!("{phase}.started")), b"1").unwrap();
-      std::thread::sleep(std::time::Duration::from_millis(2000));
+      let returned = dir.join(format!("{phase}.returned"));
+      for _ in 0..600 {
+        if returned.exists() { break; }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+      }
       std::fs::write(dir.join(format!("{phase}.survived")), b"1").unwrap();
     }` });
   const plan = '.git/plan.json';
@@ -417,12 +921,32 @@ test('NS-513: timed-out plan and gate commands stop the Git processes they start
     const exit = `require('node:child_process').spawn('git', [], { stdio: ['ignore', 'inherit', 'ignore'] }).unref();`;
     runs.exited = runCli(process.execPath, ['-e', exit], { cwd, env: env('exited'), maxBuffer: 1024, timeout: 1000 });
   }
-  await Promise.all(Object.values(runs).map(run => assert.rejects(run, { code: 'ETIMEDOUT' })));
+  // Observe each return independently. The two cleanup paths can finish at different times.
+  await Promise.all(Object.entries(runs).map(async ([phase, run]) => {
+    await assert.rejects(run, { code: 'ETIMEDOUT' });
+    writeFileSync(join(tools, `${phase}.returned`), '1');
+  }));
   await wait(2200);
   for (const phase of Object.keys(runs)) {
     assert.ok(existsSync(join(tools, `${phase}.started`)), phase);
     assert.ok(!existsSync(join(tools, `${phase}.survived`)), `${phase}: Git continued after timeout`);
   }
+});
+
+test('NS-513: timed execution preserves arguments, binary streams and exit status', async t => {
+  const { cwd, env } = fixture(t);
+  const args = ['', 'a "quoted" word', 'café', 'trailing slash \\', 'a&b'];
+  const input = Buffer.from([0, 13, 10, 255]);
+  const command = `
+    process.stderr.write(JSON.stringify(process.argv.slice(1)));
+    process.stdin.pipe(process.stdout);
+    process.exitCode = 3;`;
+  const result = await runCli(process.execPath, ['-e', command, ...args],
+    { cwd, env, input, timeout: 5000, maxBuffer: 1024 });
+  assert.equal(result.status, 3);
+  assert.equal(result.signal, null);
+  assert.deepEqual(result.stdout, input);
+  assert.deepEqual(JSON.parse(result.stderr), args);
 });
 
 test('NS-513: timed CLI capture never accepts truncated output', async t => {

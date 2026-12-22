@@ -1,27 +1,174 @@
 // Optional adapter for a trusted test process, not code to load from a proposed change.
 // No-Sheep selects the blobs and decides the gate. Only the caller knows how to measure them.
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { isAbsolute, join } from 'node:path';
+import { readdirSync, readFileSync, readlinkSync, statSync } from 'node:fs';
+import { delimiter, isAbsolute, join, parse, resolve } from 'node:path';
+import { setTimeout as wait } from 'node:timers/promises';
 import { isDeepStrictEqual } from 'node:util';
 
 const MiB = 1024 * 1024;
 const expired = () => Object.assign(Error('PDD proof timed out'), { code: 'ETIMEDOUT' });
 
-// Killing just the Rust CLI can leave its Git process running. Stop the tree
-// and wait for close before the view is removed.
-export function runCli(cli, args, { cwd, env, input, timeout, maxBuffer, killSignal = 'SIGKILL' }) {
-  if (timeout === undefined) return spawnSync(cli, args, { cwd, env, input, maxBuffer, windowsHide: true });
+// Only a drive with a separator or a UNC root fixes both the drive and directory.
+function qualifiedRoot(root) {
+  return root.length > 1 && isAbsolute(root);
+}
+
+// A semicolon inside a quoted directory is part of its name. Never search
+// fragments of a relative or unterminated entry as separate directories.
+function* windowsPathDirs(value) {
+  let start = 0;
+  for (let end = 0; end <= value.length; end++) {
+    if (end < value.length && value[end] !== delimiter) continue;
+    const first = value[start];
+    const quoted = first === '"' || first === "'";
+    if (quoted && (end === start + 1 || value[end - 1] !== first)) continue;
+    const dir = quoted ? value.slice(start + 1, end - 1) : value.slice(start, end);
+    if (qualifiedRoot(parse(dir).root)) yield dir;
+    start = end + 1;
+  }
+}
+
+// The Windows launcher needs an explicit application path. Never search a
+// proposal's working directory for a bare command name.
+function windowsExecutable(cli, cwd, env = process.env, checkTime) {
+  const { root, ext: extension } = parse(cli);
+  if (root && !qualifiedRoot(root)) {
+    throw Object.assign(Error('Ambiguous Windows command path'), { code: 'EINVAL' });
+  }
+  // Batch files can turn literal arguments into shell commands.
+  if (extension && extension.toLowerCase() !== '.exe') {
+    throw Object.assign(Error('Timed Windows commands require an .exe target'), { code: 'EINVAL' });
+  }
+  const name = extension ? cli : cli + '.exe';
+  let dirs;
+  if (/[\\/]/.test(cli)) {
+    dirs = [cwd ?? '.'];
+  } else {
+    // Node includes inherited enumerable keys and keeps the first spelling in lexical order.
+    let pathKey;
+    for (const key in env) {
+      if (key.toUpperCase() === 'PATH' && (pathKey === undefined || key < pathKey)) pathKey = key;
+    }
+    dirs = pathKey === undefined ? [] : windowsPathDirs(env[pathKey] ?? '');
+  }
+  let denied;
+  for (const dir of dirs) {
+    const file = resolve(dir, name);
+    checkTime();
+    try {
+      if (statSync(file, { throwIfNoEntry: false })?.isFile()) return file;
+    } catch (error) {
+      checkTime();
+      if (error.code !== 'EACCES' && error.code !== 'EPERM') throw error;
+      denied ??= error;
+    }
+  }
+  checkTime();
+  if (denied) throw denied;
+  throw Object.assign(Error('Missing executable'), { code: 'ENOENT' });
+}
+
+// Linux keeps orphaned zombies in the group until init or a subreaper
+// collects them. A zombie leader can still have live threads.
+function linuxMember(pid, pgid) {
+  let stat;
+  try { stat = readFileSync(`/proc/${pid}/stat`, 'utf8'); }
+  catch (error) {
+    if (error.code === 'ENOENT' || error.code === 'ESRCH') return;
+    throw error;
+  }
+  // comm can include spaces and ')'. Fields 3, 5 and 20 follow it.
+  const end = stat.lastIndexOf(')');
+  const fields = stat.slice(end + 2).split(' ', 18);
+  if (end < 0 || !stat.startsWith(`${pid} (`) || fields.length !== 18 || !/^\d+$/.test(fields[2])) {
+    throw Error('Invalid process status');
+  }
+  if (Number(fields[2]) !== pgid) return 'other';
+  return fields[0] === 'Z' && fields[17] === '1' ? 'zombie' : 'live';
+}
+
+function groupProbe(pgid) {
+  let worker;
+  return () => {
+    process.kill(-pgid, 0); // ESRCH is the usual fast path on every POSIX host.
+    if (process.platform !== 'linux') return true;
+    try {
+      // Avoid scanning every process on every poll while a worker is busy.
+      if (worker && linuxMember(worker, pgid) === 'live') return true;
+      const pids = new Set(readdirSync('/proc'));
+      let zombie = false;
+      for (const pid of pids) {
+        if (!/^\d+$/.test(pid)) continue;
+        const state = linuxMember(pid, pgid);
+        if (state === 'live') {
+          worker = pid;
+          return true;
+        }
+        if (state === 'zombie') zombie = true;
+        if (state === undefined) pids.delete(pid); // Recheck a vanished PID if it reappears.
+      }
+      if (!zombie || readlinkSync('/proc/self') !== String(process.pid)) return true;
+      const mount = readFileSync('/proc/self/mounts', 'utf8').match(/^\S+ \/proc proc (\S+)/m);
+      if (!mount || mount[1].includes('hidepid=')) return true;
+      // A worker may have forked and exited since we listed the directory.
+      return readdirSync('/proc').some(pid => /^\d+$/.test(pid) && !pids.has(pid));
+    } catch {
+      return true; // Incomplete inspection cannot establish completion.
+    }
+  };
+}
+
+// The leader can exit while a redirected worker is still in its group.
+// Allow the controller to relay SIGTERM to its own gate before escalating.
+async function stopGroup(child, signal, active) {
+  const group = -child.pid;
+  try {
+    process.kill(group, signal);
+    const start = process.hrtime.bigint();
+    let forced = signal === 'SIGKILL';
+    for (;;) {
+      await wait(20);
+      if (!active()) return;
+      const elapsed = Number(process.hrtime.bigint() - start) / 1e6;
+      if (!forced && elapsed >= 500) {
+        process.kill(group, 'SIGKILL');
+        forced = true;
+      }
+      if (elapsed >= 2000) return;
+    }
+  } catch (error) {
+    if (error.code !== 'ESRCH' && child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
+  }
+}
+
+export function runCli(cli, args, options) {
+  const { timeout } = options;
+  return executeCli(cli, args, options, timeout === undefined ? undefined : performance.now() + timeout);
+}
+
+// Keep the original deadline across lookup, startup and worker cleanup.
+function executeCli(cli, args, { cwd, env, input, maxBuffer, killSignal = 'SIGKILL' }, end) {
+  if (end === undefined) return spawnSync(cli, args, { cwd, env, input, maxBuffer, windowsHide: true });
   const win = process.platform === 'win32';
-  if (win && !isAbsolute(process.env.SystemRoot ?? '')) throw Error('Expected a trusted Windows system directory');
   let cancel;
   return new Promise((resolve, reject) => {
-    const end = performance.now() + timeout;
+    function checkTime() {
+      if (performance.now() >= end) throw expired();
+    }
     // Install before spawning: a supervised POSIX gate has its own group, so
     // the controller must relay the watchdog signal even during startup.
     cancel = () => stop(expired());
     if (!win && process.env.NO_SHEEP_SUPERVISOR_END_MS) process.once('SIGTERM', cancel);
-    const child = spawn(cli, args, { cwd, env, windowsHide: true, detached: !win });
-    let failure;
+    const argv0 = win && windowsExecutable(cli, cwd, env, checkTime);
+    checkTime();
+    const child = win
+      ? spawn(join(import.meta.dirname, '../target/windows-job.exe'), args, {
+          cwd, env, windowsHide: true, argv0, stdio: ['pipe', 'pipe', 'pipe', 'pipe'],
+        })
+      : spawn(cli, args, { cwd, env, detached: true });
+    const active = !win && child.pid && groupProbe(child.pid);
+    let failure, cleanup, watchdog;
     const timer = setTimeout(cancel, Math.max(1, Math.ceil(end - performance.now())));
     function stop(error) {
       if (failure) return;
@@ -31,17 +178,15 @@ export function runCli(cli, args, { cwd, env, input, timeout, maxBuffer, killSig
       child.stderr?.destroy();
       if (!child.pid) return;
       if (!win) {
-        // Git can keep the detached group and output pipes alive after the CLI exits.
-        try { process.kill(-child.pid, killSignal); return; } catch { /* group may be gone */ }
+        cleanup = stopGroup(child, killSignal, active);
+        return;
       }
-      if (child.exitCode !== null || child.signalCode !== null) return;
-      if (win) {
-        const taskkill = join(process.env.SystemRoot, 'System32', 'taskkill.exe');
-        if (spawnSync(taskkill, ['/PID', String(child.pid), '/T', '/F'], {
-          windowsHide: true, stdio: 'ignore', timeout: 2000,
-        }).status === 0) return;
+      if (child.exitCode === null && child.signalCode === null) {
+        // Closing the private pipe requests cleanup. If the launcher itself
+        // stalls, closing its last job handle also terminates the tree.
+        child.stdio[3].destroy();
+        watchdog = setTimeout(() => child.kill('SIGKILL'), 2500);
       }
-      child.kill('SIGKILL');
     }
     function collect(stream) {
       const chunks = [];
@@ -53,9 +198,25 @@ export function runCli(cli, args, { cwd, env, input, timeout, maxBuffer, killSig
       return chunks;
     }
     child.once('error', stop);
+    child.stdio?.[3]?.on('error', stop);
     const out = collect(child.stdout), err = collect(child.stderr);
-    child.once('close', (status, signal) => {
+    child.once('close', async (status, signal) => {
+      // Redirected workers can outlive both the leader and its pipes. Keep the
+      // original timer armed until the group exits or cancellation starts.
+      if (active) {
+        while (!failure && performance.now() < end) {
+          try { if (!active()) break; }
+          catch (error) {
+            if (error.code !== 'ESRCH') stop(error);
+            break;
+          }
+          await wait(20);
+        }
+      }
       clearTimeout(timer);
+      clearTimeout(watchdog);
+      if (!failure && performance.now() >= end) cancel();
+      if (cleanup) await cleanup;
       if (failure) reject(failure);
       else resolve({ status, signal, stdout: Buffer.concat(out), stderr: Buffer.concat(err) });
     });
@@ -140,7 +301,7 @@ export async function prove({
   if (timed && (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 2 ** 31 - 1)) {
     throw new RangeError('timeoutMs must be an integer from 1 to 2147483647');
   }
-  const deadline = timed ? performance.now() + timeoutMs : Infinity;
+  const deadline = timed ? performance.now() + timeoutMs : undefined;
   function remaining() {
     if (!timed) return;
     const ms = Math.ceil(deadline - performance.now());
@@ -179,9 +340,7 @@ export async function prove({
   const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
   async function gate(input, request) {
     const extra = input ? ['--proof', '-'] : reviewPacket === true && result === undefined ? ['--review-packet'] : [];
-    const run = await runCli(cli, [...args, ...extra], {
-      cwd, env, input, maxBuffer: 8 * MiB, timeout: remaining(),
-    });
+    const run = await executeCli(cli, [...args, ...extra], { cwd, env, input, maxBuffer: 8 * MiB }, deadline);
     if (run.error) throw run.error;
     if (run.signal || ![0, 3].includes(run.status)) throw Error(run.stderr?.toString() || 'Gate failed');
     const report = JSON.parse(utf8.decode(run.stdout));

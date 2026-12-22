@@ -18,6 +18,7 @@ const target = process.env.NO_SHEEP_VERIFY === '1'
 const binary = process.platform === 'win32' ? 'no-sheep.exe' : 'no-sheep';
 const cliSource = join(import.meta.dirname, '../target', target, 'release', binary);
 const compatible = { field: 'caption', keepV1: true };
+const ciMarkers = ['CI', 'GITHUB_ACTIONS', 'GITHUB_SHA', 'TF_BUILD', 'JENKINS_URL', 'GITLAB_CI', 'BUILDKITE', 'CIRCLECI'];
 
 // The same standalone reader measures both runs. Only the field mapping comes from Git.
 function measure(files) {
@@ -36,7 +37,8 @@ function baseline(t, { field = 'label', requireReview } = {}) {
   const repo = join(dir, 'repo'), owner = join(dir, 'owner');
   mkdirSync(repo);
   mkdirSync(owner, { mode: 0o700 });
-  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^(?:GIT_|GITHUB_|CI$)/i.test(key)));
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
+    !/^(?:GIT_|GITHUB_)/i.test(key) && !ciMarkers.includes(key.toUpperCase())));
   Object.assign(env, { GIT_CONFIG_NOSYSTEM: '1', GIT_ATTR_NOSYSTEM: '1',
     GIT_CONFIG_GLOBAL: join(dir, 'no-config'), GIT_ALLOW_PROTOCOL: '' });
   const git = (...args) => execFileSync('git', args, { cwd: repo, env, encoding: 'utf8', stdio: 'pipe' }).trim();
@@ -400,6 +402,26 @@ test('NS-514: a failed newer attempt supersedes an older job even if review byte
 
 // Inject faults from the trusted test process only, never via a runner option.
 const preload = driver => ['--import', 'data:text/javascript,' + encodeURIComponent(driver)];
+if (process.platform === 'win32') {
+  test('NS-513: a different Windows job launcher invalidates the freeze before registration', t => {
+    const { owner, supervise } = fixture(t);
+    const active = join(owner, 'active-attempt');
+    const previous = readFileSync(active);
+    const changed = preload(`
+      import fs from 'node:fs';
+      import { syncBuiltinESMExports } from 'node:module';
+      const read = fs.readFileSync;
+      fs.readFileSync = (path, ...args) => {
+        const bytes = read(path, ...args);
+        if (String(path).endsWith('windows-job.exe')) bytes[0] ^= 1;
+        return bytes;
+      };
+      syncBuiltinESMExports();`);
+    assert.deepEqual(supervise('owner', changed), { code: 'changed_policy' });
+    assert.deepEqual(readFileSync(active), previous);
+  });
+}
+
 function duringTrial(fault, at = 1) {
   const driver = `
     import cp from 'node:child_process';
@@ -537,11 +559,17 @@ test('NS-513: the author cannot supply measurements or enable the controller in 
   const args = [owner, pin, base, head, randomBytes(16).toString('hex')];
   assert.equal(run('check', [...args, '--proof', 'proof.json'], 'owner').code, 'usage');
   assert.equal(job().check('author').code, 'regression');
-  for (const marker of ['CI', 'GITHUB_ACTIONS']) {
-    env[marker] = 'true';
-    assert.equal(run('check', args, 'owner').code, 'local_only');
+  const active = join(owner, 'active-attempt');
+  const previous = readFileSync(active);
+  for (const marker of ciMarkers) {
+    env[marker] = '';
+    assert.equal(run('freeze', [owner, 'refs/heads/main'], 'owner').code, 'local_only', marker);
+    assert.equal(run('check', args, 'owner').code, 'local_only', marker);
+    assert.equal(run('confirm', args, 'owner').code, 'local_only', marker);
     delete env[marker];
   }
+  assert.deepEqual(readFileSync(active), previous);
+  assert.ok(!existsSync(join(owner, args.at(-1) + '.job')));
 });
 
 test('NS-513: a required comment needs a contextual keep and a measured alternative', t => {
@@ -595,10 +623,15 @@ function phases(expected, afterExit = '', phase = 'check') {
     const spawn = cp.spawn, seen = [], jobs = new Set();
     cp.spawn = (exe, args, opts) => {
       const child = spawn(exe, args, opts);
-      if (exe === process.execPath && args[0] === ${JSON.stringify(script)}) child.once('close', status => {
+      if ((opts.argv0 ?? exe) === process.execPath && args[0] === ${JSON.stringify(script)}) child.once('close', status => {
         jobs.add(args.at(-1));
         seen.push([args[1], status]);
-        if (args[1] === ${JSON.stringify(phase)}) { ${afterExit} }
+        if (args[1] === ${JSON.stringify(phase)}) {
+          // A competing standalone check has its own lifetime and no supervisor control pipe.
+          const check = id => cp.spawnSync(process.execPath, [args[0], 'check', ...args.slice(2, -1), id],
+            { cwd: opts.cwd, env: opts.env, windowsHide: true });
+          ${afterExit}
+        }
       });
       return child;
     };
@@ -668,9 +701,10 @@ test('NS-514: the shared deadline and the outer watchdog stop children and remov
     assert.deepEqual(left, ['no-sheep-protected-sibling']);
     for (const file of ['armed', 'started', 'returned']) rmSync(join(dir, file));
   }
-  // Leave about nine seconds across both processes. The controller must exit
-  // with its own timeout, not just disappear when the outer timer fires.
-  await stall(phases([['check', 0], ['confirm', 3]], `${arm('gate')} performance.now = () => 181_000;`), 1);
+  // Advance time after runCli checks the closing child's deadline. Leave about
+  // nine seconds for confirmation so the controller reports its own timeout.
+  await stall(phases([['check', 0], ['confirm', 3]],
+    `${arm('gate')} queueMicrotask(() => { performance.now = () => 181_000; });`), 1);
   // Trigger the watchdog once the worker is ready, without shortening the controller clock.
   const trial = duringTrial(`return spawn(${JSON.stringify(join(dir, git))}, [], opts);`);
   for (const [action, stage] of [['confirm', 'gate'], ['check', 'selection'], ['check', 'trial']]) {
@@ -680,7 +714,7 @@ test('NS-514: the shared deadline and the outer watchdog stop children and remov
       import { syncBuiltinESMExports } from 'node:module';
       const spawn = cp.spawn, timer = setTimeout;
       cp.spawn = (exe, args, opts) => {
-        if (exe === process.execPath && args[1] === '${action}') {
+        if ((opts.argv0 ?? exe) === process.execPath && args[1] === '${action}') {
           ${arm(stage)}
           args.unshift(...${JSON.stringify(stage === 'trial' ? trial : [])});
           globalThis.setTimeout = (cancel, ms) => {
@@ -699,9 +733,10 @@ test('NS-514: the shared deadline and the outer watchdog stop children and remov
 });
 
 test('NS-514: do not start confirmation with only cleanup time left', t => {
-  const { supervise } = fixture(t);
-  const late = phases([['check', 0]], 'performance.now = () => 189_000;');
+  const { supervise, completions } = fixture(t);
+  const late = phases([['check', 0]], 'queueMicrotask(() => { performance.now = () => 189_000; });');
   assert.deepEqual(supervise('owner', late), { code: 'timeout' });
+  assert.equal(completions().length, 1);
 });
 
 test('NS-514: mandatory review must match through the final confirmation sample', t => {
@@ -741,9 +776,7 @@ test('NS-514: a delayed confirmation cannot overtake a newer registration on the
   const { owner, supervise, completions } = fixture(t);
   // Let a second real check finish before the first supervisor receives its confirmation.
   const newer = randomBytes(16).toString('hex');
-  const delayed = phases([['check', 0], ['confirm', 0]], `
-    const next = cp.spawnSync(exe, [args[0], 'check', ...args.slice(2, -1), '${newer}'], opts);
-    assert.equal(next.status, 0);`, 'confirm');
+  const delayed = phases([['check', 0], ['confirm', 0]], `assert.equal(check('${newer}').status, 0);`, 'confirm');
   assert.equal(supervise('owner', delayed).code, 'superseded_job');
   assert.equal(completions().length, 1); // past evidence, not a current pass
   assert.ok(existsSync(join(owner, `${newer}.job`)));
@@ -760,9 +793,7 @@ test('NS-514: a newer check supersedes an author obligation before delivery', t 
   const { owner, supervise, commit, completions } = fixture(t);
   commit({ ...compatible, PRIVATE_cache: false });
   const newer = randomBytes(16).toString('hex');
-  const delayed = phases([['check', 3]], `
-    const next = cp.spawnSync(exe, [...args.slice(0, -1), '${newer}'], opts);
-    assert.equal(next.status, 3);`);
+  const delayed = phases([['check', 3]], `assert.equal(check('${newer}').status, 3);`);
   assert.deepEqual(supervise('owner', delayed), { code: 'superseded_job' });
   assert.ok(existsSync(join(owner, `${newer}.job`)));
   assert.equal(completions().length, 0);

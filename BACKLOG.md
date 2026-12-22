@@ -326,7 +326,7 @@ Apply Proof-Driven Development (PDD) to every backlog item, starting now. NS-104
 - [x] Make PDD explicit in the roadmap, existing issues and portable agent instructions. Carry the vision questions into future work.
 - [x] Show how evidence scales with risk. A typo needs a diff check. A feature needs a counterexample such as a decoder that silently drops valid v1 labels. Critical logic needs an explicit invariant such as one reservation per business reference after a retry.
 - [x] Include a justified addition. Keep a compatibility branch when deleting it loses a promised v1 field, and demonstrate the loss with an example.
-- [ ] Use existing work products as evidence. Formal proofs are optional. Measure added effort in the pilot.
+- [ ] Use existing work products as evidence. Formal proofs are optional. Measure added effort in the pilot. [Count overlapping intervals once](docs/release/0.2.0-quality.md#reconcile-one-comparison-after-review) and preserve missing measurements as unknown.
 
 **Verify:** A frozen v1 label `AB` must decode to `AB`, not disappear. After a lost response and a new transport ID, independently confirm one reservation per tenant and business reference. Apply PDD now; collect timing in the pilot. A green build cannot establish intent.
 
@@ -397,6 +397,10 @@ The worked examples illustrate the approach. Establish how it performs on real t
 - [ ] Have maintainers review the diffs in shuffled order for requirement coverage, unnecessary work, missed context, and harmful removals. Record disagreement.
 
 **Required PDD acceptance** ([#14](https://github.com/shyamsridhar123/no-sheep/issues/14), guided by [#13](https://github.com/shyamsridhar123/no-sheep/issues/13)) — Define the expected behavior and a plausible wrong solution before each attempt. Record time spent on PDD separately from reviewer effort and preserve the work products for blinded review.
+
+**Six candidates identified.** The private post-release proposal uses the released brief and includes a bug, a feature and a no-change control in each of two languages. All 105 archived files, including both license notices, matched their pinned public Git trees. No attempts were made. Permission to share diffs remains unconfirmed.
+
+Before launching or sharing any diff, the coordinator must [confirm permission for each repository, recipient and model use](docs/adr/003-experimental-agent-review.md#experimental-protocol). Keep the selection open until task eligibility and sharing permissions are confirmed. The [post-release comparison](docs/adr/005-experimental-release.md#one-post-release-comparison) also requires preregistration and independent assignments.
 
 **Verify:** Freeze the rubric from NS-302 before the first run. Retain at least 12 arm records across six tasks, two repositories and two languages. Keep tool access constant, record setup, PDD and review time separately, and withhold the arm key until verdicts are recorded.
 
@@ -638,7 +642,7 @@ Checks here record local implementation, not sign-off. See [how to rehearse the 
 - [ ] The maintainer authorized one fresh [NS-516](#ns-516) attempt. Obtain a new independent owner freeze before running it. The previous Verus attempt stopped before verifying the production function; status remains **unproven**. Follow [ADR-006](docs/adr/006-verus-assess.md) without substituting a copy, weakening the contract or assuming valid evidence.
 - [ ] Check both directions of the assessment contract, preservation of earlier blockers and all mutation controls. Include valid zero-probe evidence and a missing observation that returns success but adds a blocker. Require independent review of the pinned source, assumptions and verifier results.
 
-**Limit:** This concerns the gate’s treatment of supplied measurements. It proves neither that they are genuine nor that a developer’s patch is better. It does not activate [NS-515](#ns-515).
+**Limit:** The [source audit](docs/release/0.2.0-quality.md#source-audit-of-the-gate) traces both directions of the check and preservation of earlier blockers. It cannot establish measurement origin, replace independent Verus replay or activate [NS-515](#ns-515).
 
 <a id="ns-703"></a>
 
@@ -651,7 +655,7 @@ Checks here record local implementation, not sign-off. See [how to rehearse the 
 - [ ] Prove a reusable rule for one class of simplification and check its preconditions at the real call site. For example, reusing a pure, deterministic traversal of unchanged input must preserve results and failures while reducing element visits from 2n to n. Include n = 0 (tie), n > 0 (strict gain) and a stateful traversal where reuse is unsound.
 - [ ] Have an independent reviewer reproduce each result from pinned inputs. Change the implementation, invalidate stale evidence and require a relevant mutant to fail at the intended obligation. Reject unchecked bodies, new axioms and proof gaps. A checked counterexample refutes the claim; a timeout, unsupported construct or missing result leaves it **unproven**.
 
-**Evidence:** Keep private, replayable records of revisions, recommendation, contract, verifier and options, proof artifacts, witnesses, mutation results, review and effort. State the exact property proved, never global minimality or universal benefit.
+**Evidence:** The [scanner comparison](docs/release/0.2.0-quality.md#where-the-scanner-saves-work) accounts for early failures, dotted calls and the bare target at the actual caller. This retrospective analysis leaves both prospective comparisons open. Keep private, replayable records of revisions, recommendation, contract, verifier and options, proof artifacts, witnesses, mutation results, review and effort. State the exact property proved, never global minimality or universal benefit.
 
 <a id="ns-704"></a>
 
@@ -662,6 +666,8 @@ Checks here record local implementation, not sign-off. See [how to rehearse the 
 - [ ] Report paired wins, ties, losses and unknowns with denominators and reviewer dissent. Do not infer human savings from agent time or attribute a brief-only comparison to the CLI. Require developer validation for developer-outcome claims. Keep NS01–NS12 on Hold pending the separate rule decisions. Publish only an authorized, scrubbed summary.
 
 **Developer workflow:** Try the brief → set up an existing repo → implement → review the staged diff → check the evidence → commit through the usual Git workflow.
+
+**Coordinator check.** [Reconcile the six pairs](docs/release/0.2.0-quality.md#reconcile-one-comparison-after-review) only after the verdicts are locked. The example has synthetic coverage for missing tasks, disagreement, timing gaps and reused records. No study outcomes are recorded here.
 
 <a id="ns-705"></a>
 
@@ -694,6 +700,8 @@ Checks here record local implementation, not sign-off. See [how to rehearse the 
 **Verified on `main` at `4d98dde`:** The [Apple Silicon job](https://github.com/shyamsridhar123/no-sheep/actions/runs/50576618613/job/156062169712) built the native CLI and checked installation on PATH, staged review, replacement of a fixture, rollback and removal. [Linux and Windows passed in the same run](https://github.com/shyamsridhar123/no-sheep/actions/runs/50576618613). For all three downloaded development bundles, the Actions ZIP digest, manifest, executable architecture, payload hashes and committed portable files matched. This checks the review builds, not release signatures or an upgrade between two Mac versions.
 
 **Two native versions on December 21, 2026.** The [Apple Silicon job](https://github.com/shyamsridhar123/no-sheep/actions/runs/50755024248/job/156623068966) on `main` at `fd9b6e8` rebuilt `0.1.0-dev` from `a1a1a9a`, upgraded to `0.2.0-dev` and rolled back. The [installer test](tests/install_bundle.py) checked the staged diff and index at each step, then removed the restored CLI. [Linux and Windows](https://github.com/shyamsridhar123/no-sheep/actions/runs/50755024248) passed the same five tests. The signed archive still needs the [owner rehearsal](CONTRIBUTING.md#apple-silicon-review-builds--ns-707).
+
+**Merged development bundles.** At `7ab0d51`, [all five jobs](https://github.com/shyamsridhar123/no-sheep/actions/runs/50958516260) passed. A separate inspection of the three downloaded archives matched the Actions ZIP digests, manifest revisions, all ten payload hashes and eight committed portable files per host. The macOS executable header identified arm64. This inspection did not check a release signature or Gatekeeper.
 
 <a id="ns-708"></a>
 

@@ -71,7 +71,7 @@ function fixture(t) {
   writeFileSync(join(root, program), '');
   writeFileSync(join(root, 'fake.mjs'), fake);
   writeFileSync(join(root, 'driver.mjs'), driver);
-  for (const file of ['monitor.mjs', 'build-plan.mjs', 'checkout.mjs']) {
+  for (const file of ['monitor.mjs', 'build-plan.mjs', 'checkout.mjs', 'entry.mjs']) {
     copyFileSync(new URL('../scripts/' + file, import.meta.url), join(root, file));
   }
   function run(extra = {}) {
@@ -118,7 +118,8 @@ for (const fail of ['', 'verification']) {
         assert.ok(call.input.includes(`${path}:1 Source`), path);
       }
       assert.ok(call.input.includes('scripts/entry.mjs:1 Source'));
-      for (const path of ['examples/pdd.mjs', 'tests/review/gate.rs', 'scripts/protect.mjs','scripts/supervise.mjs','tests/supervise.test.mjs', 'scripts/protected-git.mjs',
+      for (const path of ['examples/pdd.mjs', 'examples/windows-job.rs', 'scripts/build-windows-job.mjs',
+        'tests/review/gate.rs', 'scripts/protect.mjs','scripts/supervise.mjs','tests/supervise.test.mjs', 'scripts/protected-git.mjs',
         'scripts/measure.mjs', 'tests/protect.test.mjs', 'tests/protected-git.test.mjs', 'tests/measure.test.mjs']) {
         assert.equal(call.input.includes(`${path}:1 Source`), role !== 'release');
       }
@@ -173,7 +174,8 @@ test('refuses checkout-local clients, redirected temporary roots and CI before l
     assert.ok(result.stderr.includes(key));
     for (const role of roles) assert.ok(!existsSync(join(root, role + '.json')));
   }
-  for (const extra of [{ PATH: alias }, { TMP: alias, TEMP: alias, TMPDIR: alias }, { CI: 'true' }, { GITHUB_ACTIONS: 'true' }]) {
+  const markers = ['CI', 'GITHUB_ACTIONS', 'GITHUB_SHA', 'TF_BUILD', 'JENKINS_URL', 'GITLAB_CI', 'BUILDKITE', 'CIRCLECI'];
+  for (const extra of [{ PATH: alias }, { TMP: alias, TEMP: alias, TMPDIR: alias }, ...markers.map(key => ({ [key]: '' }))]) {
     const result = run(extra);
     assert.equal(result.status, 1);
     assert.match(result.stdout + result.stderr, extra.PATH || extra.TEMP ? /outside this repository/ : /Local reviews only/);

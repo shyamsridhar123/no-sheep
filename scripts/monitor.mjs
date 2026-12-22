@@ -1,4 +1,5 @@
 import { checkDirectory, checkoutRoot, clean, evidenceFile } from './checkout.mjs';
+import { inCI } from './entry.mjs';
 import { hasEvidence } from './build-plan.mjs';
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmdirSync, statSync, writeFileSync } from 'node:fs';
@@ -6,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { delimiter, isAbsolute, join, relative, sep } from 'node:path';
 
 // Advisory only. Keep model calls out of CI and never run them on untrusted PRs.
-if ('CI' in process.env || 'GITHUB_ACTIONS' in process.env) throw Error('Local reviews only');
+if (inCI()) throw Error('Local reviews only');
 const checkout = checkoutRoot();
 const git = (...args) => execFileSync('git', args, {encoding:'utf8'}).trim();
 const snapshot = readFileSync(evidenceFile(),'utf8');
@@ -66,7 +67,8 @@ async function review([name, assignment]) {
     'scripts/entry.mjs','scripts/package.mjs','tests/package.test.mjs','.github/workflows/verify.yml','scripts/monitor.mjs','package.json','Cargo.toml'];
   if (name !== 'verification') files.push('docs/adr/003-experimental-agent-review.md');
   if (name === 'release') files.push('PILOT.md');
-  else files.push(...rustFiles, 'examples/pdd.mjs','tests/review/gate.rs','tests/revision.test.mjs','tests/monitor.test.mjs','tests/pr-evidence.test.mjs',
+  else files.push(...rustFiles, 'examples/pdd.mjs','examples/windows-job.rs','scripts/build-windows-job.mjs',
+    'tests/review/gate.rs','tests/revision.test.mjs','tests/monitor.test.mjs','tests/pr-evidence.test.mjs',
     'scripts/protect.mjs','scripts/supervise.mjs','tests/supervise.test.mjs','scripts/protected-git.mjs','scripts/measure.mjs','tests/protect.test.mjs','tests/protected-git.test.mjs','tests/measure.test.mjs',
     'playwright.config.js','scripts/explorer.mjs','anti-slop-explorer.html','astro.config.mjs','src/filter.js',
     'src/components/Rule.astro','src/components/Filters.jsx','src/components/Guide.astro',
