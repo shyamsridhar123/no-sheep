@@ -164,12 +164,25 @@ class InstallTests(unittest.TestCase):
         binary = target / host / 'release' / installer.BINARY
         return self.archive('0.1.0-dev', source=revision, payload=binary.read_bytes())
 
+    def test_signed_rehearsal_rejects_ci_before_bundle_lookup(self):
+        for marker in ('CI', 'GITHUB_ACTIONS', 'GITHUB_SHA', 'TF_BUILD',
+                       'JENKINS_URL', 'GITLAB_CI', 'BUILDKITE', 'CIRCLECI'):
+            env = {marker: '', 'NS_TEST_BUNDLE_REVISION': 'a' * 40,
+                   'NS_TEST_MACOS_SHA256': 'b' * 64, 'NS_TEST_MACOS_CERT': 'c' * 40}
+            with self.subTest(marker=marker), patch.object(os, 'environ', env), \
+                    patch.object(installer, 'host_arch', side_effect=AssertionError('Unexpected host lookup')):
+                with self.assertRaisesRegex(AssertionError, 'outside CI'):
+                    self.test_host_binary_on_path()
+
     def test_host_binary_on_path(self):
         pin, cert = os.getenv('NS_TEST_MACOS_SHA256'), os.getenv('NS_TEST_MACOS_CERT')
         if pin is None and cert is None and 'NS_TEST_BUNDLE_REVISION' not in os.environ:
             self.skipTest('requires a fresh host build')
         if pin is not None or cert is not None:
-            self.assertFalse('CI' in os.environ or 'GITHUB_ACTIONS' in os.environ,
+            # Match the signing policy in scripts/package.mjs, including empty markers.
+            ci_markers = {'CI', 'GITHUB_ACTIONS', 'GITHUB_SHA', 'TF_BUILD',
+                          'JENKINS_URL', 'GITLAB_CI', 'BUILDKITE', 'CIRCLECI'}
+            self.assertTrue(ci_markers.isdisjoint(os.environ),
                              'Run the signed rehearsal on the release owner’s Mac outside CI')
         revision = os.environ['NS_TEST_BUNDLE_REVISION']
         self.assertRegex(revision, r'^[0-9a-f]{40}\Z')
