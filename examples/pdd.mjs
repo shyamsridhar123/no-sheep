@@ -2,12 +2,17 @@
 // No-Sheep selects the blobs and decides the gate. Only the caller knows how to measure them.
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync, readlinkSync, statSync } from 'node:fs';
-import { delimiter, extname, isAbsolute, join, resolve } from 'node:path';
+import { delimiter, isAbsolute, join, parse, resolve } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { isDeepStrictEqual } from 'node:util';
 
 const MiB = 1024 * 1024;
 const expired = () => Object.assign(Error('PDD proof timed out'), { code: 'ETIMEDOUT' });
+
+// Only a drive with a separator or a UNC root fixes both the drive and directory.
+function qualifiedRoot(root) {
+  return root.length > 1 && isAbsolute(root);
+}
 
 // A semicolon inside a quoted directory is part of its name. Never search
 // fragments of a relative or unterminated entry as separate directories.
@@ -19,16 +24,19 @@ function* windowsPathDirs(value) {
     const quoted = first === '"' || first === "'";
     if (quoted && (end === start + 1 || value[end - 1] !== first)) continue;
     const dir = quoted ? value.slice(start + 1, end - 1) : value.slice(start, end);
-    if (isAbsolute(dir)) yield dir;
+    if (qualifiedRoot(parse(dir).root)) yield dir;
     start = end + 1;
   }
 }
 
 // The Windows launcher needs an explicit application path. Never search a
 // proposal's working directory for a bare command name.
-function windowsExecutable(cli, cwd, env = process.env) {
+function windowsExecutable(cli, cwd, env = process.env, checkTime) {
+  const { root, ext: extension } = parse(cli);
+  if (root && !qualifiedRoot(root)) {
+    throw Object.assign(Error('Ambiguous Windows command path'), { code: 'EINVAL' });
+  }
   // Batch files can turn literal arguments into shell commands.
-  const extension = extname(cli);
   if (extension && extension.toLowerCase() !== '.exe') {
     throw Object.assign(Error('Timed Windows commands require an .exe target'), { code: 'EINVAL' });
   }
@@ -47,13 +55,16 @@ function windowsExecutable(cli, cwd, env = process.env) {
   let denied;
   for (const dir of dirs) {
     const file = resolve(dir, name);
+    checkTime();
     try {
       if (statSync(file, { throwIfNoEntry: false })?.isFile()) return file;
     } catch (error) {
+      checkTime();
       if (error.code !== 'EACCES' && error.code !== 'EPERM') throw error;
       denied ??= error;
     }
   }
+  checkTime();
   if (denied) throw denied;
   throw Object.assign(Error('Missing executable'), { code: 'ENOENT' });
 }
@@ -131,21 +142,29 @@ async function stopGroup(child, signal, active) {
   }
 }
 
-// Killing just the Rust CLI can leave its Git process running. Stop the tree
-// and wait for close before the view is removed.
-export function runCli(cli, args, { cwd, env, input, timeout, maxBuffer, killSignal = 'SIGKILL' }) {
-  if (timeout === undefined) return spawnSync(cli, args, { cwd, env, input, maxBuffer, windowsHide: true });
+export function runCli(cli, args, options) {
+  const { timeout } = options;
+  return executeCli(cli, args, options, timeout === undefined ? undefined : performance.now() + timeout);
+}
+
+// Keep the original deadline across lookup, startup and worker cleanup.
+function executeCli(cli, args, { cwd, env, input, maxBuffer, killSignal = 'SIGKILL' }, end) {
+  if (end === undefined) return spawnSync(cli, args, { cwd, env, input, maxBuffer, windowsHide: true });
   const win = process.platform === 'win32';
   let cancel;
   return new Promise((resolve, reject) => {
-    const end = performance.now() + timeout;
+    function checkTime() {
+      if (performance.now() >= end) throw expired();
+    }
     // Install before spawning: a supervised POSIX gate has its own group, so
     // the controller must relay the watchdog signal even during startup.
     cancel = () => stop(expired());
     if (!win && process.env.NO_SHEEP_SUPERVISOR_END_MS) process.once('SIGTERM', cancel);
+    const argv0 = win && windowsExecutable(cli, cwd, env, checkTime);
+    checkTime();
     const child = win
       ? spawn(join(import.meta.dirname, '../target/windows-job.exe'), args, {
-          cwd, env, windowsHide: true, argv0: windowsExecutable(cli, cwd, env), stdio: ['pipe', 'pipe', 'pipe', 'pipe'],
+          cwd, env, windowsHide: true, argv0, stdio: ['pipe', 'pipe', 'pipe', 'pipe'],
         })
       : spawn(cli, args, { cwd, env, detached: true });
     const active = !win && child.pid && groupProbe(child.pid);
@@ -282,7 +301,7 @@ export async function prove({
   if (timed && (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 2 ** 31 - 1)) {
     throw new RangeError('timeoutMs must be an integer from 1 to 2147483647');
   }
-  const deadline = timed ? performance.now() + timeoutMs : Infinity;
+  const deadline = timed ? performance.now() + timeoutMs : undefined;
   function remaining() {
     if (!timed) return;
     const ms = Math.ceil(deadline - performance.now());
@@ -321,9 +340,7 @@ export async function prove({
   const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
   async function gate(input, request) {
     const extra = input ? ['--proof', '-'] : reviewPacket === true && result === undefined ? ['--review-packet'] : [];
-    const run = await runCli(cli, [...args, ...extra], {
-      cwd, env, input, maxBuffer: 8 * MiB, timeout: remaining(),
-    });
+    const run = await executeCli(cli, [...args, ...extra], { cwd, env, input, maxBuffer: 8 * MiB }, deadline);
     if (run.error) throw run.error;
     if (run.signal || ![0, 3].includes(run.status)) throw Error(run.stderr?.toString() || 'Gate failed');
     const report = JSON.parse(utf8.decode(run.stdout));

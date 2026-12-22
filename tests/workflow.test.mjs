@@ -550,6 +550,13 @@ test('NS-513: inspect the exact request before measuring and the generated proof
 if (process.platform === 'win32') {
   const launcher = join(import.meta.dirname, '../target/windows-job.exe');
 
+  function mockStat(t, inspect) {
+    const probe = t.mock.method(fs, 'statSync', inspect);
+    syncBuiltinESMExports();
+    t.after(() => { probe.mock.restore(); syncBuiltinESMExports(); });
+    return probe.mock;
+  }
+
   test('NS-513: timed Windows lookup accepts quoted absolute entries and skips empty or relative ones', async t => {
     const { cwd, write } = fixture(t);
     write('node.exe', 'working directory decoy');
@@ -566,6 +573,60 @@ if (process.platform === 'win32') {
       assert.equal(result.status, 0);
       assert.equal(result.stdout.toString().trim(), process.execPath);
     }
+  });
+
+  test('NS-513: timed Windows lookup rejects commands and skips PATH entries with an implicit drive or directory', async t => {
+    const { cwd } = fixture(t);
+    const env = { SystemRoot: process.env.SystemRoot, Path: dirname(process.execPath) };
+    const run = command => runCli(command, ['--version'], { cwd, env, timeout: 5000, maxBuffer: 1024 });
+    copyFileSync(cli, join(cwd, 'tool.exe'));
+    const relative = await run('.\\tool');
+    assert.equal(relative.status, 0);
+    assert.deepEqual(relative.stdout, execFileSync(cli, ['--version']));
+
+    mockStat(t, () => assert.fail('must not probe a partial Windows path'));
+    for (const name of ['C:node', 'd:bin\\node.exe', 'D:bin/node', '\\bin\\node', '/bin/node.exe']) {
+      await assert.rejects(run(name), { code: 'EINVAL' });
+    }
+    env.Path = 'C:bin;"\\bin";/bin';
+    await assert.rejects(run('node'), { code: 'ENOENT' });
+  });
+
+  test('NS-513: timed Windows lookup cannot probe again or launch once the original deadline expires', async t => {
+    const { cwd } = fixture(t);
+    const env = { SystemRoot: process.env.SystemRoot, Path: [cwd, dirname(process.execPath)].join(delimiter) };
+    const run = command => runCli(command, [], { cwd, env, timeout: 5000, maxBuffer: 1024 });
+    let elapsed = 0, finish;
+    const stat = fs.statSync;
+    const probe = mockStat(t, (file, options) => {
+      elapsed = finish;
+      return stat(file, options);
+    });
+    // Advance in quarter milliseconds to expose deadline rounding.
+    t.mock.method(performance, 'now', () => {
+      const now = elapsed;
+      elapsed += 0.25;
+      return now;
+    });
+    const launch = t.mock.method(ChildProcess.prototype, 'spawn', () => { throw Error('reached spawn'); });
+    for (const [command, ms] of [['node', 5000], [process.execPath, 6000], [join(cwd, 'missing'), 5000]]) {
+      elapsed = 0;
+      finish = ms;
+      probe.resetCalls();
+      await assert.rejects(run(command), { code: 'ETIMEDOUT' });
+      assert.equal(probe.callCount(), 1);
+    }
+
+    // Rounding up the remaining time would give the gate a later deadline.
+    elapsed = 0;
+    finish = 5000;
+    const gate = { cli, cwd, env, scope: ['--staged'], plan: 'plan.json', pin: '0'.repeat(40), timeoutMs: 5000 };
+    await assert.rejects(prove(gate, () => assert.fail('must not measure')), { code: 'ETIMEDOUT' });
+    assert.equal(launch.mock.callCount(), 0);
+    elapsed = 0;
+    finish = 4999;
+    await assert.rejects(run(process.execPath), /reached spawn/);
+    assert.equal(launch.mock.callCount(), 1);
   });
 
   test('NS-513: timed Windows lookup uses the same PATH spelling as the child', async t => {
@@ -596,13 +657,11 @@ if (process.platform === 'win32') {
       [join(denied, 'node.exe'), 'EACCES'], [join(restricted, 'node.exe'), 'EPERM'], [join(broken, 'node.exe'), 'EIO'],
     ]);
     const stat = fs.statSync;
-    const probe = t.mock.method(fs, 'statSync', (file, options) => {
+    mockStat(t, (file, options) => {
       const code = faults.get(file);
       if (code) throw Object.assign(Error(code), { code, path: file });
       return stat(file, options);
     });
-    syncBuiltinESMExports();
-    t.after(() => { probe.mock.restore(); syncBuiltinESMExports(); });
 
     const env = { SystemRoot: process.env.SystemRoot, Path: [denied, restricted, dirname(process.execPath)].join(delimiter) };
     const run = (command = 'node') => runCli(command, ['-p', 'process.execPath'], { cwd, env, timeout: 5000, maxBuffer: 1024 });
