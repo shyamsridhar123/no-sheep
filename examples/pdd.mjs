@@ -1,7 +1,7 @@
 // Optional adapter for a trusted test process, not code to load from a proposed change.
 // No-Sheep selects the blobs and decides the gate. Only the caller knows how to measure them.
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { statSync } from 'node:fs';
+import { readdirSync, readFileSync, readlinkSync, statSync } from 'node:fs';
 import { delimiter, isAbsolute, join, resolve } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { isDeepStrictEqual } from 'node:util';
@@ -22,9 +22,59 @@ function windowsExecutable(cli, cwd, env = process.env) {
   throw Object.assign(Error('Missing executable'), { code: 'ENOENT' });
 }
 
+// Linux keeps orphaned zombies in the group until init or a subreaper
+// collects them. A zombie leader can still have live threads.
+function linuxMember(pid, pgid) {
+  let stat;
+  try { stat = readFileSync(`/proc/${pid}/stat`, 'utf8'); }
+  catch (error) {
+    if (error.code === 'ENOENT' || error.code === 'ESRCH') return;
+    throw error;
+  }
+  // comm can include spaces and ')'. Fields 3, 5 and 20 follow it.
+  const end = stat.lastIndexOf(')');
+  const fields = stat.slice(end + 2).split(' ', 18);
+  if (end < 0 || !stat.startsWith(`${pid} (`) || fields.length !== 18 || !/^\d+$/.test(fields[2])) {
+    throw Error('Invalid process status');
+  }
+  if (Number(fields[2]) !== pgid) return 'other';
+  return fields[0] === 'Z' && fields[17] === '1' ? 'zombie' : 'live';
+}
+
+function groupProbe(pgid) {
+  let worker;
+  return () => {
+    process.kill(-pgid, 0); // ESRCH is the usual fast path on every POSIX host.
+    if (process.platform !== 'linux') return true;
+    try {
+      // Avoid scanning every process on every poll while a worker is busy.
+      if (worker && linuxMember(worker, pgid) === 'live') return true;
+      const pids = new Set(readdirSync('/proc'));
+      let zombie = false;
+      for (const pid of pids) {
+        if (!/^\d+$/.test(pid)) continue;
+        const state = linuxMember(pid, pgid);
+        if (state === 'live') {
+          worker = pid;
+          return true;
+        }
+        if (state === 'zombie') zombie = true;
+        if (state === undefined) pids.delete(pid); // Recheck a vanished PID if it reappears.
+      }
+      if (!zombie || readlinkSync('/proc/self') !== String(process.pid)) return true;
+      const mount = readFileSync('/proc/self/mounts', 'utf8').match(/^\S+ \/proc proc (\S+)/m);
+      if (!mount || mount[1].includes('hidepid=')) return true;
+      // A worker may have forked and exited since we listed the directory.
+      return readdirSync('/proc').some(pid => /^\d+$/.test(pid) && !pids.has(pid));
+    } catch {
+      return true; // Incomplete inspection cannot establish completion.
+    }
+  };
+}
+
 // The leader can exit while a redirected worker is still in its group.
 // Allow the controller to relay SIGTERM to its own gate before escalating.
-async function stopGroup(child, signal) {
+async function stopGroup(child, signal, active) {
   const group = -child.pid;
   try {
     process.kill(group, signal);
@@ -32,7 +82,7 @@ async function stopGroup(child, signal) {
     let forced = signal === 'SIGKILL';
     for (;;) {
       await wait(20);
-      process.kill(group, 0); // ESRCH ends the wait as soon as the group is gone.
+      if (!active()) return;
       const elapsed = Number(process.hrtime.bigint() - start) / 1e6;
       if (!forced && elapsed >= 500) {
         process.kill(group, 'SIGKILL');
@@ -62,6 +112,7 @@ export function runCli(cli, args, { cwd, env, input, timeout, maxBuffer, killSig
           cwd, env, windowsHide: true, argv0: windowsExecutable(cli, cwd, env), stdio: ['pipe', 'pipe', 'pipe', 'pipe'],
         })
       : spawn(cli, args, { cwd, env, detached: true });
+    const active = !win && child.pid && groupProbe(child.pid);
     let failure, cleanup, watchdog;
     const timer = setTimeout(cancel, Math.max(1, Math.ceil(end - performance.now())));
     function stop(error) {
@@ -72,7 +123,7 @@ export function runCli(cli, args, { cwd, env, input, timeout, maxBuffer, killSig
       child.stderr?.destroy();
       if (!child.pid) return;
       if (!win) {
-        cleanup = stopGroup(child, killSignal);
+        cleanup = stopGroup(child, killSignal, active);
         return;
       }
       if (child.exitCode === null && child.signalCode === null) {
@@ -97,9 +148,9 @@ export function runCli(cli, args, { cwd, env, input, timeout, maxBuffer, killSig
     child.once('close', async (status, signal) => {
       // Redirected workers can outlive both the leader and its pipes. Keep the
       // original timer armed until the group exits or cancellation starts.
-      if (!win && child.pid) {
+      if (active) {
         while (!failure && performance.now() < end) {
-          try { process.kill(-child.pid, 0); }
+          try { if (!active()) break; }
           catch (error) {
             if (error.code !== 'ESRCH') stop(error);
             break;

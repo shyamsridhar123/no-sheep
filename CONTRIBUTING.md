@@ -174,6 +174,8 @@ The original deadline covers both the leader and its workers. If the leader exit
 
 On POSIX the watchdog sends `SIGTERM` to the controller's process group. This gives the controller 500 ms to relay cancellation to the separate group for a timed `plan` or `gate`. The adapter sends `SIGKILL` to any remaining group members and checks for group exit for up to two seconds total, including the grace period.
 
+On Linux, a finished worker can remain in the group until its parent collects its exit status. The adapter stops waiting when `/proc` shows only these zombies and no live threads. With restricted or unreadable process information, it keeps waiting for group exit within the same limits. The Linux workflow test uses Python 3 to delay collection of two orphaned workers.
+
 On Windows each timed process starts inside a private Job Object. The launcher returns the leader's status only after the job empties normally. Closing the control pipe cancels the job. The launcher then terminates any remaining processes and checks for zero active processes for up to two seconds. If the launcher stalls during cancellation, the adapter stops it after 2.5 seconds. Closing the last job handle also terminates members. There is no fallback to an uncontained launch.
 
 A forced supervisor exit, failed cleanup or a process that escapes the tree can still leave files or processes behind. Do not reuse an interrupted job.

@@ -569,6 +569,42 @@ for (const stdout of ['inherit', 'ignore']) {
   });
 }
 
+if (process.platform === 'linux') {
+  test('NS-513: wait for live orphans but accept an unreaped zombie group', t => {
+    const { cwd, env, read } = fixture(t);
+    // Adopt both workers and leave them unreaped until the adapter returns,
+    // even on hosts whose init normally collects orphans immediately.
+    const subreaper = `
+import ctypes, os, subprocess, sys
+assert ctypes.CDLL(None).prctl(36, 1, 0, 0, 0) == 0  # PR_SET_CHILD_SUBREAPER
+subprocess.run(sys.argv[1:], check=True)
+for _ in range(2):
+    pid, status = os.waitpid(-1, os.WNOHANG)
+    assert pid > 0 and status == 0`;
+    const leader = `
+import os, time
+for fd in (0, 1, 2):
+    os.close(fd)
+for delay in (0, 0.25):
+    if os.fork() == 0:
+        with open('/proc/self/comm', 'w') as name:
+            name.write('worker ) Z 1 (')
+        time.sleep(delay)
+        if delay:
+            with open('finished', 'w') as marker:
+                marker.write('yes')
+        os._exit(0)
+os._exit(0)`;
+    const driver = `
+      import { runCli } from '${new URL('../examples/pdd.mjs', import.meta.url)}';
+      const result = await runCli('python3', ['-I', '-c', process.argv[1]], { timeout: 3000, maxBuffer: 1024 });
+      if (result.status !== 0) throw Error('leader failed');`;
+    execFileSync('python3', ['-I', '-c', subreaper, process.execPath, '--input-type=module', '-e', driver, leader],
+      { cwd, env, timeout: 10_000 });
+    assert.equal(read('finished').toString(), 'yes');
+  });
+}
+
 test('NS-513: reject a late result even when all workers close before the timer runs', async t => {
   const { cwd, env } = fixture(t);
   const result = runCli(process.execPath, ['-e', 'process.stdout.write("done")'],
