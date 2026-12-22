@@ -57,6 +57,7 @@ export function runCli(cli, args, { cwd, env, input, timeout, maxBuffer, killSig
     child.once('close', (status, signal) => {
       clearTimeout(timer);
       if (failure) reject(failure);
+      else if (performance.now() >= end) reject(expired());
       else resolve({ status, signal, stdout: Buffer.concat(out), stderr: Buffer.concat(err) });
     });
     child.stdin?.on('error', stop).end(input);

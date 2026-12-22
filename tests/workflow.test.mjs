@@ -537,6 +537,14 @@ test('NS-513: inspect the exact request before measuring and the generated proof
   }), { code: 'ETIMEDOUT' });
 });
 
+test('NS-513: reject a late CLI result even if close runs before the timer', async t => {
+  const { cwd, env } = fixture(t);
+  const result = runCli(process.execPath, ['-e', 'process.stdout.write("done")'],
+    { cwd, env, timeout: 5000, maxBuffer: 1024 });
+  t.mock.method(performance, 'now', () => Number.MAX_SAFE_INTEGER);
+  await assert.rejects(result, { code: 'ETIMEDOUT' });
+});
+
 test('NS-513: timed-out plan and gate commands stop the Git processes they started', async t => {
   const { cwd, write } = fixture(t);
   const tools = realpathSync.native(mkdtempSync(join(tmpdir(), 'no-sheep-slow-git-')));
@@ -552,7 +560,11 @@ test('NS-513: timed-out plan and gate commands stop the Git processes they start
       let dir = exe.parent().unwrap();
       let phase = std::env::var("PHASE").unwrap();
       std::fs::write(dir.join(format!("{phase}.started")), b"1").unwrap();
-      std::thread::sleep(std::time::Duration::from_millis(2000));
+      let returned = dir.join(format!("{phase}.returned"));
+      for _ in 0..600 {
+        if returned.exists() { break; }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+      }
       std::fs::write(dir.join(format!("{phase}.survived")), b"1").unwrap();
     }` });
   const plan = '.git/plan.json';
@@ -572,7 +584,11 @@ test('NS-513: timed-out plan and gate commands stop the Git processes they start
     const exit = `require('node:child_process').spawn('git', [], { stdio: ['ignore', 'inherit', 'ignore'] }).unref();`;
     runs.exited = runCli(process.execPath, ['-e', exit], { cwd, env: env('exited'), maxBuffer: 1024, timeout: 1000 });
   }
-  await Promise.all(Object.values(runs).map(run => assert.rejects(run, { code: 'ETIMEDOUT' })));
+  // Windows tree cleanup is synchronous and can delay another phase's timer.
+  await Promise.all(Object.entries(runs).map(async ([phase, run]) => {
+    await assert.rejects(run, { code: 'ETIMEDOUT' });
+    writeFileSync(join(tools, `${phase}.returned`), '1');
+  }));
   await wait(2200);
   for (const phase of Object.keys(runs)) {
     assert.ok(existsSync(join(tools, `${phase}.started`)), phase);

@@ -676,9 +676,10 @@ test('NS-514: the shared deadline and the outer watchdog stop children and remov
     assert.deepEqual(left, ['no-sheep-protected-sibling']);
     for (const file of ['armed', 'started', 'returned']) rmSync(join(dir, file));
   }
-  // Leave about nine seconds across both processes. The controller must exit
-  // with its own timeout, not just disappear when the outer timer fires.
-  await stall(phases([['check', 0], ['confirm', 3]], `${arm('gate')} performance.now = () => 181_000;`), 1);
+  // Advance time after runCli checks the closing child's deadline. Leave about
+  // nine seconds for confirmation so the controller reports its own timeout.
+  await stall(phases([['check', 0], ['confirm', 3]],
+    `${arm('gate')} queueMicrotask(() => { performance.now = () => 181_000; });`), 1);
   // Trigger the watchdog once the worker is ready, without shortening the controller clock.
   const trial = duringTrial(`return spawn(${JSON.stringify(join(dir, git))}, [], opts);`);
   for (const [action, stage] of [['confirm', 'gate'], ['check', 'selection'], ['check', 'trial']]) {
@@ -707,9 +708,10 @@ test('NS-514: the shared deadline and the outer watchdog stop children and remov
 });
 
 test('NS-514: do not start confirmation with only cleanup time left', t => {
-  const { supervise } = fixture(t);
-  const late = phases([['check', 0]], 'performance.now = () => 189_000;');
+  const { supervise, completions } = fixture(t);
+  const late = phases([['check', 0]], 'queueMicrotask(() => { performance.now = () => 189_000; });');
   assert.deepEqual(supervise('owner', late), { code: 'timeout' });
+  assert.equal(completions().length, 1);
 });
 
 test('NS-514: mandatory review must match through the final confirmation sample', t => {
