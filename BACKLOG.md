@@ -638,7 +638,7 @@ Checks here record local implementation, not sign-off. See [how to rehearse the 
 - [ ] The maintainer authorized one fresh [NS-516](#ns-516) attempt. Obtain a new independent owner freeze before running it. The previous Verus attempt stopped before verifying the production function; status remains **unproven**. Follow [ADR-006](docs/adr/006-verus-assess.md) without substituting a copy, weakening the contract or assuming valid evidence.
 - [ ] Check both directions of the assessment contract, preservation of earlier blockers and all mutation controls. Include valid zero-probe evidence and a missing observation that returns success but adds a blocker. Require independent review of the pinned source, assumptions and verifier results.
 
-**Limit:** This concerns the gate’s treatment of supplied measurements. It proves neither that they are genuine nor that a developer’s patch is better. It does not activate [NS-515](#ns-515).
+**Limit:** The [source audit](docs/release/0.2.0-quality.md#source-audit-of-the-gate) traces both directions of the check and preservation of earlier blockers. It cannot establish measurement origin, replace independent Verus replay or activate [NS-515](#ns-515).
 
 <a id="ns-703"></a>
 
@@ -651,7 +651,7 @@ Checks here record local implementation, not sign-off. See [how to rehearse the 
 - [ ] Prove a reusable rule for one class of simplification and check its preconditions at the real call site. For example, reusing a pure, deterministic traversal of unchanged input must preserve results and failures while reducing element visits from 2n to n. Include n = 0 (tie), n > 0 (strict gain) and a stateful traversal where reuse is unsound.
 - [ ] Have an independent reviewer reproduce each result from pinned inputs. Change the implementation, invalidate stale evidence and require a relevant mutant to fail at the intended obligation. Reject unchecked bodies, new axioms and proof gaps. A checked counterexample refutes the claim; a timeout, unsupported construct or missing result leaves it **unproven**.
 
-**Evidence:** Keep private, replayable records of revisions, recommendation, contract, verifier and options, proof artifacts, witnesses, mutation results, review and effort. State the exact property proved, never global minimality or universal benefit.
+**Evidence:** The [scanner comparison](docs/release/0.2.0-quality.md#where-the-scanner-saves-work) accounts for early failures, dotted calls and the bare target at the actual caller. This retrospective analysis leaves both prospective comparisons open. Keep private, replayable records of revisions, recommendation, contract, verifier and options, proof artifacts, witnesses, mutation results, review and effort. State the exact property proved, never global minimality or universal benefit.
 
 <a id="ns-704"></a>
 
