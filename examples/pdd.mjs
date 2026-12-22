@@ -44,10 +44,17 @@ function windowsExecutable(cli, cwd, env = process.env) {
     }
     dirs = pathKey === undefined ? [] : windowsPathDirs(env[pathKey] ?? '');
   }
+  let denied;
   for (const dir of dirs) {
     const file = resolve(dir, name);
-    if (statSync(file, { throwIfNoEntry: false })?.isFile()) return file;
+    try {
+      if (statSync(file, { throwIfNoEntry: false })?.isFile()) return file;
+    } catch (error) {
+      if (error.code !== 'EACCES' && error.code !== 'EPERM') throw error;
+      denied ??= error;
+    }
   }
+  if (denied) throw denied;
   throw Object.assign(Error('Missing executable'), { code: 'ENOENT' });
 }
 

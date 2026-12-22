@@ -5,7 +5,8 @@ import { pairedResults } from '../examples/paired-results.mjs';
 import assert from 'node:assert/strict';
 import { ChildProcess, execFileSync, spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import fs, { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
@@ -586,6 +587,33 @@ if (process.platform === 'win32') {
     for (const PATH of [cwd, '', undefined]) {
       await assert.rejects(run({ Path: nodeDir, PATH }), { code: 'ENOENT' });
     }
+  });
+
+  test('NS-513: timed Windows lookup continues past access denials only', async t => {
+    const { cwd } = fixture(t);
+    const denied = join(cwd, 'denied'), restricted = join(cwd, 'restricted'), broken = join(cwd, 'broken');
+    const faults = new Map([
+      [join(denied, 'node.exe'), 'EACCES'], [join(restricted, 'node.exe'), 'EPERM'], [join(broken, 'node.exe'), 'EIO'],
+    ]);
+    const stat = fs.statSync;
+    const probe = t.mock.method(fs, 'statSync', (file, options) => {
+      const code = faults.get(file);
+      if (code) throw Object.assign(Error(code), { code, path: file });
+      return stat(file, options);
+    });
+    syncBuiltinESMExports();
+    t.after(() => { probe.mock.restore(); syncBuiltinESMExports(); });
+
+    const env = { SystemRoot: process.env.SystemRoot, Path: [denied, restricted, dirname(process.execPath)].join(delimiter) };
+    const run = (command = 'node') => runCli(command, ['-p', 'process.execPath'], { cwd, env, timeout: 5000, maxBuffer: 1024 });
+    const result = await run();
+    assert.equal(result.status, 0);
+    assert.equal(result.stdout.toString().trim(), process.execPath);
+    await assert.rejects(run(join(restricted, 'node.exe')), { code: 'EPERM' });
+    env.Path = [broken, dirname(process.execPath)].join(delimiter);
+    await assert.rejects(run(), { code: 'EIO' });
+    env.Path = [denied, restricted, join(cwd, 'missing')].join(delimiter);
+    await assert.rejects(run(), { code: 'EACCES', path: join(denied, 'node.exe') });
   });
 
   test('NS-513: timed Windows lookup skips an extensionless shell shim', async t => {
