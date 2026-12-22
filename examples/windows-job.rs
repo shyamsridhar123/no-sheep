@@ -6,11 +6,27 @@ fn main() {
 
 #[cfg(windows)]
 fn main() {
-    std::process::exit(run().unwrap_or(125));
+    use std::io::Write;
+
+    let mut stage = "target validation";
+    let status = run(&mut stage).unwrap_or_else(|error| {
+        // Never echo paths, arguments or arbitrary error text. Cancellation may
+        // have closed stderr, and a real child can also exit with status 125.
+        let detail = error
+            .raw_os_error()
+            .map(|code| format!(" (OS error {code})"))
+            .unwrap_or_default();
+        let _ = writeln!(
+            std::io::stderr(),
+            "Windows job launcher failed during {stage}{detail}"
+        );
+        125
+    });
+    std::process::exit(status);
 }
 
 #[cfg(windows)]
-fn run() -> std::io::Result<i32> {
+fn run(stage: &mut &'static str) -> std::io::Result<i32> {
     use std::io::{Error, Result};
     use std::os::windows::ffi::OsStrExt;
     use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
@@ -49,6 +65,7 @@ fn run() -> std::io::Result<i32> {
         return Err(Error::other("invalid job target"));
     }
     let exe: Vec<_> = target.as_os_str().encode_wide().chain([0]).collect();
+    *stage = "control pipe setup";
     // SAFETY: fd 3 belongs to the adapter, and the system command line is
     // NUL-terminated. CreateProcessW requires a private writable copy.
     let (control, mut command) = unsafe {
@@ -64,6 +81,7 @@ fn run() -> std::io::Result<i32> {
         )
     };
 
+    *stage = "job setup";
     // SAFETY: this unnamed job has a single non-inheritable owner. All buffers
     // and the job handle live through CreateProcessW. Assignment is atomic, so
     // no user instruction runs outside the job, even on a very fast exit.
@@ -109,6 +127,7 @@ fn run() -> std::io::Result<i32> {
             null(),
         ))
         .and_then(|_| {
+            *stage = "process creation";
             check(CreateProcessW(
                 exe.as_ptr(),
                 command.as_mut_ptr(),
@@ -128,6 +147,7 @@ fn run() -> std::io::Result<i32> {
         (job, OwnedHandle::from_raw_handle(info.hProcess))
     };
 
+    *stage = "process wait";
     // SAFETY: the process and job handles are owned until cleanup finishes.
     // A closed control pipe also covers an interrupted parent.
     unsafe {
@@ -143,6 +163,7 @@ fn run() -> std::io::Result<i32> {
                 _ => return Err(Error::last_os_error()),
             }
         }
+        *stage = "job cleanup";
         let handle = job.as_raw_handle();
         // The leader's exit code is provisional while workers can still write
         // to inherited pipes. Node keeps the original deadline on the control pipe.

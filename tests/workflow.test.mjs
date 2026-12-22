@@ -717,6 +717,26 @@ if (process.platform === 'win32') {
     }
   });
 
+  test('NS-513: Windows launcher diagnostics distinguish launch failures from child exit 125', async t => {
+    const { cwd, env, write } = fixture(t);
+    const options = { cwd, env, timeout: 5000, maxBuffer: 1024 };
+    write('PRIVATE-invalid.exe', 'not a Windows executable');
+    const invalid = join(cwd, 'PRIVATE-invalid.exe');
+    const result = await runCli(invalid, ['PRIVATE-argument'], options);
+    assert.equal(result.status, 125);
+    assert.equal(result.stdout.length, 0);
+    assert.match(result.stderr.toString(), /^Windows job launcher failed during process creation \(OS error \d+\)\r?\n$/);
+    const gate = { cli: invalid, cwd, env, scope: ['--staged'], plan: 'PRIVATE-plan', pin: '0'.repeat(40), timeoutMs: 5000 };
+    await assert.rejects(prove(gate, () => assert.fail('must not measure')), { message: result.stderr.toString() });
+
+    const refused = await runCli(launcher, [], options);
+    assert.equal(refused.status, 125);
+    assert.equal(refused.stderr.toString().trim(), 'Windows job launcher failed during target validation');
+    const child = await runCli(process.execPath, ['-e', 'process.exit(125)'], options);
+    assert.equal(child.status, 125);
+    assert.equal(child.stderr.length, 0);
+  });
+
   test('NS-513: abrupt Windows launcher exit stops a detached worker', async t => {
     const { cwd } = fixture(t);
     // The worker keeps stdout open. A survivor writes again before the pipe closes.
