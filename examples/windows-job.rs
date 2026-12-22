@@ -40,7 +40,12 @@ fn run() -> std::io::Result<i32> {
     // Node supplies the real executable as argv[0]. Preserve its quoting, stdin,
     // stdout and stderr. Only the launcher gets the cancellation pipe on fd 3.
     let target = std::path::PathBuf::from(std::env::args_os().next().unwrap());
-    if !target.is_absolute() || target.canonicalize()? == std::env::current_exe()?.canonicalize()? {
+    if !target.is_absolute()
+        || !target
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("exe"))
+        || target.canonicalize()? == std::env::current_exe()?.canonicalize()?
+    {
         return Err(Error::other("invalid job target"));
     }
     let exe: Vec<_> = target.as_os_str().encode_wide().chain([0]).collect();

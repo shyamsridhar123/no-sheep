@@ -3,7 +3,8 @@ import test from 'node:test';
 import { prove, runCli } from '../examples/pdd.mjs';
 import { pairedResults } from '../examples/paired-results.mjs';
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { ChildProcess, execFileSync, spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
@@ -565,6 +566,32 @@ if (process.platform === 'win32') {
     copyFileSync(cli, join(tools, 'no-sheep.exe'));
     env.Path = tools;
     assert.deepEqual(await run(), expected);
+  });
+
+  test('NS-513: timed Windows calls reject other extensions before spawning', async t => {
+    const { cwd, write } = fixture(t);
+    const env = { SystemRoot: process.env.SystemRoot, Path: cwd };
+    t.mock.method(ChildProcess.prototype, 'spawn', () => assert.fail('must not start the launcher'));
+    for (const name of ['tool.bat', 'tool.CmD', 'tool.com', 'tool.ps1']) {
+      write(name, '');
+      write(name + '.exe', '');
+      for (const target of [name, join(cwd, name)]) {
+        await assert.rejects(runCli(target, [], { cwd, env, timeout: 5000, maxBuffer: 1024 }), { code: 'EINVAL' });
+      }
+    }
+  });
+
+  test('NS-513: the Windows launcher independently requires an exe target', async t => {
+    const { cwd } = fixture(t);
+    const launcher = join(import.meta.dirname, '../target/windows-job.exe');
+    for (const [name, status] of [['trusted.ExE', 0], ['trusted.bin', 125]]) {
+      const target = join(cwd, name);
+      copyFileSync(cli, target);
+      const child = spawn(launcher, ['--version'], {
+        cwd, argv0: target, windowsHide: true, timeout: 5000, stdio: ['pipe', 'pipe', 'pipe', 'pipe'],
+      });
+      assert.deepEqual(await once(child, 'close'), [status, null]);
+    }
   });
 }
 

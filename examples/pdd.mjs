@@ -12,14 +12,17 @@ const expired = () => Object.assign(Error('PDD proof timed out'), { code: 'ETIME
 // The Windows launcher needs an explicit application path. Never search a
 // proposal's working directory for a bare command name.
 function windowsExecutable(cli, cwd, env = process.env) {
+  // Batch files can turn literal arguments into shell commands.
+  const extension = extname(cli);
+  if (extension && extension.toLowerCase() !== '.exe') {
+    throw Object.assign(Error('Timed Windows commands require an .exe target'), { code: 'EINVAL' });
+  }
+  const name = extension ? cli : cli + '.exe';
   const path = Object.keys(env).find(key => key.toUpperCase() === 'PATH');
   const dirs = /[\\/]/.test(cli) ? [cwd ?? '.'] : (env[path] ?? '').split(delimiter).filter(isAbsolute);
-  // An extensionless shell shim can sit beside the native executable or earlier on PATH.
-  const hasExtension = extname(cli) !== '';
   for (const dir of dirs) {
-    const file = resolve(dir, cli);
-    if (hasExtension && statSync(file, { throwIfNoEntry: false })?.isFile()) return file;
-    if (!/\.exe$/i.test(file) && statSync(file + '.exe', { throwIfNoEntry: false })?.isFile()) return file + '.exe';
+    const file = resolve(dir, name);
+    if (statSync(file, { throwIfNoEntry: false })?.isFile()) return file;
   }
   throw Object.assign(Error('Missing executable'), { code: 'ENOENT' });
 }
