@@ -1,5 +1,5 @@
 import { checkoutRoot, clean } from './checkout.mjs';
-import { isMain } from './entry.mjs';
+import { inCI, isMain } from './entry.mjs';
 import { brief, catalog, guide, portable } from './portable-files.mjs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -112,7 +112,7 @@ function build(root, pkg) {
 export function binaryDigest(root, { host, version }, cert, env = process.env, invoke = run) {
   const path = join(root, binary);
   if (cert !== undefined) {
-    if (['CI', 'GITHUB_ACTIONS', 'GITHUB_SHA', 'TF_BUILD', 'JENKINS_URL', 'GITLAB_CI', 'BUILDKITE', 'CIRCLECI'].some(key => key in env)) {
+    if (inCI(env)) {
       throw Error('Signing is local to the release owner, never CI');
     }
     if (host !== 'aarch64-apple-darwin' || !/^\d+\.\d+\.\d+$/.test(version)) {

@@ -18,6 +18,7 @@ const target = process.env.NO_SHEEP_VERIFY === '1'
 const binary = process.platform === 'win32' ? 'no-sheep.exe' : 'no-sheep';
 const cliSource = join(import.meta.dirname, '../target', target, 'release', binary);
 const compatible = { field: 'caption', keepV1: true };
+const ciMarkers = ['CI', 'GITHUB_ACTIONS', 'GITHUB_SHA', 'TF_BUILD', 'JENKINS_URL', 'GITLAB_CI', 'BUILDKITE', 'CIRCLECI'];
 
 // The same standalone reader measures both runs. Only the field mapping comes from Git.
 function measure(files) {
@@ -36,7 +37,8 @@ function baseline(t, { field = 'label', requireReview } = {}) {
   const repo = join(dir, 'repo'), owner = join(dir, 'owner');
   mkdirSync(repo);
   mkdirSync(owner, { mode: 0o700 });
-  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^(?:GIT_|GITHUB_|CI$)/i.test(key)));
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
+    !/^(?:GIT_|GITHUB_)/i.test(key) && !ciMarkers.includes(key.toUpperCase())));
   Object.assign(env, { GIT_CONFIG_NOSYSTEM: '1', GIT_ATTR_NOSYSTEM: '1',
     GIT_CONFIG_GLOBAL: join(dir, 'no-config'), GIT_ALLOW_PROTOCOL: '' });
   const git = (...args) => execFileSync('git', args, { cwd: repo, env, encoding: 'utf8', stdio: 'pipe' }).trim();
@@ -537,11 +539,17 @@ test('NS-513: the author cannot supply measurements or enable the controller in 
   const args = [owner, pin, base, head, randomBytes(16).toString('hex')];
   assert.equal(run('check', [...args, '--proof', 'proof.json'], 'owner').code, 'usage');
   assert.equal(job().check('author').code, 'regression');
-  for (const marker of ['CI', 'GITHUB_ACTIONS']) {
-    env[marker] = 'true';
-    assert.equal(run('check', args, 'owner').code, 'local_only');
+  const active = join(owner, 'active-attempt');
+  const previous = readFileSync(active);
+  for (const marker of ciMarkers) {
+    env[marker] = '';
+    assert.equal(run('freeze', [owner, 'refs/heads/main'], 'owner').code, 'local_only', marker);
+    assert.equal(run('check', args, 'owner').code, 'local_only', marker);
+    assert.equal(run('confirm', args, 'owner').code, 'local_only', marker);
     delete env[marker];
   }
+  assert.deepEqual(readFileSync(active), previous);
+  assert.ok(!existsSync(join(owner, args.at(-1) + '.job')));
 });
 
 test('NS-513: a required comment needs a contextual keep and a measured alternative', t => {

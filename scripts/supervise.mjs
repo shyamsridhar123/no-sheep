@@ -2,7 +2,7 @@
 import { randomBytes } from 'node:crypto';
 import { linkSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
-import { isMain } from './entry.mjs';
+import { inCI, isMain } from './entry.mjs';
 import {
   blocked, execute, frozenInputs, hostMs, installation, isObligation, read, receiptSize, remaining, verifyAttempt,
 } from './protect.mjs';
@@ -50,7 +50,7 @@ export function completed(file) {
 }
 
 async function supervise([dir, store, pin, base, head, ...extra]) {
-  if ('CI' in process.env || 'GITHUB_ACTIONS' in process.env) return blocked('local_only');
+  if (inCI()) return blocked('local_only');
   if (!dir || !store || !head || extra.length || !/^[a-f0-9]{64}$/.test(pin)) return blocked('usage');
   const deadline = performance.now() + 190_000;
   const installed = installation(dir, store);

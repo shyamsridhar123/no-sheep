@@ -1,5 +1,11 @@
 import { existsSync, realpathSync } from 'node:fs';
 
+// Local-only operations refuse even empty markers. Absence cannot prove isolation.
+export function inCI(env = process.env) {
+  return ['CI', 'GITHUB_ACTIONS', 'GITHUB_SHA', 'TF_BUILD', 'JENKINS_URL', 'GITLAB_CI', 'BUILDKITE', 'CIRCLECI']
+    .some(key => key in env);
+}
+
 // Node 24.0–24.1 lack import.meta.main. By default Node resolves symlinks in
 // import.meta.filename but leaves the launch path in argv.
 export function isMain({ main, filename }) {

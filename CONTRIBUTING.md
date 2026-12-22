@@ -178,6 +178,8 @@ The runner requires the frozen base to be an ancestor of the local head. It cann
 
 **Not active.** [ADR-004](docs/adr/004-protected-pdd-enforcement.md) approves the design and local rehearsal only. The repository owner must separately authorize hosted execution and any branch settings changes. The existing advisory PR job is not a proof publisher.
 
+The local controller and supervisor refuse the [same CI markers as signing](scripts/entry.mjs), even when a variable is empty. A refusal stops before the controller reads owner inputs or registers an attempt. Missing markers cannot establish who controls a machine. Use the disposable [controller](tests/protect.test.mjs) and [supervisor](tests/supervise.test.mjs) tests to check this boundary. A controller upgrade requires a fresh owner freeze.
+
 First identify the independent reviewer and the owner-controlled runner and publisher. Record prior settings and a rollback owner privately. After authorization, demonstrate the following on an isolated test branch, checking actual merge eligibility without merging. Keep raw evidence private.
 
 | Change one input at a time | Required result |

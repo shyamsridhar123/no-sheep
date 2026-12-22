@@ -77,7 +77,7 @@ test('NS-514: distinguish commands from imports even without import.meta.main', 
 
 test('NS-514: CI markers and extra arguments cannot start a local scheduler', () => {
   const script = join(import.meta.dirname, '../scripts/supervise.mjs');
-  for (const marker of ['CI', 'GITHUB_ACTIONS', null]) {
+  for (const marker of ['CI', 'GITHUB_ACTIONS', 'GITHUB_SHA', 'TF_BUILD', 'JENKINS_URL', 'GITLAB_CI', 'BUILDKITE', 'CIRCLECI', null]) {
     const env = { PATH: process.env.PATH };
     if (marker) env[marker] = '1';
     const result = spawnSync(process.execPath, [script, ...Array(marker ? 5 : 6).fill('PRIVATE')], { env, encoding: 'utf8' });

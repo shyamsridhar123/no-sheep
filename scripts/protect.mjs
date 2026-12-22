@@ -5,7 +5,7 @@ import { lstatSync, readFileSync, realpathSync, renameSync, writeFileSync } from
 import { tmpdir } from 'node:os';
 import { isAbsolute, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isMain } from './entry.mjs';
+import { inCI, isMain } from './entry.mjs';
 
 const binary = process.platform === 'win32' ? 'no-sheep.exe' : 'no-sheep';
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -225,7 +225,7 @@ export function verifyAttempt({ owner, unchanged }, { job, pin, base, head, bind
 
 async function main([op, dir, store, refOrPin, base, head, job, ...extra]) {
   const freeze = op === 'freeze';
-  requireThat(!('CI' in process.env || 'GITHUB_ACTIONS' in process.env), 'local_only');
+  requireThat(!inCI(), 'local_only');
   requireThat(dir && store && refOrPin && (freeze ? base === undefined :
     (op === 'check' || op === 'confirm') && !extra.length && /^[a-f0-9]{64}$/.test(refOrPin) &&
     base && head && /^[a-f0-9]{32}$/.test(job)), 'usage');
