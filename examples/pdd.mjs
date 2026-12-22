@@ -2,7 +2,7 @@
 // No-Sheep selects the blobs and decides the gate. Only the caller knows how to measure them.
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync, readlinkSync, statSync } from 'node:fs';
-import { delimiter, isAbsolute, join, resolve } from 'node:path';
+import { delimiter, extname, isAbsolute, join, resolve } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { isDeepStrictEqual } from 'node:util';
 
@@ -14,9 +14,11 @@ const expired = () => Object.assign(Error('PDD proof timed out'), { code: 'ETIME
 function windowsExecutable(cli, cwd, env = process.env) {
   const path = Object.keys(env).find(key => key.toUpperCase() === 'PATH');
   const dirs = /[\\/]/.test(cli) ? [cwd ?? '.'] : (env[path] ?? '').split(delimiter).filter(isAbsolute);
+  // An extensionless shell shim can sit beside the native executable or earlier on PATH.
+  const hasExtension = extname(cli) !== '';
   for (const dir of dirs) {
     const file = resolve(dir, cli);
-    if (statSync(file, { throwIfNoEntry: false })?.isFile()) return file;
+    if (hasExtension && statSync(file, { throwIfNoEntry: false })?.isFile()) return file;
     if (!/\.exe$/i.test(file) && statSync(file + '.exe', { throwIfNoEntry: false })?.isFile()) return file + '.exe';
   }
   throw Object.assign(Error('Missing executable'), { code: 'ENOENT' });

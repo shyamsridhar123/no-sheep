@@ -4,7 +4,7 @@ import { prove, runCli } from '../examples/pdd.mjs';
 import { pairedResults } from '../examples/paired-results.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
@@ -548,6 +548,23 @@ if (process.platform === 'win32') {
     const result = await run();
     assert.equal(result.status, 0);
     assert.equal(result.stdout.toString().trim(), process.execPath);
+  });
+
+  test('NS-513: timed Windows lookup skips an extensionless shell shim', async t => {
+    const { cwd } = fixture(t);
+    const tools = mkdtempSync(join(tmpdir(), 'no-sheep-shim-'));
+    t.after(() => rmSync(tools, { recursive: true, force: true, maxRetries: 3 }));
+    const env = { SystemRoot: process.env.SystemRoot, Path: tools };
+    const run = () => runCli('no-sheep', ['--version'], { cwd, env, timeout: 5000, maxBuffer: 1024 });
+    writeFileSync(join(tools, 'no-sheep'), '#!/bin/sh\nexit 1\n');
+    await assert.rejects(run(), { code: 'ENOENT' });
+
+    const expected = { status: 0, signal: null, stdout: execFileSync(cli, ['--version']), stderr: Buffer.alloc(0) };
+    env.Path = [tools, dirname(cli)].join(delimiter);
+    assert.deepEqual(await run(), expected);
+    copyFileSync(cli, join(tools, 'no-sheep.exe'));
+    env.Path = tools;
+    assert.deepEqual(await run(), expected);
   });
 }
 
