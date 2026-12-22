@@ -539,6 +539,8 @@ test('NS-513: inspect the exact request before measuring and the generated proof
 });
 
 if (process.platform === 'win32') {
+  const launcher = join(import.meta.dirname, '../target/windows-job.exe');
+
   test('NS-513: timed bare commands ignore empty and relative Windows PATH entries', async t => {
     const { cwd, write } = fixture(t);
     write('node.exe', 'working directory decoy');
@@ -583,7 +585,6 @@ if (process.platform === 'win32') {
 
   test('NS-513: the Windows launcher independently requires an exe target', async t => {
     const { cwd } = fixture(t);
-    const launcher = join(import.meta.dirname, '../target/windows-job.exe');
     for (const [name, status] of [['trusted.ExE', 0], ['trusted.bin', 125]]) {
       const target = join(cwd, name);
       copyFileSync(cli, target);
@@ -592,6 +593,24 @@ if (process.platform === 'win32') {
       });
       assert.deepEqual(await once(child, 'close'), [status, null]);
     }
+  });
+
+  test('NS-513: abrupt Windows launcher exit stops a detached worker', async t => {
+    const { cwd } = fixture(t);
+    // The worker keeps stdout open. A survivor writes again before the pipe closes.
+    const worker = "process.stdout.write('ready'); setTimeout(() => process.stdout.write('survived'), 1500);";
+    const leader = `require('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(worker)}],
+      { detached: true, windowsHide: true, stdio: ['ignore', 'inherit', 'ignore'] }).unref();`;
+    const child = spawn(launcher, ['-e', leader], {
+      cwd, argv0: process.execPath, windowsHide: true, timeout: 5000, stdio: ['pipe', 'pipe', 'pipe', 'pipe'],
+    });
+    let output = '';
+    child.stdout.on('data', chunk => {
+      output += chunk;
+      if (output === 'ready') child.kill('SIGKILL');
+    });
+    assert.deepEqual(await once(child, 'close'), [null, 'SIGKILL']);
+    assert.equal(output, 'ready');
   });
 }
 
