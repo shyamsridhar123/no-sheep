@@ -255,6 +255,12 @@ For the local walkthrough only. Use the [homepage title and description](src/con
 
 Show a new reader the preview without coaching. Record starts, first useful decisions with a caller check, elapsed time and blockers, not private diffs. Keep this separate from the pilot. Remove claims about savings or effectiveness unless they cite [reviewed decisions](BACKLOG.md#ns-302), denominators and limitations. Agent timings are not human time saved.
 
+**[First decision · NS-705](BACKLOG.md#ns-705).** Start the clock when the preview appears. To distinguish applying the idea from reading the answer off the image, give the reader this follow-up without hints.
+
+> A store must record a history entry every time a shopper opens a product. Switching currency redraws the price. You asked an agent to format the price. It added both the formatter and `remember(product.id)` inside `renderPrice`. What would you keep or change? How would you check that in the store, and what would you expect?
+
+Record the first answer and its elapsed time when both the decision and check are supplied. Afterward, check whether the reader kept the formatting, preserved history for each open and ruled out extra entries on currency changes. Retain incomplete starts, incorrect answers, interruptions and blockers privately. Record elapsed time even beyond five minutes and flag any coaching. A missing or incorrect check leaves time to a useful decision unknown.
+
 ### GitHub Pages · NS-605
 
 Rehearse the project path in a separate PowerShell session. This builds into `dist-pages/` and tests locally, without touching the root preview or contacting a published site.
