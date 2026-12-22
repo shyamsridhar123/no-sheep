@@ -73,6 +73,30 @@ test('NS-704: report observed failures first and preserve each arm’s status on
   assert.deepEqual(pairs[2].guided.verdicts, ['missed', 'met']);
 });
 
+test('NS-704: missing tasks and one-sided submissions keep both arms readable', () => {
+  const { plan, rows } = pairedFixture();
+  rows[1].ordinary = null;
+  rows[1].guided.regression = true;
+  delete rows[2].guided;
+  const { pairs, problems, counts } = pairedResults(plan, rows.slice(1));
+  const missing = {
+    complete: null, checksPassed: null, regression: null, unresolvedHarm: null, blinded: null,
+    setupSeconds: null, elapsedSeconds: null, pddSeconds: null, reviewSeconds: [], verdicts: [],
+  };
+  assert.deepEqual(pairs[0].ordinary, missing);
+  assert.deepEqual(pairs[0].guided, missing);
+  assert.deepEqual(pairs[1].ordinary, missing);
+  assert.equal(pairs[1].guided.regression, true);
+  assert.equal(pairs[2].ordinary.regression, false);
+  assert.deepEqual(pairs[2].guided, missing);
+  assert.deepEqual(counts, { win: 0, tie: 3, loss: 0, unknown: 3 });
+  assert.deepEqual(problems.map(p => [p.task, p.arm, p.reason]), [
+    ['b', 'guided', 'regression'],
+    ['a', 'ordinary', 'missing submission'], ['a', 'guided', 'missing submission'],
+    ['b', 'ordinary', 'missing submission'], ['c', 'guided', 'missing submission'],
+  ]);
+});
+
 test('NS-704: six synthetic pairs keep failures, dissent and missing measurements in the denominator', () => {
   const { plan, rows } = pairedFixture();
   const full = pairedResults(plan, rows);

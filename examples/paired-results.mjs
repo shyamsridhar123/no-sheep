@@ -55,7 +55,10 @@ export function pairedResults(plan, rows) {
     }
     if (!record) {
       unknown('missing submission');
-      return null;
+      return {
+        complete: null, checksPassed: null, regression: null, unresolvedHarm: null, blinded: null,
+        setupSeconds: null, elapsedSeconds: null, pddSeconds: null, reviewSeconds: [], verdicts: [],
+      };
     }
     if (!id(record.packet) || packets.has(record.packet)) throw Error('Missing or repeated packet ID');
     packets.add(record.packet);
