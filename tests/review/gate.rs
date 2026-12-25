@@ -384,6 +384,7 @@ fn base_and_event_share_the_pinned_selection_but_not_a_changed_base_tip() {
 fn gate_requires_one_plan_pin_and_scope_and_never_starts_a_client() {
     let repo = Repo::empty();
     for args in [
+        &["plan"][..],
         &["gate", "--staged"][..],
         &["review", "--staged", "--plan", PLAN],
         &["review", "--base", "main", "--proof", PROOF],

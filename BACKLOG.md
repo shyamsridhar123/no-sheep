@@ -184,7 +184,7 @@ At `22c086b` the operator had to carry job identity, process status and completi
 
 **Unproven · December 18, 2026.** The owner-authorized feasibility run superseded the dependency preflight. The pinned verifier stopped on an internal error involving generated deserialization code before checking the unchanged `assess` at `e64774d`. This is neither a counterexample nor evidence of unsupported Rust. No proof, mutation results or independent verdict. See [NS-702](#ns-702) for the separately authorized follow-up.
 
-- [ ] Have the owner pin the [NS-512](#ns-512) revision, independent contract, trusted tools, assumptions, controls and attempt limits. Check whether Verus can analyze the actual `assess` body in [src/gate.rs](src/gate.rs#L254-L318) without executing target code. Stop as unsupported rather than proving a copy.
+- [ ] Have the owner pin the [NS-512](#ns-512) revision, independent contract, trusted tools, assumptions, controls and attempt limits. Check whether Verus can analyze the actual `assess` body in [src/gate.rs](src/gate.rs) without executing target code. Stop as unsupported rather than proving a copy.
 - [ ] With explicit opt-in outside CI, have AI generate proof annotations and lemmas only. Have the owner run pinned Verus locally in a disposable repository. Retain private, revision-bound results for independent review.
 - [ ] Check both directions of the contract and challenge it with the [mutation controls](docs/adr/006-verus-assess.md#verification). Report unproved obligations and effort separately. Leave the CLI, measurement gate and protected runner unchanged.
 
@@ -739,8 +739,10 @@ Checks here record local implementation, not sign-off. See [how to rehearse the 
 
 ### NS-711 · P1 · Make a PDD plan practical to author
 
-- [ ] After NS-701 and NS-709, guide an owner from intent to a [pinned plan](#ns-512): baseline, expected result, preserved behavior, counterexample and smaller variants. Keep plan ownership and trusted measurements separate from the patch author.
-- [ ] Demonstrate a necessary edit, a redundant edit and a regression. Distinguish a satisfied measurement plan from a machine-checked theorem, global minimality or permission to merge.
+- [x] After NS-701 and NS-709, guide an owner from intent to a [pinned plan](#ns-512): baseline, expected result, preserved behavior, counterexample and smaller variants. Keep plan ownership and trusted measurements separate from the patch author.
+- [x] Demonstrate a necessary edit, a redundant edit and a regression. Distinguish a satisfied measurement plan from a machine-checked theorem, global minimality or permission to merge.
+
+**Evidence:** [Bare `plan`](CONTRIBUTING.md#pdd-gate) prompts in a terminal and emits validated draft JSON for the owner to inspect and pin separately. [Draft tests](src/gate.rs) cover exact empty, whitespace and Unicode observations, CRLF, incomplete answers, invalid contracts and both 1 MiB boundaries. In a Windows terminal, a redirected draft produced the same pin with the previous and current CLI. A disposable data-only fixture accepted the necessary change, blocked an unused setting as `unjustified` and blocked lost history as `regression`, preserving the plan and index. Changing HEAD during the prompts emitted no draft. The existing `plan <file>` and gate contracts are unchanged.
 
 <a id="ns-712"></a>
 

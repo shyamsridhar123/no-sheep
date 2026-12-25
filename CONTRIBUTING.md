@@ -56,7 +56,11 @@ The CLI reads the result before rebuilding the packet, binding the response to s
 
 `review` prepares evidence. **`gate` decides whether the selected change satisfies a previously pinned, measurable contract.** These are different questions. The gate is read-only and model-free. It never runs target code, accepts a test command, edits a file or installs a hook. [ADR-004](docs/adr/004-protected-pdd-enforcement.md) defines a separate protected runner. Validate it in disposable repositories first; hosted execution and branch settings need separate authorization.
 
-**1. Pin the requirement before implementation.** The owner supplies a UTF-8 JSON plan. This example matches the [order fixture](tests/workflow.test.mjs):
+**1. Pin the requirement before implementation.** The owner supplies a UTF-8 JSON plan. To draft it with the development CLI, run bare `no-sheep plan` in a terminal before staging. It displays the baseline commit and asks for intent, a tracked precedent, justified file paths, named observations and an explicit contextual-review requirement. Include at least one result to improve and one to preserve. Enter exact single-line values; an empty line is a valid observation. An optional counterexample names another predicted wrong value from a smaller variant.
+
+The completed JSON goes to stdout and prompts go to stderr, so stdout can be redirected to a fresh owner-controlled file. The CLI creates no file. EOF, invalid answers, an invalid plan, a missing precedent or a changed baseline emits no draft. Noninteractive input and CI do not prompt; use an existing file with `no-sheep plan <plan.json>`. Both answers and emitted JSON are bounded to 1 MiB. For multiline observations, edit the JSON as UTF-8 before pinning. The owner must inspect the draft and obtain baseline observations independently; drafting neither measures behavior nor establishes ownership.
+
+This example matches the [order fixture](tests/workflow.test.mjs):
 
 ```json
 {
@@ -93,6 +97,14 @@ if (report.status !== 'satisfied') throw Error(JSON.stringify(report.blockers));
 ```
 
 Other harnesses can repeat the exact gate command with `--proof -` (stdin) or `--proof FILE`. Supply one object with `version: 1`, the original `planId` and `evidenceId` from the request, `observations` (one `{id, before, after}` per check), and `reductions` (one `{probe, check, actual}` per probe **and** check, or `[]` without probes). Duplicate, unknown or stale data is invalid. A smaller variant meeting the entire contract is `unjustified`: simplify or identify a missing requirement. Every variant must reproduce at least one planned wrong result, and no unpredicted ones. Never stamp old observations with a new ID.
+
+Use the same plan and independent measurement function to distinguish these [executable examples](tests/workflow.test.mjs):
+
+| Proposed edit | Observations and smaller variants | Gate result |
+| --- | --- | --- |
+| Format cents and add the required empty state | The candidate meets all three checks. Omitting either edit reproduces its planned wrong result. History stays `[42]`. | Satisfied for the supplied plan and measurements |
+| Also add an unused cache setting | Removing the setting still meets every check. | Blocked: `unjustified`; remove it or ask the owner about a missing requirement |
+| Record history on every render | Rendering twice returns `[42,42]` instead of `[42]`. | Blocked: `regression`; restore the behavior |
 
 **Stop on every nonzero exit.** `3` means blocked, `1` invalid or unsupported evidence, `2` usage. `0` from `gate` means `satisfied` for this plan only. `reviewStatus` can still be `pending_review` if no question or plan requirement called for judgment. No result establishes authorship, execution, coverage of unmodeled behavior, general minimality or approval. Only trust measurements from a harness you control. Content IDs detect drift; they are not signatures or proof of when the plan was created. The CLI alone cannot prevent a user skipping the command.
 
