@@ -145,7 +145,9 @@ Substitute `claude` for `codex` to use Claude Code. Each invocation needs its ow
 
 ### Review a GitHub pull request
 
-Check out the event's exact head with full history. Run `no-sheep review --pr-event event.json --json` against a GitHub pull request payload. The [advisory workflow](.github/workflows/pr-evidence.yml) compares this packet with local `--base` evidence for same-repository PRs. It reports counts, not the patch, and never invokes a reviewer or posts comments.
+Check out the event's exact head with full history. Run `no-sheep review --pr-event event.json --json` against a GitHub pull request payload. The [advisory workflow](.github/workflows/pr-evidence.yml) compares this packet with local `--base` evidence for same-repository PRs. Its job summary shows the exact base tip, merge base, head, counts and next local review action. A pending review asks for intent; zero questions still requires reviewing the full patch. An empty comparison asks you to confirm the selection, and a failed check reports unavailable evidence. The summary contains no paths, patch, instructions or PR body and never invokes a reviewer or posts comments.
+
+Check that the displayed revisions still match the PR. The checker rechecks its event and checkout before reporting, but cannot tell whether an offline event is still current on GitHub. Rerun with a fresh event after either tip changes; historical summaries are not current approval.
 
 ### Optional client setup
 

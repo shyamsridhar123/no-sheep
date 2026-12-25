@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { readFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { closeSync, openSync, readFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -14,13 +14,26 @@ const cli = join(root, 'target', target, 'release', process.platform === 'win32'
 // Intercept only the two review calls. The independent Git commands always run for real.
 const driver = `
 import cp from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import { isDeepStrictEqual } from 'node:util';
 const spawn = cp.spawnSync;
 const fixture = JSON.parse(readFileSync(0));
+let changed = false;
 cp.spawnSync = (cmd, args, options) => {
-  if (cmd === 'git') return spawn(cmd, args, options);
+  if (cmd === 'git') {
+    const result = spawn(cmd, args, options);
+    if (!changed && fixture.drift && args.includes('ls-tree')) {
+      changed = true;
+      if (fixture.drift === 'head') {
+        const moved = spawn('git', ['update-ref', 'HEAD', fixture.next], options);
+        if (moved.status !== 0) throw Error('Fixture could not advance HEAD');
+      } else {
+        writeFileSync('event.json', JSON.stringify(fixture.nextEvent));
+      }
+    }
+    return result;
+  }
   const pr = isDeepStrictEqual(args, ['review', '--pr-event', 'event.json', '--json']);
   if (!pr && !isDeepStrictEqual(args, ['review', '--base', fixture.base, '--json'])) throw Error('Unexpected command');
   if (!fixture.local) return spawn(${JSON.stringify(cli)}, args, options);
@@ -66,11 +79,22 @@ function repo(t, format = 'sha1', differentCatalog = false) {
   git('add', '.');
   if (differentCatalog) write('anti-slop-catalog.json', catalog);
   write('driver.mjs', driver);
-  const event = { number: 17, pull_request: { base: { sha: base }, head: { sha: head } } };
-  function run(outputs, payload = event) {
+  const event = { number: 17, pull_request: { title: 'PRIVATE title', body: 'PRIVATE request',
+    base: { sha: base }, head: { sha: head } } };
+  function run(outputs, payload = event, summary) {
     write('event.json', JSON.stringify(payload));
     const input = JSON.stringify({ base: payload.pull_request?.base?.sha, ...outputs });
-    const result = spawnSync(process.execPath, ['--import', './driver.mjs', script], { cwd, env, input, encoding: 'utf8' });
+    // The workflow's > redirection replaces the file before the process starts.
+    const fd = summary === undefined ? undefined : openSync(join(cwd, summary), 'w');
+    let result;
+    try {
+      result = spawnSync(process.execPath, ['--import', './driver.mjs', script], {
+        cwd, env, input, encoding: 'utf8', stdio: ['pipe', fd ?? 'pipe', 'pipe'],
+      });
+    } finally {
+      if (fd !== undefined) closeSync(fd);
+    }
+    if (summary !== undefined) result.stdout = readFileSync(join(cwd, summary), 'utf8');
     assert.ifError(result.error);
     assert.ok(!/PRIVATE|order\.js|diff --git/.test(result.stdout + result.stderr), 'leaked packet data');
     return result;
@@ -78,7 +102,9 @@ function repo(t, format = 'sha1', differentCatalog = false) {
   function reject(label, data, payload) {
     const result = run(data, payload);
     assert.equal(result.status, 1, label);
-    assert.ok(!result.stdout && result.stderr.length > 0, label);
+    assert.match(result.stdout, /Evidence unavailable/, label);
+    assert.doesNotMatch(result.stdout, /Pending review|No changes selected/, label);
+    assert.ok(result.stderr.length > 0, label);
   }
   function local(sha) {
     const result = spawnSync(cli, ['review', '--base', sha, '--json'], { cwd, env });
@@ -103,11 +129,15 @@ test('NS-507 accepts real PR and base packets at a fork, not the dirty index or 
   const { base, head, run, event, git, local, reject, rehash } = repo(t, 'sha256');
   const result = run();
   assert.equal(result.status, 0);
-  assert.equal(result.stdout, `PR #17 ${base} ... ${head}: 2 files, 1 questions. pending_review; not approval.\n`);
+  assert.ok(result.stdout.includes(base) && result.stdout.includes(head));
+  assert.match(result.stdout, /Changed files: \*\*2\*\*.*Local questions: \*\*1\*\*/);
+  assert.match(result.stdout, /Pending review/);
   event.pull_request.base.sha = head;
   const empty = run();
   assert.equal(empty.status, 0);
-  assert.equal(empty.stdout, `PR #17 ${head} ... ${head}: 0 files, 0 questions. no_changes; not approval.\n`);
+  assert.ok(empty.stdout.includes(head) && !empty.stdout.includes(base));
+  assert.match(empty.stdout, /Changed files: \*\*0\*\*.*Local questions: \*\*0\*\*/);
+  assert.match(empty.stdout, /No changes selected/);
 
   // Make even Git's default choice look plausible: only --all exposes the second base.
   const merge = (a, b) => git('commit-tree', 'HEAD^{tree}', '-p', a, '-p', b, '-m', 'merge');
@@ -235,4 +265,110 @@ test('NS-507 uses the same literal instruction paths under inherited Git pathspe
     assert.equal(result.status, 0, key);
     assert.equal(result.stdout, clean.stdout);
   }
+});
+
+test('NS-712 gives distinct next actions for pending, zero-question and empty selections', t => {
+  const { base, head, fork, event, run, write, git } = repo(t, 'sha256');
+  const pending = run();
+  assert.equal(pending.status, 0);
+  assert.match(pending.stdout, /Pending review/);
+  for (const id of [base, head, fork]) assert.ok(pending.stdout.includes(id));
+  assert.ok(pending.stdout.includes('no-sheep review --base ' + base + ' --intent'));
+  assert.match(pending.stdout, /--result/);
+  assert.match(pending.stdout, /Local questions: \*\*1\*\*/);
+  assert.match(pending.stdout, /fresh event/);
+
+  write('src/order.js', 'save(order);\n');
+  git('add', 'src/order.js');
+  git('commit', '-qm', 'remove the commented call', '--', 'src/order.js');
+  event.pull_request.head.sha = git('rev-parse', 'HEAD');
+  const zero = run();
+  assert.equal(zero.status, 0);
+  assert.match(zero.stdout, /Pending review/);
+  assert.match(zero.stdout, /Local questions: \*\*0\*\*/);
+  assert.match(zero.stdout, /review the full patch/i);
+  assert.doesNotMatch(zero.stdout, /No findings|No changes selected/);
+
+  event.pull_request.base.sha = event.pull_request.head.sha;
+  const empty = run();
+  assert.equal(empty.status, 0);
+  assert.match(empty.stdout, /No changes selected/);
+  assert.match(empty.stdout, /confirm.*intended comparison/i);
+  assert.doesNotMatch(empty.stdout, /no-sheep review --base|No findings/);
+  assert.match(empty.stdout, /no reviewer decision or merge approval/i);
+});
+
+test('NS-712 rechecks both the event and HEAD after the final context read', async t => {
+  for (const drift of ['event', 'head']) await t.test(drift, t => {
+    const { run, git, event, base, head, cwd } = repo(t);
+    const next = git('commit-tree', 'HEAD^{tree}', '-p', head, '-m', 'same tree, new head');
+    const nextEvent = { ...event, pull_request: { base: { sha: head }, head: { sha: head } } };
+    const result = run({ drift, next, nextEvent });
+    if (drift === 'head') assert.equal(git('rev-parse', 'HEAD'), next);
+    else assert.deepEqual(JSON.parse(readFileSync(join(cwd, 'event.json'))), nextEvent);
+    assert.equal(result.status, 1);
+    assert.match(result.stdout, /Evidence unavailable/);
+    assert.doesNotMatch(result.stdout, /Pending review/);
+    for (const id of [base, head, next]) assert.ok(!result.stdout.includes(id));
+  });
+});
+
+test('NS-712 a failed rerun replaces the persisted summary and recovery binds a fresh head', t => {
+  const { run, local, base, head, event, git, cwd } = repo(t);
+  const summary = '.git/summary.md';
+  const first = run(undefined, event, summary);
+  assert.equal(first.status, 0);
+  assert.match(first.stdout, /Pending review/);
+  assert.equal(first.stdout, readFileSync(join(cwd, summary), 'utf8'));
+  const packet = local(base);
+  const next = git('commit-tree', 'HEAD^{tree}', '-p', head, '-m', 'new selection');
+  git('update-ref', 'HEAD', next);
+  const stale = run(outputs(packet), event, summary);
+  assert.equal(stale.status, 1);
+  assert.match(stale.stdout, /Evidence unavailable/);
+  assert.ok(!readFileSync(join(cwd, summary), 'utf8').includes(head));
+  const failed = run({ local: '{PRIVATE', pr: '{PRIVATE' }, event, summary);
+  assert.equal(failed.status, 1);
+  assert.equal(failed.stdout, stale.stdout);
+  event.pull_request.head.sha = next;
+  const recovered = run(undefined, event, summary);
+  assert.equal(recovered.status, 0);
+  assert.ok(recovered.stdout.includes(next));
+  assert.ok(!recovered.stdout.includes(head));
+  assert.equal((recovered.stdout.match(/## No-Sheep PR review/g) ?? []).length, 1);
+});
+
+test('NS-712 event limits do not expose or grow the summary with private payload fields', t => {
+  const { run, event } = repo(t);
+  const before = run();
+  assert.equal(before.status, 0);
+  const padded = { ...event, private: '' };
+  const limit = 1024 * 1024;
+  const overhead = Buffer.byteLength(JSON.stringify(padded));
+  padded.private = 'x'.repeat(limit - overhead);
+  const exact = run(undefined, padded);
+  assert.equal(exact.status, 0);
+  assert.equal(exact.stdout, before.stdout);
+  for (const size of [limit + 1, 4 * limit]) {
+    padded.private = 'x'.repeat(size - overhead);
+    const tooLarge = run(undefined, padded);
+    assert.equal(tooLarge.status, 1);
+    assert.match(tooLarge.stdout, /Evidence unavailable/);
+    assert.ok(Buffer.byteLength(tooLarge.stdout) < 1024);
+  }
+});
+
+test('NS-712 summary output keeps the existing fork and credential boundaries', () => {
+  const workflow = readFileSync(join(root, '.github/workflows/pr-evidence.yml'), 'utf8');
+  assert.match(workflow, /permissions:\s+contents: read/);
+  assert.match(workflow, /if: github\.event\.pull_request\.head\.repo\.full_name == github\.repository/);
+  assert.match(workflow, /persist-credentials: false/);
+  assert.doesNotMatch(workflow, /pull_request_target|pull-requests: write|checks: write/);
+  const commands = workflow.split(/        run: \|\r?\n/)[1]
+    .split(/\r?\n/).map(line => line.trim()).filter(line => line && !line.startsWith('#'));
+  assert.deepEqual(commands, [
+    ': > "$GITHUB_STEP_SUMMARY"',
+    'cargo build --locked --release',
+    'node scripts/pr-evidence.mjs > "$GITHUB_STEP_SUMMARY"',
+  ]);
 });

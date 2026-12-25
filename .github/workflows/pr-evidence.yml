@@ -24,5 +24,7 @@ jobs:
           node-version: '24.21.0'
       - name: Compare PR and local evidence without publishing code
         run: |
+          # Do not retain a prior summary if the build or check fails.
+          : > "$GITHUB_STEP_SUMMARY"
           cargo build --locked --release
-          node scripts/pr-evidence.mjs
+          node scripts/pr-evidence.mjs > "$GITHUB_STEP_SUMMARY"
