@@ -31,6 +31,8 @@ code --new-window --disable-extensions --extensionDevelopmentPath /path/to/No-Sh
 
 Each navigation reruns the same local selection and any result validation. Source navigation checks again after reading the Git snapshot. A changed index, HEAD, base, intent, instruction identity or reviewer reply invalidates the view. Start a new review. Unstaged edits and unsaved buffers do not change a staged selection; the source tab deliberately shows the selected bytes.
 
+Source navigation supports LF and CRLF line endings. A standalone CR is refused because Git and the editor count it differently; inspect the CLI packet for those files.
+
 These are sampled checks, not a live watcher or merge guard. Open tabs and tree labels describe a snapshot until another command. The UI always labels it as a snapshot and never edits the working file. Commands have a 15-second deadline and an 8 MiB UTF-8 output limit. Missing executables, unsupported output, failed Git/CLI commands and stale results clear the view and report unavailable evidence. Inspect the same selection in the terminal for detailed CLI errors. No fallback reviewer or automatic retry runs.
 
 ## Clear or remove

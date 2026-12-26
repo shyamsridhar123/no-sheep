@@ -101,6 +101,9 @@ async function location(review, index, signal) {
   ]);
   // Recheck the mutable index/refs and local reply after the source read too.
   await assertCurrent(review, signal);
+  if (/\r(?!\n)/.test(source)) {
+    throw Error('Standalone CR line endings cannot be mapped to Git lines. Inspect the patch in the CLI.');
+  }
   const lines = source.split('\n');
   if (item.line > lines.length || (item.line === lines.length && lines.at(-1) === '')) {
     throw Error('The selected source does not contain the reported line.');

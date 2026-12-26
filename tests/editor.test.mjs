@@ -131,6 +131,19 @@ test('NS-713 source snapshots preserve a UTF-8 BOM, CRLF and the first changed l
   assert.equal(snapshot.item.line, 1);
 });
 
+test('NS-713 refuses standalone CR rather than navigating a different editor line', async t => {
+  const f = fixture(t);
+  const text = 'function pre() {}\r' + f.after;
+  f.write(f.path, text);
+  f.git('add', f.path);
+  const finding = { path: f.path, side: 'new', line: 2, rule: 'NS01', requirement: 'Display only',
+    precedent: 'Previous display', cost: 'Caller contract', alternative: 'Keep display',
+    preserve: 'Order total', check: 'Check the caller' };
+  const review = await adapter.readReview(f.reply(f.packet(), { outcome: 'findings', findings: [finding] }));
+  assert.equal(review.report.status, 'findings');
+  await assert.rejects(adapter.location(review, 0), /Standalone CR line endings/);
+});
+
 test('NS-713 distinguishes each validated outcome, an empty selection and pending zero-question evidence', async t => {
   const f = fixture(t);
   const packet = f.packet();
