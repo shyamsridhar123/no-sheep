@@ -93,9 +93,10 @@ async function location(review, index, signal) {
     throw Error('This location has no selected source revision.');
   }
   const { cli, cwd } = review.selection;
+  // An explicit stage keeps a literal path such as 0:order.js out of Git's stage syntax.
   const [source, rule] = await Promise.all([
     run('git', ['--no-pager', '--no-optional-locks', '-c', 'core.fsmonitor=false', 'show',
-      '--no-ext-diff', '--no-textconv', `${revision === 'index' ? '' : revision}:${item.path}`], cwd, signal),
+      '--no-ext-diff', '--no-textconv', `${revision === 'index' ? ':0' : revision}:${item.path}`], cwd, signal),
     run(cli, ['explain', item.rule], cwd, signal),
   ]);
   // Recheck the mutable index/refs and local reply after the source read too.

@@ -93,6 +93,29 @@ test('NS-713 navigates a deleted file on the old side of the validated reviewer 
   assert.equal(snapshot.item.line, 3);
 });
 
+test('NS-713 paths beginning with 0: do not select another index file', {
+  skip: process.platform === 'win32' ? 'Git rejects colon filenames on Windows; exercised on Linux' : false,
+}, async t => {
+  const f = fixture(t);
+  const other = 'function wrong() {\n  wrongSource();\n}\n';
+  f.write('order.js', other);
+  f.git('add', 'order.js');
+  f.git('commit', '-qm', 'other file');
+  const path = '0:order.js';
+  f.write(path, f.after);
+  f.git('add', '--', path);
+  // Independent counterexample: the previous spelling silently reads a different file.
+  assert.equal(f.git('show', ':' + path), other);
+  assert.equal(f.git('show', ':0:' + path), f.after);
+  const finding = { path, side: 'new', line: 2, rule: 'NS01', requirement: 'Display only',
+    precedent: 'The selected caller', cost: 'Caller behavior', alternative: 'Keep display',
+    preserve: 'Selected result', check: 'Check the caller' };
+  const review = await adapter.readReview(f.reply(f.packet(), { outcome: 'findings', findings: [finding] }));
+  const snapshot = await adapter.location(review, 0);
+  assert.equal(snapshot.item.path, path);
+  assert.equal(snapshot.source, f.after);
+});
+
 test('NS-713 source snapshots preserve a UTF-8 BOM, CRLF and the first changed line', async t => {
   const f = fixture(t);
   const text = '\ufeff' + f.after.replaceAll('\n', '\r\n');
