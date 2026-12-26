@@ -800,7 +800,11 @@ Checks here record local implementation, not sign-off. See [how to rehearse the 
 
 ### NS-713 · P2 · Bring the same review into the editor
 
-- [ ] After NS-709–710, prototype an opt-in view that navigates to the same file, line, rule and evidence as the CLI. Reuse its JSON, not a second review engine. Test changed files, unavailable CLI and removal. No hidden uploads or edits.
+- [x] After NS-709–710, prototype an opt-in view that navigates to the same file, line, rule and evidence as the CLI. Reuse its JSON, not a second review engine. Test changed files, unavailable CLI and removal. No hidden uploads or edits.
+
+**Evidence:** The [source-only VS Code prototype](integrations/vscode/README.md) consumes the existing version 1 packet and optional validated reviewer result. It opens read-only index or commit snapshots, including old-side findings, with the CLI's rule explanation. [Disposable tests](tests/editor.test.mjs) compare exact JSON, paths and lines; preserve changed worktree bytes; reject index/ref/reply drift and unavailable or malformed CLI output; check the 8 MiB boundary, cancellation, late editor opens and removal. A fresh activation cannot reuse an earlier snapshot URI. No CLI schema, rule logic or dependency changed.
+
+**Native rehearsal · December 26, 2026.** VS Code 1.150.0 on Windows x64 displayed exact synthetic CLI evidence and selected lines, blocked typing in snapshot documents, navigated a deleted file, cleared stale tabs and reported a missing CLI. Dialog answers were scripted. This verifies the native extension host, not a human walkthrough or Linux editor UI. There is no published extension; close the development window to remove it. Formal research, hosted enforcement, release decisions and macOS distribution retain their separate requirements.
 
 ## Scope
 

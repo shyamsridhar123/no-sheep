@@ -50,6 +50,14 @@ The CLI reads the result before rebuilding the packet, binding the response to s
 
 **Exit codes:** 0 means completion, not approval, even for `pending_review`, `no_changes` or `findings`; 1 means data, Git or I/O error; 2 means usage. Conflicts, binary or submodule changes and unsupported diffs fail. Git output must be UTF-8 and ≤2 MiB per invocation including metadata; instruction path expansion has a separate 1 MiB limit.
 
+### Editor prototype · NS-713
+
+The [source-only VS Code view](integrations/vscode/README.md) is a reversible consumer of this version 1 JSON under ADR-002. It uses the developer-selected native CLI for an explicit staged/base selection and optional `--result` validation. Rust continues to own evidence and review policy. There is no model SDK, second review engine, distribution channel or background service.
+
+The adapter reruns the selection and result validation on each navigation, then checks again after reading source. Old-side findings read the selected `from` commit; new-side locations read the selected index or `to` commit. A read-only content provider keeps those coordinates independent of changed or unsaved working files. The full packet, validated response, location fields and CLI rule explanation stay available as text. No markdown commands or source-provided commands execute.
+
+The view is a snapshot, not an atomic freshness guarantee. A missing CLI, failure, unsupported JSON or changed evidence clears it. Cancellation and **Clear Review** also invalidate pending reads and close its snapshot tabs. Each child has a 15-second deadline and an 8 MiB UTF-8 output limit. The process deadline stops the direct child; this local prototype is not a process-tree sandbox. Use trusted Git and CLI executables. See the [disposable adapter and editor lifecycle checks](tests/editor.test.mjs), included in `npm run verify`. Native extension-host rehearsal is separate from those host doubles.
+
 <a id="pdd-gate"></a>
 
 ### Local PDD gate · NS-512

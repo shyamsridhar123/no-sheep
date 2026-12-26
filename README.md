@@ -149,6 +149,10 @@ Check out the event's exact head with full history. Run `no-sheep review --pr-ev
 
 Check that the displayed revisions still match the PR. The checker rechecks its event and checkout before reporting, but cannot tell whether an offline event is still current on GitHub. Rerun with a fresh event after either tip changes; historical summaries are not current approval.
 
+### Review in your editor
+
+The optional [VS Code development prototype](integrations/vscode/README.md) shows the same CLI JSON, questions and validated local reviewer replies. Select a location to open its exact index or commit source, including deleted lines, beside the rule and evidence. The view rechecks the selection before navigation and opens read-only snapshots. Launch it explicitly from source and close the development window to remove it. It adds no model calls, uploads or project edits; it is not a published extension or part of the CLI bundle (NS-713).
+
 ### Optional client setup
 
 **Development build (0.2.0-dev):** In a trusted Git worktree, run `no-sheep init --agent codex` or `no-sheep init --agent claude` to preview both the brief and the client instructions. Repeat with `--apply` to create the missing brief and install the reference. This does not launch a client. Run `no-sheep verify` to check the file, then [check what the client loaded](CONTRIBUTING.md#client-setup-and-proof--ns-505) in a fresh session. If the second write fails, inspect both files; the standalone brief can remain. Fix the conflict and preview again. Use `no-sheep uninstall codex` or `no-sheep uninstall claude` to preview removal; add `--apply` to remove just the managed reference.

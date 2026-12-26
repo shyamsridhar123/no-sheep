@@ -64,11 +64,13 @@ async function review([name, assignment]) {
     'docs/adr/005-experimental-release.md','docs/adr/006-verus-assess.md','scripts/release-gates.mjs','.github/workflows/pages.yml','scripts/portable-files.mjs','src/content/docs/index.mdx',
     'no-sheep-agent.md','README.md','AGENTS.md','scripts/checkout.mjs','scripts/verify.mjs','scripts/build-plan.mjs','tests/build.test.mjs','tests/workflow.test.mjs',
     'docs/release/0.1.0-readiness.md','.github/workflows/pr-evidence.yml','scripts/pr-evidence.mjs',
+    'integrations/vscode/package.json','integrations/vscode/README.md',
     'scripts/entry.mjs','scripts/package.mjs','tests/package.test.mjs','.github/workflows/verify.yml','scripts/monitor.mjs','package.json','Cargo.toml'];
   if (name !== 'verification') files.push('docs/adr/003-experimental-agent-review.md');
   if (name === 'release') files.push('PILOT.md');
   else files.push(...rustFiles, 'examples/pdd.mjs','examples/windows-job.rs','scripts/build-windows-job.mjs',
     'tests/review/gate.rs','tests/revision.test.mjs','tests/monitor.test.mjs','tests/pr-evidence.test.mjs',
+    'integrations/vscode/extension.cjs','integrations/vscode/review.cjs','tests/editor.test.mjs',
     'scripts/protect.mjs','scripts/supervise.mjs','tests/supervise.test.mjs','scripts/protected-git.mjs','scripts/measure.mjs','tests/protect.test.mjs','tests/protected-git.test.mjs','tests/measure.test.mjs',
     'playwright.config.js','scripts/explorer.mjs','anti-slop-explorer.html','astro.config.mjs','src/filter.js',
     'src/components/Rule.astro','src/components/Filters.jsx','src/components/Guide.astro',

@@ -1,0 +1,376 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import cp from 'node:child_process';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import Module, { createRequire } from 'node:module';
+import { promisify } from 'node:util';
+
+const require = createRequire(import.meta.url);
+const adapter = require('../integrations/vscode/review.cjs');
+const target = process.env.NO_SHEEP_VERIFY === '1'
+  ? execFileSync('rustc', ['--print', 'host-tuple'], { encoding: 'utf8' }).trim() : '';
+const cli = join(import.meta.dirname, '..', 'target', target, 'release', process.platform === 'win32' ? 'no-sheep.exe' : 'no-sheep');
+const intent = 'Display the order without changing history';
+
+function fixture(t) {
+  const cwd = mkdtempSync(join(tmpdir(), 'no-sheep-editor-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true, maxRetries: 3 }));
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^GIT_/i.test(key)));
+  Object.assign(env, { GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: join(cwd, '.git/no-config'), GIT_ALLOW_PROTOCOL: '' });
+  // Both the fixture and adapter use an isolated, trusted Git configuration.
+  const previous = Object.fromEntries(Object.entries(process.env).filter(([key]) => /^GIT_/i.test(key)));
+  for (const key of Object.keys(previous)) delete process.env[key];
+  Object.assign(process.env, Object.fromEntries(Object.entries(env).filter(([key]) => key.startsWith('GIT_'))));
+  t.after(() => {
+    for (const key of Object.keys(process.env).filter(key => /^GIT_/i.test(key))) delete process.env[key];
+    Object.assign(process.env, previous);
+  });
+  const git = (...args) => execFileSync('git', args, { cwd, env, encoding: 'utf8', stdio: 'pipe' });
+  const write = (path, text) => writeFileSync(join(cwd, path), text);
+  git('init', '-q', '-b', 'main');
+  git('config', 'user.name', 'Editor fixture');
+  git('config', 'user.email', 'editor@example.invalid');
+  git('config', 'core.autocrlf', 'false');
+  mkdirSync(join(cwd, 'ui'));
+  const path = 'ui/order é #1.js';
+  const before = 'function show(order) {\n  display(order);\n  record(order);\n}\n';
+  const after = 'function show(order) {\n  // display(order);\n  display(order);\n}\n';
+  write(path, before);
+  git('add', '.');
+  git('commit', '-qm', 'before');
+  const base = git('rev-parse', 'HEAD').trim();
+  write(path, after);
+  git('add', path);
+  const selection = { cwd, cli, scope: 'staged', intent };
+  const packet = () => JSON.parse(execFileSync(cli, ['review', '--staged', '--intent', intent, '--json'], { cwd, env }));
+  const reply = (p, body) => {
+    const result = join(cwd, 'reply.json');
+    write('reply.json', JSON.stringify({ version: 1, evidenceId: p.evidenceId, ...body }));
+    return { ...selection, result };
+  };
+  const state = () => ({ status: git('status', '--porcelain=v1'), index: readFileSync(join(cwd, '.git/index')), source: readFileSync(join(cwd, path)) });
+  return { cwd, path, before, after, base, env, git, write, selection, packet, reply, state };
+}
+
+test('NS-713 maps the exact CLI question and evidence to the index despite an edited worktree', async t => {
+  const f = fixture(t);
+  f.write(f.path, '// wrong first line\n// wrong second line\n');
+  const before = f.state();
+  const direct = f.packet();
+  const review = await adapter.readReview({ ...f.selection, cwd: join(f.cwd, 'ui') });
+  assert.deepEqual(review.packet, direct);
+  assert.deepEqual(review.locations, direct.questions);
+  const index = review.locations.findIndex(item => item.rule === 'NS09');
+  assert.notEqual(index, -1);
+  const snapshot = await adapter.location(review, index);
+  assert.equal(snapshot.source, f.after);
+  assert.equal(snapshot.source, f.git('show', ':' + f.path));
+  assert.equal(snapshot.item.line, 2);
+  assert.equal(snapshot.side, 'new');
+  assert.equal(snapshot.rule, execFileSync(cli, ['explain', 'NS09'], { cwd: f.cwd, encoding: 'utf8' }));
+  assert.deepEqual(f.state(), before);
+});
+
+test('NS-713 navigates a deleted file on the old side of the validated reviewer finding', async t => {
+  const f = fixture(t);
+  f.git('rm', '-f', f.path);
+  f.git('commit', '-qm', 'delete');
+  const selection = { ...f.selection, scope: 'base', base: f.base };
+  const packet = (await adapter.readReview(selection)).packet;
+  const finding = { path: f.path, side: 'old', line: 3, rule: 'NS01', requirement: 'Keep history',
+    precedent: 'Previous handler', cost: 'Lost history', alternative: 'Restore the write',
+    preserve: 'Once per open', check: 'Open twice', observed: 'Fixture review only' };
+  const result = f.reply(packet, { outcome: 'findings', findings: [finding] }).result;
+  const review = await adapter.readReview({ ...selection, result });
+  assert.deepEqual(review.locations, [finding]);
+  const snapshot = await adapter.location(review, 0);
+  assert.equal(snapshot.source, f.before);
+  assert.equal(snapshot.revision, f.base);
+  assert.equal(snapshot.side, 'old');
+  assert.equal(snapshot.item.line, 3);
+});
+
+test('NS-713 source snapshots preserve a UTF-8 BOM, CRLF and the first changed line', async t => {
+  const f = fixture(t);
+  const text = '\ufeff' + f.after.replaceAll('\n', '\r\n');
+  f.write(f.path, text);
+  f.git('add', f.path);
+  const packet = f.packet();
+  const finding = { path: f.path, side: 'new', line: 1, rule: 'NS01', requirement: 'Display only',
+    precedent: 'Previous display', cost: 'Caller contract', alternative: 'Keep display',
+    preserve: 'Order total', check: 'Check the caller' };
+  const review = await adapter.readReview(f.reply(packet, { outcome: 'findings', findings: [finding] }));
+  const snapshot = await adapter.location(review, 0);
+  assert.equal(snapshot.source, text);
+  assert.equal(snapshot.item.line, 1);
+});
+
+test('NS-713 distinguishes each validated outcome, an empty selection and pending zero-question evidence', async t => {
+  const f = fixture(t);
+  const packet = f.packet();
+  for (const body of [
+    { outcome: 'ask', question: 'Does opening record history?' },
+    { outcome: 'keep', behavior: 'Records one open' },
+    { outcome: 'no_findings', reviewedScope: 'Both callers and their contract' },
+  ]) {
+    const review = await adapter.readReview(f.reply(packet, body));
+    assert.equal(review.report.status, body.outcome);
+    assert.equal(review.packet.evidenceId, packet.evidenceId);
+    assert.deepEqual(review.locations, []);
+    assert.match(adapter.statuses[review.report.status], /reviewer response/);
+  }
+  f.write(f.path, 'const total = 2;\n');
+  f.git('add', f.path);
+  const pending = await adapter.readReview(f.selection);
+  assert.equal(pending.report.status, 'pending_review');
+  assert.deepEqual(pending.locations, []);
+  f.git('reset', '-q', 'HEAD', '--', f.path);
+  const empty = await adapter.readReview(f.selection);
+  assert.equal(empty.report.status, 'no_changes');
+  assert.deepEqual(empty.locations, []);
+});
+
+test('NS-713 invalidates changed selections and changed reviewer replies before navigation', async t => {
+  const f = fixture(t);
+  const pending = await adapter.readReview(f.selection);
+  f.write(f.path, 'changed\n');
+  f.git('add', f.path);
+  await assert.rejects(adapter.location(pending, 0), /evidence changed/);
+  const packet = f.packet();
+  const options = f.reply(packet, { outcome: 'keep', behavior: 'Keep the supported call' });
+  const review = await adapter.readReview(options);
+  f.reply(packet, { outcome: 'ask', question: 'What does the caller require?' });
+  await assert.rejects(adapter.assertCurrent(review), /evidence changed/);
+  f.write('reply.json', '{"outcome":"findings"}');
+  await assert.rejects(adapter.readReview(options), /Evidence unavailable/);
+});
+
+test('NS-713 rechecks the index after reading source, and refs even for committed snapshots', async t => {
+  const f = fixture(t);
+  const original = cp.execFile;
+  const execute = promisify(cp.execFile);
+  let drift = false;
+  let changed = 0;
+  const intercepted = (...args) => original(...args);
+  intercepted[promisify.custom] = async (command, args, options) => {
+    const result = await execute(command, args, options);
+    if (drift && command === 'git' && args.includes('show')) {
+      drift = false;
+      changed++;
+      f.write(f.path, 'new index\n');
+      f.git('add', f.path);
+    }
+    return result;
+  };
+  cp.execFile = intercepted;
+  t.after(() => { cp.execFile = original; });
+  const modulePath = require.resolve('../integrations/vscode/review.cjs');
+  delete require.cache[modulePath];
+  const hooked = require(modulePath);
+  const review = await hooked.readReview(f.selection);
+  drift = true;
+  await assert.rejects(hooked.location(review, 0), /evidence changed/);
+  assert.equal(changed, 1);
+  f.git('commit', '-qm', 'selected');
+  const base = await adapter.readReview({ ...f.selection, scope: 'base', base: f.base });
+  f.git('commit', '--allow-empty', '-qm', 'move HEAD');
+  await assert.rejects(adapter.assertCurrent(base), /evidence changed/);
+  delete require.cache[modulePath];
+});
+
+test('NS-713 missing CLI, failure, malformed JSON and interrupted processes never yield review evidence', async t => {
+  const f = fixture(t);
+  await assert.rejects(adapter.readReview({ ...f.selection, cli: join(f.cwd, 'absent.exe') }), /unavailable/);
+  // A deliberately selected Node executable is a CLI double, not code named by a packet.
+  const selection = { ...f.selection, cli: process.execPath };
+  for (const [code, message] of [
+    ['process.exit(1)', /Evidence unavailable/],
+    ['process.stdout.write("not JSON")', /did not return review JSON/],
+    ['process.stdout.write("{}")', /Unsupported CLI/],
+    ['process.stdout.write(Buffer.from([255]))', /UTF-8/],
+  ]) {
+    f.write('review', code);
+    await assert.rejects(adapter.readReview(selection), message);
+  }
+  f.write('review', 'setTimeout(() => {}, 60000)');
+  const controller = new AbortController();
+  const pending = adapter.readReview(selection, controller.signal);
+  controller.abort();
+  await assert.rejects(pending, /cancelled/);
+});
+
+test('NS-713 accepts exactly 8 MiB of CLI JSON and rejects the next byte and a much larger output', async t => {
+  const f = fixture(t);
+  const packet = { ...f.packet(), padding: '' };
+  const length = Buffer.byteLength(JSON.stringify(packet));
+  for (const size of [8 * 1024 * 1024, 8 * 1024 * 1024 + 1, 16 * 1024 * 1024]) {
+    f.write('review', `const packet = ${JSON.stringify(packet)}; packet.padding = 'x'.repeat(${size - length}); process.stdout.write(JSON.stringify(packet));`);
+    const run = adapter.readReview({ ...f.selection, cli: process.execPath });
+    if (size === 8 * 1024 * 1024) assert.equal((await run).packet.padding.length, size - length);
+    else await assert.rejects(run, /output limit/);
+  }
+});
+
+function editor(t, f) {
+  const commands = new Map(), contexts = new Map(), providers = new Map(), closeListeners = new Set();
+  const host = { tabs: [], opened: [], errors: [], dialogs: [[{ fsPath: cli }]], choices: [0, 0], inputs: [intent], subscriptions: [] };
+  class Uri {
+    static from(parts) { return Object.assign(new Uri(), parts); }
+    toString() { return this.scheme + ':' + encodeURI(this.path); }
+  }
+  const disposable = fn => ({ dispose: fn ?? (() => {}) });
+  const vscode = {
+    Uri, ViewColumn: { One: 1, Two: 2 },
+    Range: class { constructor(line) { this.start = { line }; } },
+    TreeItem: class { constructor(label) { this.label = label; } },
+    EventEmitter: class { event = () => disposable(); fire() {} dispose() {} },
+    workspace: {
+      isTrusted: true, workspaceFolders: [{ uri: { scheme: 'file', fsPath: f.cwd } }],
+      registerTextDocumentContentProvider: (scheme, provider) => { providers.set(scheme, provider); return disposable(() => providers.delete(scheme)); },
+      onDidCloseTextDocument: fn => { closeListeners.add(fn); return disposable(() => closeListeners.delete(fn)); },
+      openTextDocument: async uri => ({ uri, text: providers.get(uri.scheme).provideTextDocumentContent(uri) }),
+    },
+    commands: {
+      registerCommand: (id, fn) => { commands.set(id, fn); return disposable(() => commands.delete(id)); },
+      executeCommand: async (id, ...args) => id === 'setContext' ? contexts.set(...args) : commands.get(id)?.(...args),
+    },
+    window: {
+      createTreeView: (id, options) => { host.view = { ...options, reveal: async () => {}, dispose() {} }; return host.view; },
+      showOpenDialog: async () => host.dialogs.shift(),
+      showQuickPick: async items => items[host.choices.shift()],
+      showInputBox: async () => host.inputs.shift(),
+      showErrorMessage: async message => host.errors.push(message),
+      showTextDocument: async (document, options) => { host.opened.push({ document, options }); host.tabs.push({ input: { uri: document.uri } }); },
+      tabGroups: {
+        get all() { return [{ tabs: host.tabs }]; },
+        close: async tabs => { for (const tab of tabs) { host.tabs = host.tabs.filter(t => t !== tab); closeListeners.forEach(fn => fn({ uri: tab.input.uri })); } },
+      },
+    },
+  };
+  const original = Module._load;
+  t.mock.method(Module, '_load', function (id, ...args) { return id === 'vscode' ? vscode : original.call(this, id, ...args); });
+  const path = require.resolve('../integrations/vscode/extension.cjs');
+  delete require.cache[path];
+  const extension = require(path);
+  extension.activate(host);
+  const remove = async () => { await extension.deactivate(); host.subscriptions.forEach(item => item.dispose()); delete require.cache[path]; };
+  t.after(remove);
+  const run = (id, ...args) => vscode.commands.executeCommand(id, ...args);
+  const nodes = () => host.view.treeDataProvider.getChildren();
+  const open = node => run(node.command.command, ...node.command.arguments);
+  return { host, vscode, commands, contexts, providers, run, nodes, open, remove };
+}
+
+test('NS-713 editor opens the CLI coordinate, raw evidence and rule in read-only snapshots, then removes all registrations', async t => {
+  const f = fixture(t), ui = editor(t, f);
+  const before = f.state();
+  assert.equal(ui.nodes().length, 0);
+  await ui.run('noSheep.review');
+  assert.match(ui.host.view.message, /Pending review/);
+  assert.match(ui.host.view.description, /not approval/);
+  await ui.open(ui.nodes()[0]);
+  const json = JSON.parse(ui.host.opened.at(-1).document.text);
+  assert.deepEqual(json.packet, f.packet());
+  const node = ui.nodes().find(item => item.label.startsWith('NS09'));
+  await ui.open(node);
+  const [detail, source] = ui.host.opened.slice(-2);
+  assert.deepEqual(JSON.parse(detail.document.text).location, json.packet.questions.find(q => q.rule === 'NS09'));
+  assert.equal(source.document.text, f.after);
+  assert.equal(source.options.selection.start.line, 1);
+  assert.equal(source.document.uri.scheme, 'no-sheep-review');
+  assert.ok(ui.host.tabs.length > 0);
+  await ui.remove();
+  assert.equal(ui.host.tabs.length, 0);
+  assert.equal(ui.commands.size, 0);
+  assert.equal(ui.providers.size, 0);
+  assert.equal(ui.contexts.get('noSheep.hasReview'), false);
+  assert.match(ui.host.view.message, /No review loaded/);
+  assert.deepEqual(f.state(), before);
+});
+
+test('NS-713 a new activation cannot reuse a cached snapshot URI from a previous editor session', async t => {
+  const f = fixture(t), first = editor(t, f);
+  await first.run('noSheep.review');
+  await first.open(first.nodes()[0]);
+  const uri = first.host.opened[0].document.uri.toString();
+  await first.remove();
+  const second = editor(t, f);
+  await second.run('noSheep.review');
+  await second.open(second.nodes()[0]);
+  assert.notEqual(second.host.opened[0].document.uri.toString(), uri);
+});
+
+test('NS-713 failed refresh and changed index clear old evidence instead of leaving a usable green view', async t => {
+  const f = fixture(t), ui = editor(t, f);
+  await ui.run('noSheep.review');
+  await ui.open(ui.nodes()[0]);
+  f.write(f.path, 'different\n');
+  f.git('add', f.path);
+  await ui.open(ui.nodes()[2]);
+  assert.match(ui.host.errors.at(-1), /evidence changed/);
+  assert.equal(ui.nodes().length, 0);
+  assert.equal(ui.host.tabs.length, 0);
+  ui.host.dialogs = [[{ fsPath: join(f.cwd, 'absent.exe') }]];
+  ui.host.choices = [0, 0];
+  ui.host.inputs = [intent];
+  await ui.run('noSheep.review');
+  assert.match(ui.host.errors.at(-1), /unavailable/);
+  assert.equal(ui.contexts.get('noSheep.hasReview'), false);
+});
+
+test('NS-713 clearing during an asynchronous editor open cannot resurrect a removed view', async t => {
+  const f = fixture(t), ui = editor(t, f);
+  await ui.run('noSheep.review');
+  const original = ui.vscode.workspace.openTextDocument;
+  let resume;
+  const entered = new Promise(resolve => {
+    ui.vscode.workspace.openTextDocument = async uri => {
+      resolve();
+      await new Promise(done => { resume = done; });
+      return original(uri);
+    };
+  });
+  const opening = ui.open(ui.nodes()[0]);
+  await entered;
+  await ui.run('noSheep.clear');
+  resume();
+  await opening;
+  assert.equal(ui.host.opened.length, 0);
+  assert.equal(ui.contexts.get('noSheep.hasReview'), false);
+});
+
+test('NS-713 clearing while an editor is being shown closes the late snapshot too', async t => {
+  const f = fixture(t), ui = editor(t, f);
+  await ui.run('noSheep.review');
+  const original = ui.vscode.window.showTextDocument;
+  let resume;
+  const entered = new Promise(resolve => {
+    ui.vscode.window.showTextDocument = async (...args) => {
+      resolve();
+      await new Promise(done => { resume = done; });
+      return original(...args);
+    };
+  });
+  const opening = ui.open(ui.nodes()[0]);
+  await entered;
+  await ui.run('noSheep.clear');
+  resume();
+  await opening;
+  assert.equal(ui.host.tabs.length, 0);
+  assert.equal(ui.contexts.get('noSheep.hasReview'), false);
+});
+
+test('NS-713 cancellation and an untrusted workspace do not start a review', async t => {
+  const f = fixture(t), ui = editor(t, f);
+  ui.host.dialogs = [];
+  await ui.run('noSheep.review');
+  assert.equal(ui.nodes().length, 0);
+  assert.equal(ui.host.errors.length, 0);
+  ui.vscode.workspace.isTrusted = false;
+  await ui.run('noSheep.review');
+  assert.match(ui.host.errors.at(-1), /Trust this local workspace/);
+  assert.equal(ui.nodes().length, 0);
+});
