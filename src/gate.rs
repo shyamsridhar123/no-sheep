@@ -168,11 +168,16 @@ pub fn plan(path: &Path) -> Result<(), String> {
     Ok(())
 }
 
+// Linux canonical terminals silently discard input after 4095 bytes before newline.
+// Stay below that ambiguous boundary; saved plan JSON retains its separate 1 MiB limit.
+const MAX_DRAFT_LINE_BYTES: usize = 4094;
+
 pub fn draft(input: impl BufRead, mut out: impl Write) -> Result<Vec<u8>, String> {
     let from = baseline()?;
     writeln!(
         out,
-        "Baseline: {from}\nDraft the owner's requirement before implementation. Use independently observed baseline results."
+        "Baseline: {from}\nDraft the owner's requirement before implementation. Use independently observed baseline results.\n\
+         Each answer may contain up to {MAX_DRAFT_LINE_BYTES} UTF-8 bytes. Put longer or multiline values in JSON."
     )
     .map_err(|e| e.to_string())?;
     let (bytes, spec) = guide(input, &mut out)?;
@@ -213,6 +218,11 @@ fn guide(input: impl BufRead, mut out: impl Write) -> Result<(Vec<u8>, Plan), St
             if value.ends_with('\r') {
                 value.pop();
             }
+        }
+        if value.len() > MAX_DRAFT_LINE_BYTES {
+            return Err(format!(
+                "Plan answer exceeds {MAX_DRAFT_LINE_BYTES} UTF-8 bytes and may have been truncated by the terminal. Edit JSON for longer values. No draft emitted."
+            ));
         }
         Ok(value)
     };
@@ -683,13 +693,47 @@ mod draft_tests {
     }
 
     #[test]
+    fn draft_rejects_terminal_lines_that_may_have_been_truncated() {
+        let mut rows = answers();
+        rows[6] = "x".repeat(4094);
+        assert_eq!(collect(&rows).unwrap().1.checks[0].0.before, rows[6]);
+        for value in [
+            "x".repeat(4095),
+            "x".repeat(5000),
+            format!("{} ", "é".repeat(2047)),
+        ] {
+            rows[6] = value;
+            assert!(
+                collect(&rows).is_err(),
+                "accepted a potentially truncated terminal answer"
+            );
+        }
+        let mut saved: Value = serde_json::from_slice(&collect(&answers()).unwrap().0).unwrap();
+        saved["checks"][0]["before"] = json!("x".repeat(5000));
+        let plan = read_plan(&serde_json::to_vec(&saved).unwrap()).unwrap();
+        assert_eq!(plan.checks[0].0.before.len(), 5000);
+    }
+
+    #[test]
     fn draft_bounds_answers_and_serialized_json_without_truncating_either() {
         let mut rows = answers();
-        let original = collect(&rows).unwrap().0.len();
         let limit = review::MAX_INPUT_BYTES as usize;
-        rows[0] = "x".repeat(limit - original + rows[0].len());
+        rows.splice(
+            4..4,
+            (0..300).flat_map(|i| [format!("ui/extra-{i}.ts"), "x".repeat(3000)]),
+        );
+        let mut padding = limit - collect(&rows).unwrap().0.len();
+        for value in rows.iter_mut().filter(|value| value.starts_with('x')) {
+            let take = padding.min(4094 - value.len());
+            value.push_str(&"x".repeat(take));
+            padding -= take;
+        }
+        assert_eq!(padding, 0);
         assert_eq!(collect(&rows).unwrap().0.len(), limit);
-        rows[0].push('x');
+        rows.iter_mut()
+            .find(|value| value.starts_with('x') && value.len() < 4094)
+            .unwrap()
+            .push('x');
         assert!(
             collect(&rows)
                 .err()
@@ -697,10 +741,31 @@ mod draft_tests {
                 .contains("PDD plan exceeds 1 MiB")
         );
         let mut input = answers();
-        let padding = limit - input.join("\n").len() - 1;
-        input[15] = format!("{}yes", " ".repeat(padding));
-        assert_eq!(collect(&input).unwrap().0.len(), original);
-        input[15].push(' ');
+        input.splice(
+            14..14,
+            (0..300).flat_map(|i| {
+                [
+                    format!("stable-{i}"),
+                    "same".into(),
+                    "same".into(),
+                    "no".into(),
+                ]
+            }),
+        );
+        let original = collect(&input).unwrap().0;
+        let mut padding = limit - input.join("\n").len() - 1;
+        for answer in input.iter_mut().filter(|value| value.as_str() == "no") {
+            let take = padding.min(4094 - answer.len());
+            answer.push_str(&" ".repeat(take));
+            padding -= take;
+        }
+        assert_eq!(padding, 0);
+        assert_eq!(collect(&input).unwrap().0, original);
+        input
+            .iter_mut()
+            .find(|value| value.as_str() == "no")
+            .unwrap()
+            .push(' ');
         assert!(
             collect(&input)
                 .err()

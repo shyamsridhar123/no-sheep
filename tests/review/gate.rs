@@ -24,6 +24,19 @@ fn baseline() -> Repo {
     repo
 }
 
+#[test]
+#[cfg(target_os = "linux")]
+fn interactive_plan_refuses_canonical_terminal_truncation() {
+    let repo = baseline();
+    let index = fs::read(repo.0.join(".git/index")).unwrap();
+    let head = repo.git(&["rev-parse", "HEAD"]);
+    let script = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/plan-terminal.py");
+    let report = repo.run("", "python3", &["-I", script.to_str().unwrap(), CLI], 0);
+    assert!(report.contains("4094 preserved, 4095/5000 refused"));
+    assert_eq!(fs::read(repo.0.join(".git/index")).unwrap(), index);
+    assert_eq!(repo.git(&["rev-parse", "HEAD"]), head);
+}
+
 fn stage(repo: &Repo, text: &str) {
     repo.write(FILE, text);
     repo.git(&["add", FILE]);

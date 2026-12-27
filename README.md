@@ -63,7 +63,7 @@ node --test --test-name-pattern=NS-512 tests/workflow.test.mjs
 
 The example accepts two necessary order-display edits, rejects an unused setting next to a required edit, catches a history regression and keeps a required documentation example. It uses disposable Git repositories, not your working files.
 
-For your own project, [define the plan and harness](CONTRIBUTING.md#pdd-gate). In a terminal, the development CLI's bare `no-sheep plan` asks for intent, allowed files, baseline and expected observations, behavior to preserve, and smaller-variant counterexamples. It emits draft JSON on stdout. Save it as UTF-8 and inspect it before pinning. Keep the plan, pin and harness under the requirement owner's control, separate from the proposed change. For example, in PowerShell 7:
+For your own project, [define the plan and harness](CONTRIBUTING.md#pdd-gate). In a terminal, the development CLI's bare `no-sheep plan` asks for intent, allowed files, baseline and expected observations, behavior to preserve, and smaller-variant counterexamples. Each prompted answer supports up to 4094 UTF-8 bytes; edit the JSON for longer or multiline values. It emits draft JSON on stdout. Save it as UTF-8 and inspect it before pinning. Keep the plan, pin and harness under the requirement owner's control, separate from the proposed change. For example, in PowerShell 7:
 
 ```powershell
 no-sheep plan > ../plan.json       # use a fresh owner-controlled file
