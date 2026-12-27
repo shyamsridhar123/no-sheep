@@ -11,12 +11,18 @@ function activate(context) {
   // VS Code can retain closed virtual documents across extension reloads.
   const sessionId = randomUUID();
   let generation = 0, review, controller, nodes = [], busy = false;
+  let navigation = Promise.resolve();
   const documents = new Map();
   const changed = new vscode.EventEmitter();
   const tree = vscode.window.createTreeView('noSheep.reviewView', {
     treeDataProvider: { onDidChangeTreeData: changed.event, getChildren: () => nodes,
       getTreeItem: node => node, getParent: () => undefined },
   });
+  function snapshotTabs(uri) {
+    return vscode.window.tabGroups.all.flatMap(group => group.tabs)
+      .filter(tab => [tab.input?.uri, tab.input?.original, tab.input?.modified].some(input =>
+        input?.scheme === scheme && (!uri || input.toString() === uri.toString())));
+  }
   async function clear() {
     generation++;
     controller?.abort();
@@ -25,8 +31,7 @@ function activate(context) {
     tree.message = 'No review loaded. Run No-Sheep: Review Change Locally.';
     tree.description = '';
     changed.fire();
-    const tabs = vscode.window.tabGroups.all.flatMap(group => group.tabs)
-      .filter(tab => tab.input?.uri?.scheme === scheme);
+    const tabs = snapshotTabs();
     documents.clear();
     await vscode.commands.executeCommand('setContext', 'noSheep.hasReview', false);
     if (tabs.length) await vscode.window.tabGroups.close(tabs, true);
@@ -49,8 +54,7 @@ function activate(context) {
     await vscode.window.showTextDocument(document, { viewColumn: column, preview: false,
       selection: line === undefined ? undefined : new vscode.Range(line - 1, 0, line - 1, 0) });
     if (token !== generation) {
-      const tabs = vscode.window.tabGroups.all.flatMap(group => group.tabs)
-        .filter(tab => tab.input?.uri?.toString() === uri.toString());
+      const tabs = snapshotTabs(uri);
       if (tabs.length) await vscode.window.tabGroups.close(tabs, true);
       documents.delete(uri.toString());
     }
@@ -59,16 +63,17 @@ function activate(context) {
   async function failed(error, token) {
     if (token !== generation) return;
     await clear();
-    await vscode.window.showErrorMessage(`No-Sheep: ${error.message}`);
+    void vscode.window.showErrorMessage(`No-Sheep: ${error.message}`);
   }
 
   async function start() {
     if (busy) return;
     busy = true;
-    await clear();
-    const token = generation;
-    controller = new AbortController();
+    const token = generation + 1;
     try {
+      await clear();
+      if (token !== generation) return;
+      controller = new AbortController();
       if (!vscode.workspace.isTrusted) throw Error('Trust this local workspace before running the CLI.');
       const folders = vscode.workspace.workspaceFolders ?? [];
       const folder = folders.length === 1 ? folders[0] : await vscode.window.showWorkspaceFolderPick();
@@ -144,7 +149,11 @@ function activate(context) {
     vscode.workspace.onDidCloseTextDocument(document => documents.delete(document.uri.toString())),
     vscode.commands.registerCommand('noSheep.review', start),
     vscode.commands.registerCommand('noSheep.clear', clear),
-    vscode.commands.registerCommand('noSheep.open', open));
+    vscode.commands.registerCommand('noSheep.open', (...args) => {
+      const next = navigation.then(() => open(...args));
+      navigation = next.catch(() => {});
+      return next;
+    }));
 }
 
 module.exports = { activate, deactivate: () => clearActive?.() };

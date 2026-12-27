@@ -250,7 +250,7 @@ test('NS-713 accepts exactly 8 MiB of CLI JSON and rejects the next byte and a m
   }
 });
 
-function editor(t, f) {
+function editor(t, f, reviewAdapter) {
   const commands = new Map(), contexts = new Map(), providers = new Map(), closeListeners = new Set();
   const host = { tabs: [], opened: [], errors: [], dialogs: [[{ fsPath: cli }]], choices: [0, 0], inputs: [intent], subscriptions: [] };
   class Uri {
@@ -282,12 +282,21 @@ function editor(t, f) {
       showTextDocument: async (document, options) => { host.opened.push({ document, options }); host.tabs.push({ input: { uri: document.uri } }); },
       tabGroups: {
         get all() { return [{ tabs: host.tabs }]; },
-        close: async tabs => { for (const tab of tabs) { host.tabs = host.tabs.filter(t => t !== tab); closeListeners.forEach(fn => fn({ uri: tab.input.uri })); } },
+        close: async tabs => { for (const tab of tabs) {
+          host.tabs = host.tabs.filter(t => t !== tab);
+          for (const uri of [tab.input.uri, tab.input.original, tab.input.modified].filter(Boolean)) {
+            closeListeners.forEach(fn => fn({ uri }));
+          }
+        } },
       },
     },
   };
   const original = Module._load;
-  t.mock.method(Module, '_load', function (id, ...args) { return id === 'vscode' ? vscode : original.call(this, id, ...args); });
+  t.mock.method(Module, '_load', function (id, ...args) {
+    if (id === 'vscode') return vscode;
+    if (id === './review.cjs' && reviewAdapter) return reviewAdapter;
+    return original.call(this, id, ...args);
+  });
   const path = require.resolve('../integrations/vscode/extension.cjs');
   delete require.cache[path];
   const extension = require(path);
@@ -409,4 +418,130 @@ test('NS-713 cancellation and an untrusted workspace do not start a review', asy
   await ui.run('noSheep.review');
   assert.match(ui.host.errors.at(-1), /Trust this local workspace/);
   assert.equal(ui.nodes().length, 0);
+});
+
+test('NS-713 clearing closes either side of snapshot diff tabs and preserves unrelated tabs', async t => {
+  const f = fixture(t), ui = editor(t, f);
+  await ui.run('noSheep.review');
+  await ui.open(ui.nodes()[0]);
+  const snapshot = ui.host.opened[0].document.uri;
+  const local = ui.vscode.Uri.from({ scheme: 'file', path: f.path });
+  const unrelated = [{ input: { uri: local } }, { input: { original: local, modified: local } }];
+  ui.host.tabs.push(...unrelated, { input: { original: snapshot, modified: local } },
+    { input: { original: local, modified: snapshot } });
+  await ui.run('noSheep.clear');
+  assert.deepEqual(ui.host.tabs, unrelated);
+  assert.equal(ui.contexts.get('noSheep.hasReview'), false);
+});
+
+test('NS-713 an undismissed error notification does not block a fresh review', async t => {
+  const f = fixture(t), ui = editor(t, f);
+  ui.host.dialogs = [[{ fsPath: join(f.cwd, 'absent.exe') }]];
+  const dismissed = Promise.withResolvers(), notified = Promise.withResolvers();
+  ui.vscode.window.showErrorMessage = message => {
+    ui.host.errors.push(message);
+    notified.resolve();
+    return dismissed.promise;
+  };
+  const failed = ui.run('noSheep.review');
+  try {
+    await notified.promise;
+    await new Promise(setImmediate);
+    assert.match(ui.host.errors.at(-1), /unavailable/);
+    ui.host.dialogs = [[{ fsPath: cli }]];
+    ui.host.choices = [0, 0];
+    ui.host.inputs = [intent];
+    await ui.run('noSheep.review');
+    assert.ok(ui.nodes().length > 0, 'retry must work while the earlier notification is still open');
+  } finally {
+    dismissed.resolve();
+    await failed;
+  }
+});
+
+test('NS-713 clearing during startup cleanup prevents the cancelled review from loading', async t => {
+  const f = fixture(t), ui = editor(t, f);
+  await ui.run('noSheep.review');
+  await ui.open(ui.nodes()[0]);
+  ui.host.dialogs = [[{ fsPath: cli }]];
+  ui.host.choices = [0, 0];
+  ui.host.inputs = [intent];
+  const paused = Promise.withResolvers(), entered = Promise.withResolvers();
+  const close = ui.vscode.window.tabGroups.close;
+  let first = true;
+  ui.vscode.window.tabGroups.close = async tabs => {
+    if (first) {
+      first = false;
+      entered.resolve();
+      await paused.promise;
+    }
+    return close(tabs);
+  };
+  const starting = ui.run('noSheep.review');
+  try {
+    await entered.promise;
+    await ui.run('noSheep.clear');
+  } finally { paused.resolve(); }
+  await starting;
+  assert.equal(ui.nodes().length, 0);
+  assert.equal(ui.host.tabs.length, 0);
+  assert.equal(ui.contexts.get('noSheep.hasReview'), false);
+  assert.equal(ui.host.dialogs.length, 1, 'cancelled startup must not ask for a CLI');
+});
+
+test('NS-713 a rejected startup cleanup does not disable subsequent reviews', async t => {
+  const f = fixture(t), ui = editor(t, f);
+  const execute = ui.vscode.commands.executeCommand;
+  let reject = true;
+  ui.vscode.commands.executeCommand = async (id, ...args) => {
+    if (id === 'setContext' && reject) {
+      reject = false;
+      throw Error('Fixture cleanup failed');
+    }
+    return execute(id, ...args);
+  };
+  await ui.run('noSheep.review').catch(() => {});
+  await ui.run('noSheep.review');
+  assert.ok(ui.nodes().length > 0, 'cleanup failure must release the busy state');
+  assert.match(ui.host.errors.at(-1), /Fixture cleanup failed/);
+});
+
+test('NS-713 overlapping location navigation keeps each source with its own evidence', async t => {
+  const f = fixture(t);
+  f.write('ui/second.js', f.before.replaceAll('order', 'second'));
+  f.git('add', 'ui/second.js');
+  f.git('commit', '-qm', 'second baseline', '--', 'ui/second.js');
+  f.write('ui/second.js', f.after.replaceAll('order', 'second'));
+  f.git('add', 'ui/second.js');
+  const review = await adapter.readReview(f.selection);
+  const indexes = review.locations.flatMap((item, index) => item.rule === 'NS09' ? [index] : []);
+  assert.equal(indexes.length, 2);
+  const snapshots = new Map(await Promise.all(indexes.map(async index => [index, await adapter.location(review, index)])));
+  // Keep the real CLI snapshots; remove process timing from this editor scheduling check.
+  const ui = editor(t, f, { ...adapter, location: async (_, index) => snapshots.get(index) });
+  await ui.run('noSheep.review');
+  const nodes = ui.nodes().filter(item => item.label.startsWith('NS09'));
+  const paused = Promise.withResolvers(), entered = Promise.withResolvers();
+  const show = ui.vscode.window.showTextDocument;
+  const firstPath = snapshots.get(indexes[0]).item.path;
+  ui.vscode.window.showTextDocument = async (document, options) => {
+    if (document.uri.path.endsWith('/' + firstPath)) {
+      entered.resolve();
+      await paused.promise;
+    }
+    return show(document, options);
+  };
+  const first = ui.open(nodes[0]);
+  await entered.promise;
+  const second = ui.open(nodes[1]);
+  await new Promise(setImmediate);
+  paused.resolve();
+  await Promise.all([first, second]);
+  assert.equal(ui.host.opened.length, 4);
+  for (let i = 0; i < 4; i += 2) {
+    const [evidence, source] = ui.host.opened.slice(i, i + 2);
+    const detail = JSON.parse(evidence.document.text);
+    assert.ok(source.document.uri.path.endsWith('/' + detail.location.path));
+    assert.equal(source.options.selection.start.line, detail.location.line - 1);
+  }
 });

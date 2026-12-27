@@ -37,7 +37,7 @@ These are sampled checks, not a live watcher or merge guard. Open tabs and tree 
 
 ## Clear or remove
 
-Run **No-Sheep: Clear Review** to cancel pending reads, close the prototype's snapshot tabs and discard its in-memory view. Close the development window and reopen VS Code normally without `--extensionDevelopmentPath` to remove the prototype. There is no global installation, workspace configuration or project instruction block to undo. Do not remove your separately installed CLI unless you also want to stop using it in the terminal.
+Run **No-Sheep: Clear Review** to cancel pending startup and reads, close the prototype's snapshot tabs (including either side of a diff) and discard its in-memory view. Close the development window and reopen VS Code normally without `--extensionDevelopmentPath` to remove the prototype. There is no global installation, workspace configuration or project instruction block to undo. Do not remove your separately installed CLI unless you also want to stop using it in the terminal.
 
 ## Contributor checks
 
