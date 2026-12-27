@@ -63,9 +63,12 @@ node --test --test-name-pattern=NS-512 tests/workflow.test.mjs
 
 The example accepts two necessary order-display edits, rejects an unused setting next to a required edit, catches a history regression and keeps a required documentation example. It uses disposable Git repositories, not your working files.
 
-For your own project, [define the plan and harness](CONTRIBUTING.md#pdd-gate). Keep both under trusted control, separate from the proposed change. For example, in PowerShell:
+For your own project, [define the plan and harness](CONTRIBUTING.md#pdd-gate). In a terminal, the development CLI's bare `no-sheep plan` asks for intent, allowed files, baseline and expected observations, behavior to preserve, and smaller-variant counterexamples. Each prompted answer supports up to 4094 UTF-8 bytes; edit the JSON for longer or multiline values. It emits draft JSON on stdout. Save it as UTF-8 and inspect it before pinning. Keep the plan, pin and harness under the requirement owner's control, separate from the proposed change. For example, in PowerShell 7:
 
 ```powershell
+no-sheep plan > ../plan.json       # use a fresh owner-controlled file
+if ($LASTEXITCODE -ne 0) { throw 'Draft incomplete' }
+# Inspect the draft and confirm the baseline observations before pinning.
 $pin = no-sheep plan ../plan.json    # committed baseline, before staging
 if ($LASTEXITCODE -ne 0) { throw 'Invalid plan' }
 # After staging, inspect the obligations. Exit 3 is expected until measured.
@@ -142,7 +145,13 @@ Substitute `claude` for `codex` to use Claude Code. Each invocation needs its ow
 
 ### Review a GitHub pull request
 
-Check out the event's exact head with full history. Run `no-sheep review --pr-event event.json --json` against a GitHub pull request payload. The [advisory workflow](.github/workflows/pr-evidence.yml) compares this packet with local `--base` evidence for same-repository PRs. It reports counts, not the patch, and never invokes a reviewer or posts comments.
+Check out the event's exact head with full history. Run `no-sheep review --pr-event event.json --json` against a GitHub pull request payload. The [advisory workflow](.github/workflows/pr-evidence.yml) compares this packet with local `--base` evidence for same-repository PRs. Its job summary shows the exact base tip, merge base, head, counts and next local review action. A pending review asks for intent; zero questions still requires reviewing the full patch. An empty comparison asks you to confirm the selection, and a failed check reports unavailable evidence. The summary contains no paths, patch, instructions or PR body and never invokes a reviewer or posts comments.
+
+Check that the displayed revisions still match the PR. The checker rechecks its event and checkout before reporting, but cannot tell whether an offline event is still current on GitHub. Rerun with a fresh event after either tip changes; historical summaries are not current approval.
+
+### Review in your editor
+
+The optional [VS Code development prototype](integrations/vscode/README.md) shows the same CLI JSON, questions and validated local reviewer replies. Select a location to open its exact index or commit source, including deleted lines, beside the rule and evidence. The view rechecks the selection before navigation and opens read-only snapshots. Launch it explicitly from source and close the development window to remove it. It adds no model calls, uploads or project edits; it is not a published extension or part of the CLI bundle (NS-713).
 
 ### Optional client setup
 

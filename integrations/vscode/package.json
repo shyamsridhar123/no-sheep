@@ -1,0 +1,27 @@
+{
+  "name": "no-sheep-local-review",
+  "displayName": "No-Sheep Local Review (Prototype)",
+  "description": "Inspect the local CLI's review evidence in read-only editor snapshots.",
+  "version": "0.0.0",
+  "private": true,
+  "publisher": "no-sheep-local",
+  "license": "Apache-2.0",
+  "engines": { "vscode": "^1.96.0" },
+  "main": "./extension.cjs",
+  "extensionKind": ["workspace"],
+  "capabilities": {
+    "untrustedWorkspaces": { "supported": false, "description": "Runs a developer-selected local CLI and trusted Git to read review evidence." },
+    "virtualWorkspaces": { "supported": false }
+  },
+  "contributes": {
+    "commands": [
+      { "command": "noSheep.review", "title": "No-Sheep: Review Change Locally" },
+      { "command": "noSheep.clear", "title": "No-Sheep: Clear Review" }
+    ],
+    "views": {
+      "explorer": [
+        { "id": "noSheep.reviewView", "name": "No-Sheep Review", "when": "noSheep.hasReview" }
+      ]
+    }
+  }
+}

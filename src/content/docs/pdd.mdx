@@ -10,7 +10,7 @@ import Guide from '../../components/Guide.astro';
 
 Suppose an agent formats a total and adds a cache setting. All the tests pass. **Would they still pass without the cache setting?** If so, leave it out unless you can identify a missing requirement.
 
-With the development CLI, run `no-sheep plan` before staging to pin the scope, an existing example, the expected improvement and behavior to preserve. A trusted test harness can then use `no-sheep gate` to compare the baseline, the selected change and smaller variants. Use the actual observations, not an agent’s claim that tests passed.
+With the development CLI, run `no-sheep plan` in a terminal before staging to draft the scope, an existing example, the expected improvement and behavior to preserve. Each prompted answer supports up to 4094 UTF-8 bytes; edit JSON for longer or multiline observations. Save and inspect the emitted JSON in owner-controlled storage, then run `no-sheep plan <plan.json>` to pin it. Keep the pin and trusted test harness outside the patch author's control. That harness can then use `no-sheep gate` to compare the baseline, the selected change and smaller variants. Use the actual observations, not an agent’s claim that tests passed.
 
 If the smaller variant meets the plan, the gate stops. An unexpected failure also stops it: a crash does not prove the extra code is necessary. The gate never changes your files or grants approval.
 

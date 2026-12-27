@@ -22,6 +22,23 @@ const git = (...args) => read('git', '--no-optional-locks', '-c', 'core.fsmonito
   '-c', 'diff.suppressBlankEmpty=false', ...args);
 const oid = id => typeof id === 'string' && /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(id);
 const text = value => typeof value === 'string' && value.trim() !== '';
+const unavailable = [
+  '## No-Sheep PR review',
+  '',
+  '**Evidence unavailable — review is incomplete.**',
+  '',
+  'Next: obtain a fresh PR event and reproduce the check on its exact head with full history. Resolve the failing check before requesting review; unsupported changes need manual review.',
+  '',
+  'Advisory only — no reviewer decision or merge approval.',
+].join('\n');
+
+function eventBytes(path) {
+  const stat = lstatSync(path);
+  if (!stat.isFile() || stat.size > 1024 * 1024) throw Error('Invalid event');
+  const bytes = readFileSync(path);
+  if (bytes.length > 1024 * 1024) throw Error('Invalid event');
+  return bytes;
+}
 
 // serde_json sorts object keys by UTF-8 bytes, including numeric-looking filenames.
 function evidenceJson(value) {
@@ -99,9 +116,8 @@ function checkLocations(files, patch, questions) {
 function main() {
   const event = process.env.GITHUB_EVENT_PATH;
   if (!event || process.env.GITHUB_EVENT_NAME !== 'pull_request') throw Error('Expected pull_request');
-  const stat = lstatSync(event);
-  if (!stat.isFile() || stat.size > 1024 * 1024) throw Error('Invalid event');
-  const { number, pull_request: pr } = JSON.parse(utf8.decode(readFileSync(event)));
+  const originalEvent = eventBytes(event);
+  const { number, pull_request: pr } = JSON.parse(utf8.decode(originalEvent));
   const base = pr.base.sha, head = pr.head.sha;
   if (!Number.isSafeInteger(number) || number <= 0 || !oid(base) || !oid(head) || base.length !== head.length) {
     throw Error('Invalid event');
@@ -145,11 +161,46 @@ function main() {
   const blobId = data => createHash(head.length === 40 ? 'sha1' : 'sha256')
     .update(`blob ${Buffer.byteLength(data)}\0`).update(data).digest('hex');
   if (catalogId !== blobId(catalogBytes) || evidenceId !== blobId(evidenceJson(evidence))) throw Error('Invalid identity');
-  console.log(`PR #${number} ${base} ... ${head}: ${files.length} files, ${questions.length} questions. ${status}; not approval.`);
+  // Recheck after the independent reads, before emitting a reusable summary.
+  if (!eventBytes(event).equals(originalEvent) || git('rev-parse', 'HEAD') !== `${head}\n`) {
+    throw Error('Selection changed');
+  }
+  const next = files.length ? [
+    '**Next: provide intent and review locally.**',
+    'On a full checkout at the head above, supply the request and behavior to preserve:',
+    '',
+    '```sh',
+    'no-sheep review --base ' + base + ' --intent "<request and preserved behavior>"',
+    '```',
+    '',
+    'Review the full patch even when no local questions were raised. Questions are prompts, not findings. Keep the packet private and return a decision with the same selection and intent plus `--result <file>`.',
+  ].join('\n') : '**Next: confirm this is the intended comparison.** If changes are missing, select the correct base and head and rerun the check.';
+  console.log([
+    '## No-Sheep PR review',
+    '',
+    '**Advisory only — no reviewer decision or merge approval.**',
+    '',
+    files.length ? '**Pending review — intent needed.**' : '**No changes selected.**',
+    '',
+    `PR #${number}`,
+    '',
+    '| Revision | Commit |',
+    '| --- | --- |',
+    '| Base tip | `' + base + '` |',
+    '| Reviewed from (merge base) | `' + from + '` |',
+    '| Head | `' + head + '` |',
+    '',
+    `Changed files: **${files.length}** · Local questions: **${questions.length}**`,
+    '',
+    next,
+    '',
+    'This snapshot applies only to these revisions. Check that they still match the PR; rerun with a fresh event after either tip changes.',
+  ].join('\n'));
 }
 
 // Neither child output nor JSON parse errors (which can quote source) belong in Actions logs.
 try { main(); } catch {
+  console.log(unavailable);
   console.error('PR evidence is unavailable, stale or incomplete. Reproduce on the exact PR head with full history.');
   process.exitCode = 1;
 }

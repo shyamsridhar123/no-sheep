@@ -50,13 +50,25 @@ The CLI reads the result before rebuilding the packet, binding the response to s
 
 **Exit codes:** 0 means completion, not approval, even for `pending_review`, `no_changes` or `findings`; 1 means data, Git or I/O error; 2 means usage. Conflicts, binary or submodule changes and unsupported diffs fail. Git output must be UTF-8 and ≤2 MiB per invocation including metadata; instruction path expansion has a separate 1 MiB limit.
 
+### Editor prototype · NS-713
+
+The [source-only VS Code view](integrations/vscode/README.md) is a reversible consumer of this version 1 JSON under ADR-002. It uses the developer-selected native CLI for an explicit staged/base selection and optional `--result` validation. Source snapshots use a separately selected native Git executable by absolute path, avoiding working-directory executable lookup. Rust continues to own evidence and review policy. There is no model SDK, second review engine, distribution channel or background service.
+
+The adapter reruns the selection and result validation on each navigation, then checks again after reading source. Old-side findings read the selected `from` commit; new-side locations read the selected index or `to` commit. A read-only content provider keeps those coordinates independent of changed or unsaved working files. The full packet, validated response, location fields and CLI rule explanation stay available as text. No markdown commands or source-provided commands execute.
+
+The view is a snapshot, not an atomic freshness guarantee. A missing CLI, failure, unsupported JSON or changed evidence clears it. Cancellation and **Clear Review** invalidate pending startup and reads and close its snapshot tabs. After an outstanding picker closes, a cancelled startup opens no later prompts. Each child has a 15-second deadline and an 8 MiB UTF-8 output limit. The process deadline stops the direct child; this local prototype is not a process-tree sandbox. Use trusted Git and CLI executables. See the [disposable adapter and editor lifecycle checks](tests/editor.test.mjs), included in `npm run verify`. Native extension-host rehearsal is separate from those host doubles.
+
 <a id="pdd-gate"></a>
 
 ### Local PDD gate · NS-512
 
 `review` prepares evidence. **`gate` decides whether the selected change satisfies a previously pinned, measurable contract.** These are different questions. The gate is read-only and model-free. It never runs target code, accepts a test command, edits a file or installs a hook. [ADR-004](docs/adr/004-protected-pdd-enforcement.md) defines a separate protected runner. Validate it in disposable repositories first; hosted execution and branch settings need separate authorization.
 
-**1. Pin the requirement before implementation.** The owner supplies a UTF-8 JSON plan. This example matches the [order fixture](tests/workflow.test.mjs):
+**1. Pin the requirement before implementation.** The owner supplies a UTF-8 JSON plan. To draft it with the development CLI, run bare `no-sheep plan` in a terminal before staging. It displays the baseline commit and asks for intent, a tracked precedent, justified file paths, named observations and an explicit contextual-review requirement. Include at least one result to improve and one to preserve. Enter exact single-line values of at most 4094 UTF-8 bytes; an empty line is a valid observation. An optional counterexample names another predicted wrong value from a smaller variant.
+
+The completed JSON goes to stdout and prompts go to stderr, so stdout can be redirected to a fresh owner-controlled file. The CLI creates no file. EOF, invalid answers, an invalid plan, a missing precedent or a changed baseline emits no draft. Noninteractive input and CI do not prompt; use an existing file with `no-sheep plan <plan.json>`. Total answers and emitted JSON remain bounded to 1 MiB. The per-answer limit refuses terminal lines at the boundary where input may already have been truncated. For longer or multiline observations, edit the JSON as UTF-8 before pinning; plan files retain their existing 1 MiB limit. The owner must inspect the draft and obtain baseline observations independently; drafting neither measures behavior nor establishes ownership.
+
+This example matches the [order fixture](tests/workflow.test.mjs):
 
 ```json
 {
@@ -93,6 +105,14 @@ if (report.status !== 'satisfied') throw Error(JSON.stringify(report.blockers));
 ```
 
 Other harnesses can repeat the exact gate command with `--proof -` (stdin) or `--proof FILE`. Supply one object with `version: 1`, the original `planId` and `evidenceId` from the request, `observations` (one `{id, before, after}` per check), and `reductions` (one `{probe, check, actual}` per probe **and** check, or `[]` without probes). Duplicate, unknown or stale data is invalid. A smaller variant meeting the entire contract is `unjustified`: simplify or identify a missing requirement. Every variant must reproduce at least one planned wrong result, and no unpredicted ones. Never stamp old observations with a new ID.
+
+Use the same plan and independent measurement function to distinguish these [executable examples](tests/workflow.test.mjs):
+
+| Proposed edit | Observations and smaller variants | Gate result |
+| --- | --- | --- |
+| Format cents and add the required empty state | The candidate meets all three checks. Omitting either edit reproduces its planned wrong result. History stays `[42]`. | Satisfied for the supplied plan and measurements |
+| Also add an unused cache setting | Removing the setting still meets every check. | Blocked: `unjustified`; remove it or ask the owner about a missing requirement |
+| Record history on every render | Rendering twice returns `[42,42]` instead of `[42]`. | Blocked: `regression`; restore the behavior |
 
 **Stop on every nonzero exit.** `3` means blocked, `1` invalid or unsupported evidence, `2` usage. `0` from `gate` means `satisfied` for this plan only. `reviewStatus` can still be `pending_review` if no question or plan requirement called for judgment. No result establishes authorship, execution, coverage of unmodeled behavior, general minimality or approval. Only trust measurements from a harness you control. Content IDs detect drift; they are not signatures or proof of when the plan was created. The CLI alone cannot prevent a user skipping the command.
 
@@ -304,13 +324,17 @@ Once eligible, choose **Settings → Pages → GitHub Actions**, restrict the `g
 
 ## Candidate verification · NS-407
 
-On Linux, make sure `python3` is on PATH with the standard library's `ctypes` module available. The [protected PDD workflow test](#protected-pdd) uses it to reproduce delayed collection of orphaned processes.
+On Linux, make sure `python3` is on PATH with the standard library's `ctypes` and `termios` modules available. The [protected PDD workflow test](#protected-pdd) uses it to reproduce delayed collection of orphaned processes. Cargo's [interactive plan regression](tests/plan-terminal.py) uses a real canonical terminal to check the answer limit and continued support for longer values in JSON files.
 
 Run `npm run verify` from a clean checkout after the installs above. Verification, monitoring and packaging require the worktree root without Git repository, index or object directory overrides. Use a full checkout: `assume-unchanged` and `skip-worktree` can hide edits even when Git reports a clean tree. Verification checks HEAD and those flags before and after each step, and rechecks cleanliness on initially clean runs. The monitor and packager also reject flagged entries. None of these commands changes index flags. Drift stops the run and invalidates the evidence. This cannot detect changes restored within a single step. Verification pins the release CLI to the Rust host under `target/<host>/release/` so a configured Cargo target cannot redirect rehearsal to an old default build. It records the commit, cleanliness, elapsed time and exit per step in `.monitor/build.json`. The sequence is `cargo fmt --check`, clippy with warnings denied (both components are pinned in `rust-toolchain.toml`), locked Cargo tests, release CLI catalog check, [simulated client loop](tests/workflow.test.mjs), [disposable PDD fixtures](#protected-pdd), non-writing drift check, isolated refresh and evidence tests, production build, then Playwright against both surfaces. The required-check reporter rejects missing, skipped and unexpectedly failing checks. For targeted work, `npm run test:offline` runs without a server and `npm run test:site` runs against a fresh preview of `dist/`.
 
 [GitHub Actions](.github/workflows/verify.yml) uses the same command on pull requests and pushes to `main` on Ubuntu 24.04 and Windows Server 2025 (both x64). On Linux install browser system dependencies with `npx playwright install --with-deps chromium`. Read the failing step's log and any retained browser trace before retrying. Verify the event SHA against the included `build.json` before using a candidate tarball. A dirty build is a developer check only. Candidate verification never refreshes tracked files, deploys the site, approves a rule, or creates a user release. Passing checks cannot establish intent, client compatibility, human acceptance or release readiness.
 
 ### PR checks and development packages
+
+The contributor checker emits a Markdown summary on stdout (NS-712). The workflow clears its per-step summary before building, then replaces it with that output. A successful check lists the PR number, exact base tip, merge base and head, and file/question counts. For a nonempty patch it asks for intent and provides a local review command at those revisions; no questions does not mean no findings. An empty selection asks the developer to confirm the comparison. Failed validation emits only an unavailable result and a reproduction step, retaining exit 1. A build failure leaves no older summary behind.
+
+Before emitting a successful summary, the checker rechecks the exact event bytes and HEAD after its independent Git reads. A changed input invalidates the result. Only verified IDs, counts and fixed guidance enter the summary; filenames, source, instructions, PR text and child diagnostics stay private. These are sampled checks against supplied inputs, not live GitHub validation or an atomic merge guard. Compare the displayed revisions with the PR and supply a fresh event after either tip changes. Historical job summaries are not retracted automatically.
 
 [PR evidence](.github/workflows/pr-evidence.yml) uses full history at the event head, read-only contents and non-persisted credentials. It skips fork heads and compares the two packets in memory. It also checks packet structure, the unique merge base, ordered file list, full patch and scoped instruction blob IDs against Git, so two identically incomplete packets cannot establish parity. It recomputes the catalog hash from the committed blob and the evidence hash from the packet. It does not independently recreate rule judgments. Binary changes require manual review: the advisory check cannot issue a complete text packet for them. No PR write permissions, raw packet artifacts or model calls. It is advisory, not a decision or required merge gate. The separate candidate job tests the event revision (normally a PR merge commit); its SHA need not equal the PR head. For v0.1.0, development packages target Linux and Windows only. Same-repo PRs and main builds test packaging on Linux, Windows and Apple Silicon after Linux and Windows verification passes.
 

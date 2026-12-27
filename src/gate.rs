@@ -12,7 +12,7 @@ use serde::{
 use serde_json::{Value, json};
 use std::{
     collections::{BTreeSet, HashMap, HashSet},
-    io,
+    io::{self, BufRead, Write},
     path::Path,
     process::ExitCode,
 };
@@ -153,15 +153,123 @@ fn pin(plan: &[u8], precedent: &str, from: &str) -> Result<String, String> {
     )
 }
 
-pub fn plan(path: &Path) -> Result<(), String> {
-    let bytes = review::input(path, "PDD plan")?;
-    let spec = read_plan(&bytes)?;
+fn baseline() -> Result<String, String> {
     let baseline = change::select(&change::tips(None)?, false)?;
     if baseline.from == "empty" || !baseline.files.is_empty() {
         return Err("plan against a committed HEAD before staging changes".into());
     }
-    println!("{}", pin(&bytes, &spec.precedent, &baseline.from)?);
+    Ok(baseline.from)
+}
+
+pub fn plan(path: &Path) -> Result<(), String> {
+    let bytes = review::input(path, "PDD plan")?;
+    let spec = read_plan(&bytes)?;
+    println!("{}", pin(&bytes, &spec.precedent, &baseline()?)?);
     Ok(())
+}
+
+// Linux canonical terminals silently discard input after 4095 bytes before newline.
+// Stay below that ambiguous boundary; saved plan JSON retains its separate 1 MiB limit.
+const MAX_DRAFT_LINE_BYTES: usize = 4094;
+
+pub fn draft(input: impl BufRead, mut out: impl Write) -> Result<Vec<u8>, String> {
+    let from = baseline()?;
+    writeln!(
+        out,
+        "Baseline: {from}\nDraft the owner's requirement before implementation. Use independently observed baseline results.\n\
+         Each answer may contain up to {MAX_DRAFT_LINE_BYTES} UTF-8 bytes. Put longer or multiline values in JSON."
+    )
+    .map_err(|e| e.to_string())?;
+    let (bytes, spec) = guide(input, &mut out)?;
+    if baseline()? != from {
+        return Err(
+            "Baseline changed while drafting. Inspect the new baseline and start again.".into(),
+        );
+    }
+    pin(&bytes, &spec.precedent, &from)?;
+    writeln!(
+        out,
+        "Inspect the draft JSON and save it as UTF-8 in owner-controlled storage.\n\
+         Before staging, run: no-sheep plan <plan.json>\n\
+         Keep that pin and the trusted measurement harness outside the patch author's control.\n\
+         Measure the baseline, candidate and smaller variants with the same harness.\n\
+         A satisfied plan is not a formal proof, global minimality or permission to merge."
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(bytes)
+}
+
+fn guide(input: impl BufRead, mut out: impl Write) -> Result<(Vec<u8>, Plan), String> {
+    let mut input = input.take(review::MAX_INPUT_BYTES + 1);
+    let mut ask = |prompt: &str| -> Result<String, String> {
+        write!(out, "{prompt}")
+            .and_then(|_| out.flush())
+            .map_err(|e| e.to_string())?;
+        let mut value = String::new();
+        if input.read_line(&mut value).map_err(|e| e.to_string())? == 0 {
+            return Err("Plan cancelled before all answers were supplied.".into());
+        }
+        if input.limit() == 0 {
+            return Err("Plan answers exceed 1 MiB.".into());
+        }
+        // Observations are exact strings. Strip only the terminal's line ending.
+        if value.ends_with('\n') {
+            value.pop();
+            if value.ends_with('\r') {
+                value.pop();
+            }
+        }
+        if value.len() > MAX_DRAFT_LINE_BYTES {
+            return Err(format!(
+                "Plan answer exceeds {MAX_DRAFT_LINE_BYTES} UTF-8 bytes and may have been truncated by the terminal. Edit JSON for longer values. No draft emitted."
+            ));
+        }
+        Ok(value)
+    };
+    let yes_no = |value: String| match value.trim() {
+        "y" | "yes" => Ok(true),
+        "n" | "no" => Ok(false),
+        _ => Err("Answer yes or no. No draft emitted.".to_owned()),
+    };
+    let intent = ask("Intended outcome and behavior to preserve: ")?;
+    let precedent = ask("Closest tracked precedent (repository-relative path): ")?;
+    let mut files = Vec::new();
+    let mut path = ask("Allowed file (repository-relative path): ")?;
+    while !path.is_empty() {
+        files.push(json!({"path": path, "why": ask("Why is this file needed? ")?}));
+        path = ask("Another allowed file (blank finishes scope): ")?;
+    }
+    let mut checks = Vec::new();
+    let mut id = ask(
+        "Include at least one changed result and one preserved result.\n\
+         Check ID: ",
+    )?;
+    while !id.is_empty() {
+        let mut check = json!({
+            "id": id,
+            "before": ask("Observed before (exact one-line value; empty allowed): ")?,
+            "expected": ask("Expected after (exact one-line value; empty allowed): ")?
+        });
+        if yes_no(ask(
+            "Record an additional failure from a smaller variant? (yes/no): ",
+        )?)? {
+            check["counterexample"] = json!(ask("Predicted wrong value (empty allowed): ")?);
+        }
+        checks.push(check);
+        id = ask("Next check ID (blank finishes checks): ")?;
+    }
+    let require_review = yes_no(ask("Require a separate contextual review? (yes/no): ")?)?;
+    let mut bytes = serde_json::to_vec_pretty(&json!({
+        "version": 1, "intent": intent, "precedent": precedent,
+        "files": files, "checks": checks, "requireReview": require_review
+    }))
+    .map_err(|e| e.to_string())?;
+    bytes.push(b'\n');
+    if bytes.len() as u64 > review::MAX_INPUT_BYTES {
+        return Err("PDD plan exceeds 1 MiB.".into());
+    }
+    let spec = read_plan(&bytes)?;
+    Ok((bytes, spec))
 }
 
 // A Value map alone accepts a second setting with the same decoded name.
@@ -468,5 +576,210 @@ fn reason(blocker: &Value) -> String {
         "unexpected_reduction" => format!("Probe {probe}: {check} changed in an unpredicted way. Investigate before proceeding."),
         "unjustified" => format!("Probe {probe}: the smaller variant also meets the plan. Simplify or identify the missing requirement."),
         _ => blocker.to_string(),
+    }
+}
+
+#[cfg(test)]
+mod draft_tests {
+    use super::*;
+
+    fn answers() -> Vec<String> {
+        [
+            "Format the total and retain history",
+            "ui/summary.ts",
+            "ui/order.ts",
+            "Owns the order display",
+            "",
+            "total",
+            "3.5",
+            "$3.50",
+            "no",
+            "history",
+            "[42]",
+            "[42]",
+            "yes",
+            "[]",
+            "",
+            "yes",
+        ]
+        .map(str::to_owned)
+        .to_vec()
+    }
+
+    fn collect(answers: &[String]) -> Result<(Vec<u8>, Plan), String> {
+        guide(format!("{}\n", answers.join("\n")).as_bytes(), io::sink())
+    }
+
+    #[test]
+    fn draft_carries_the_owners_scope_checks_and_explicit_review_requirement() {
+        let mut answers = answers();
+        answers.splice(4..4, ["ui/labels.json".into(), "Owns labels".into()]);
+        let (bytes, _) = collect(&answers).unwrap();
+        let value: Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(
+            value,
+            json!({
+                "version": 1, "intent": "Format the total and retain history",
+                "precedent": "ui/summary.ts",
+                "files": [
+                    {"path": "ui/order.ts", "why": "Owns the order display"},
+                    {"path": "ui/labels.json", "why": "Owns labels"}
+                ],
+                "checks": [
+                    {"id": "total", "before": "3.5", "expected": "$3.50"},
+                    {"id": "history", "before": "[42]", "expected": "[42]", "counterexample": "[]"}
+                ],
+                "requireReview": true
+            })
+        );
+        *answers.last_mut().unwrap() = "no".into();
+        assert!(!collect(&answers).unwrap().1.require_review);
+    }
+
+    #[test]
+    fn draft_preserves_empty_unicode_and_space_sensitive_observations_with_crlf() {
+        let mut answers = answers();
+        answers[6] = "".into();
+        answers[7] = " ".into();
+        answers[10] = "  café\t ".into();
+        answers[11] = answers[10].clone();
+        answers[13] = "".into();
+        let input = format!("{}\r\n", answers.join("\r\n"));
+        let (bytes, spec) = guide(input.as_bytes(), io::sink()).unwrap();
+        assert_eq!(spec.checks[0].0.before, "");
+        assert_eq!(spec.checks[0].0.expected, " ");
+        assert_eq!(spec.checks[1].0.before, "  café\t ");
+        assert_eq!(spec.checks[1].0.expected, "  café\t ");
+        assert_eq!(spec.checks[1].0.counterexample.as_deref(), Some(""));
+        assert!(bytes.ends_with(b"\n"));
+    }
+
+    #[test]
+    fn draft_does_not_turn_missing_answers_into_empty_observations_or_consent() {
+        let answers = answers();
+        for end in 0..answers.len() {
+            let input = answers[..end]
+                .iter()
+                .map(|answer| format!("{answer}\n"))
+                .collect::<String>();
+            assert!(guide(input.as_bytes(), io::sink()).is_err(), "{end}");
+        }
+        for (index, replacement) in [(8, ""), (15, ""), (15, "maybe")] {
+            let mut incomplete = answers.clone();
+            incomplete[index] = replacement.into();
+            assert!(collect(&incomplete).is_err());
+        }
+    }
+
+    #[test]
+    fn draft_reuses_the_existing_plan_contract() {
+        for (index, replacement, reason) in [
+            (0, " ", "explicit intent"),
+            (1, "../summary.ts", "repository-relative precedent"),
+            (3, " ", "justified"),
+            (7, "3.5", "preservation check"),
+            (11, "[43]", "preservation check"),
+            (9, "total", "unique nonblank check IDs"),
+            (13, "[42]", "counterexample must differ"),
+        ] {
+            let mut answers = answers();
+            answers[index] = replacement.into();
+            let err = collect(&answers).err().unwrap();
+            assert!(err.contains(reason), "{err}");
+        }
+        let mut duplicate = answers();
+        duplicate.splice(4..4, ["ui/order.ts".into(), "Same owner".into()]);
+        assert!(collect(&duplicate).err().unwrap().contains("unique"));
+    }
+
+    #[test]
+    fn draft_rejects_terminal_lines_that_may_have_been_truncated() {
+        let mut rows = answers();
+        rows[6] = "x".repeat(4094);
+        assert_eq!(collect(&rows).unwrap().1.checks[0].0.before, rows[6]);
+        for value in [
+            "x".repeat(4095),
+            "x".repeat(5000),
+            format!("{} ", "é".repeat(2047)),
+        ] {
+            rows[6] = value;
+            assert!(
+                collect(&rows).is_err(),
+                "accepted a potentially truncated terminal answer"
+            );
+        }
+        let mut saved: Value = serde_json::from_slice(&collect(&answers()).unwrap().0).unwrap();
+        saved["checks"][0]["before"] = json!("x".repeat(5000));
+        let plan = read_plan(&serde_json::to_vec(&saved).unwrap()).unwrap();
+        assert_eq!(plan.checks[0].0.before.len(), 5000);
+    }
+
+    #[test]
+    fn draft_bounds_answers_and_serialized_json_without_truncating_either() {
+        let mut rows = answers();
+        let limit = review::MAX_INPUT_BYTES as usize;
+        rows.splice(
+            4..4,
+            (0..300).flat_map(|i| [format!("ui/extra-{i}.ts"), "x".repeat(3000)]),
+        );
+        let mut padding = limit - collect(&rows).unwrap().0.len();
+        for value in rows.iter_mut().filter(|value| value.starts_with('x')) {
+            let take = padding.min(4094 - value.len());
+            value.push_str(&"x".repeat(take));
+            padding -= take;
+        }
+        assert_eq!(padding, 0);
+        assert_eq!(collect(&rows).unwrap().0.len(), limit);
+        rows.iter_mut()
+            .find(|value| value.starts_with('x') && value.len() < 4094)
+            .unwrap()
+            .push('x');
+        assert!(
+            collect(&rows)
+                .err()
+                .unwrap()
+                .contains("PDD plan exceeds 1 MiB")
+        );
+        let mut input = answers();
+        input.splice(
+            14..14,
+            (0..300).flat_map(|i| {
+                [
+                    format!("stable-{i}"),
+                    "same".into(),
+                    "same".into(),
+                    "no".into(),
+                ]
+            }),
+        );
+        let original = collect(&input).unwrap().0;
+        let mut padding = limit - input.join("\n").len() - 1;
+        for answer in input.iter_mut().filter(|value| value.as_str() == "no") {
+            let take = padding.min(4094 - answer.len());
+            answer.push_str(&" ".repeat(take));
+            padding -= take;
+        }
+        assert_eq!(padding, 0);
+        assert_eq!(collect(&input).unwrap().0, original);
+        input
+            .iter_mut()
+            .find(|value| value.as_str() == "no")
+            .unwrap()
+            .push(' ');
+        assert!(
+            collect(&input)
+                .err()
+                .unwrap()
+                .contains("Plan answers exceed 1 MiB")
+        );
+        for size in [limit + 1, 4 * limit] {
+            rows[0] = "x".repeat(size);
+            assert!(
+                collect(&rows)
+                    .err()
+                    .unwrap()
+                    .contains("Plan answers exceed 1 MiB")
+            );
+        }
     }
 }

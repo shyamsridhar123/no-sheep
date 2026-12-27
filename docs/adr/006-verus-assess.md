@@ -4,7 +4,7 @@
 
 ## Context
 
-Can a maintainer check that the [NS-512 gate](../../CONTRIBUTING.md#pdd-gate) rejects incomplete evidence without trusting a second implementation? At `e64774d`, [the caller](../../src/gate.rs#L372-L392) propagates errors from [`assess`](../../src/gate.rs#L254-L318) but also checks accumulated blockers. A missing observation can add `missing_check` and still return `Ok(())`. Proving only the return value would miss that failure.
+Can a maintainer check that the [NS-512 gate](../../CONTRIBUTING.md#pdd-gate) rejects incomplete evidence without trusting a second implementation? At `e64774d`, [the caller](https://github.com/shyamsridhar123/no-sheep/blob/e64774dac455e8d22667e0bb4f3fa619841eefd0/src/gate.rs#L372-L392) propagates errors from [`assess`](https://github.com/shyamsridhar123/no-sheep/blob/e64774dac455e8d22667e0bb4f3fa619841eefd0/src/gate.rs#L254-L318) but also checks accumulated blockers. A missing observation can add `missing_check` and still return `Ok(())`. Proving only the return value would miss that failure.
 
 ## Decision
 
@@ -12,7 +12,7 @@ Borrow [PDD Kit's distinction between intent and proof](../../pdd-kit-review.md#
 
 ### Contract to freeze
 
-Assume the plan satisfies [`read_plan`](../../src/gate.rs#L82-L121) and the probe count is in `0..=MAX_PROBES`. For arbitrary typed evidence in any order and any initial blockers, prove the following on return:
+Assume the plan satisfies [`read_plan`](https://github.com/shyamsridhar123/no-sheep/blob/e64774dac455e8d22667e0bb4f3fa619841eefd0/src/gate.rs#L82-L121) and the probe count is in `0..=MAX_PROBES`. For arbitrary typed evidence in any order and any initial blockers, prove the following on return:
 
 1. Existing blockers remain an unchanged prefix, even on early error. Unknown check IDs, probe indices outside `0..count`, repeated observation IDs or duplicate `(probe, check)` pairs return `Err`. Otherwise the result is `Ok(())`.
 2. `assess` returns `Ok(())` **without adding blockers if and only if** all three conditions hold:

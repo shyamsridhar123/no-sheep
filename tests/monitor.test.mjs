@@ -114,13 +114,15 @@ for (const fail of ['', 'verification']) {
       assert.match(call.input, /^ADR-004 permits local validation, not hosted protection\./m);
       assert.ok(call.input.includes('docs/adr/004-protected-pdd-enforcement.md:1 Source'));
       for (const path of ['docs/adr/005-experimental-release.md', 'docs/adr/006-verus-assess.md', 'scripts/release-gates.mjs',
-        '.github/workflows/pages.yml', 'scripts/portable-files.mjs', 'src/content/docs/index.mdx']) {
+        '.github/workflows/pages.yml', 'scripts/portable-files.mjs', 'src/content/docs/index.mdx',
+        'integrations/vscode/package.json', 'integrations/vscode/README.md']) {
         assert.ok(call.input.includes(`${path}:1 Source`), path);
       }
       assert.ok(call.input.includes('scripts/entry.mjs:1 Source'));
       for (const path of ['examples/pdd.mjs', 'examples/windows-job.rs', 'scripts/build-windows-job.mjs',
         'tests/review/gate.rs', 'scripts/protect.mjs','scripts/supervise.mjs','tests/supervise.test.mjs', 'scripts/protected-git.mjs',
-        'scripts/measure.mjs', 'tests/protect.test.mjs', 'tests/protected-git.test.mjs', 'tests/measure.test.mjs']) {
+        'scripts/measure.mjs', 'tests/protect.test.mjs', 'tests/protected-git.test.mjs', 'tests/measure.test.mjs',
+        'integrations/vscode/extension.cjs', 'integrations/vscode/review.cjs', 'tests/editor.test.mjs']) {
         assert.equal(call.input.includes(`${path}:1 Source`), role !== 'release');
       }
       assert.ok(call.input.includes('README.md:1 Committed text\nREADME.md:2 [embedded data omitted]'));

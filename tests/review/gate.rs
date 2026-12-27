@@ -24,6 +24,19 @@ fn baseline() -> Repo {
     repo
 }
 
+#[test]
+#[cfg(target_os = "linux")]
+fn interactive_plan_refuses_canonical_terminal_truncation() {
+    let repo = baseline();
+    let index = fs::read(repo.0.join(".git/index")).unwrap();
+    let head = repo.git(&["rev-parse", "HEAD"]);
+    let script = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/plan-terminal.py");
+    let report = repo.run("", "python3", &["-I", script.to_str().unwrap(), CLI], 0);
+    assert!(report.contains("4094 preserved, 4095/5000 refused"));
+    assert_eq!(fs::read(repo.0.join(".git/index")).unwrap(), index);
+    assert_eq!(repo.git(&["rev-parse", "HEAD"]), head);
+}
+
 fn stage(repo: &Repo, text: &str) {
     repo.write(FILE, text);
     repo.git(&["add", FILE]);
@@ -384,6 +397,7 @@ fn base_and_event_share_the_pinned_selection_but_not_a_changed_base_tip() {
 fn gate_requires_one_plan_pin_and_scope_and_never_starts_a_client() {
     let repo = Repo::empty();
     for args in [
+        &["plan"][..],
         &["gate", "--staged"][..],
         &["review", "--staged", "--plan", PLAN],
         &["review", "--base", "main", "--proof", PROOF],
