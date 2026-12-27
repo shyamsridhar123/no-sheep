@@ -40,15 +40,17 @@ function parse(text) {
 }
 
 function flags(selection) {
-  if (!isAbsolute(selection.cli) || !isAbsolute(selection.cwd) ||
-      (process.platform === 'win32' && !selection.cli.toLowerCase().endsWith('.exe'))) {
-    throw Error('Select an absolute path to the native CLI executable and a local Git folder.');
+  const native = file => typeof file === 'string' && isAbsolute(file) &&
+    (process.platform !== 'win32' || (/^(?:[a-z]:[\\/]|[\\/]{2})/i.test(file) && /\.exe$/i.test(file)));
+  if (!native(selection.cli) || !native(selection.git) || !isAbsolute(selection.cwd)) {
+    throw Error('Select absolute paths to the native CLI and Git executables, and a local Git folder.');
   }
   const args = ['review'];
   if (selection.scope === 'staged') args.push('--staged');
   else if (selection.scope === 'base' && typeof selection.base === 'string' && selection.base.trim()) args.push('--base', selection.base);
   else throw Error('Choose an explicit staged or local base selection.');
-  if (selection.intent) args.push('--intent', selection.intent);
+  // Match Rust's White_Space definition; JavaScript trim also removes BOM but misses NEL.
+  if (selection.intent && /\P{White_Space}/u.test(selection.intent)) args.push('--intent', selection.intent);
   args.push('--json');
   return args;
 }
@@ -92,10 +94,10 @@ async function location(review, index, signal) {
   if (revision !== 'index' && !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(revision)) {
     throw Error('This location has no selected source revision.');
   }
-  const { cli, cwd } = review.selection;
+  const { cli, git, cwd } = review.selection;
   // An explicit stage keeps a literal path such as 0:order.js out of Git's stage syntax.
   const [source, rule] = await Promise.all([
-    run('git', ['--no-pager', '--no-optional-locks', '-c', 'core.fsmonitor=false', 'show',
+    run(git, ['--no-pager', '--no-optional-locks', '-c', 'core.fsmonitor=false', 'show',
       '--no-ext-diff', '--no-textconv', `${revision === 'index' ? ':0' : revision}:${item.path}`], cwd, signal),
     run(cli, ['explain', item.rule], cwd, signal),
   ]);

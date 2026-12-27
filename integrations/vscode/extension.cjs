@@ -77,35 +77,38 @@ function activate(context) {
       if (!vscode.workspace.isTrusted) throw Error('Trust this local workspace before running the CLI.');
       const folders = vscode.workspace.workspaceFolders ?? [];
       const folder = folders.length === 1 ? folders[0] : await vscode.window.showWorkspaceFolderPick();
-      if (!folder) return;
+      if (token !== generation || !folder) return;
       if (folder.uri.scheme !== 'file') throw Error('Open a local Git folder for this prototype.');
       const binaries = await vscode.window.showOpenDialog({ title: 'Select the trusted no-sheep executable',
         canSelectMany: false, canSelectFiles: true, canSelectFolders: false, openLabel: 'Use CLI' });
-      if (!binaries?.length) return;
+      if (token !== generation || !binaries?.length) return;
+      const git = await vscode.window.showOpenDialog({ title: 'Select the trusted Git executable',
+        canSelectMany: false, canSelectFiles: true, canSelectFolders: false, openLabel: 'Use Git' });
+      if (token !== generation || !git?.length) return;
       const choice = await vscode.window.showQuickPick([
         { label: 'Staged change', scope: 'staged' },
         { label: 'Committed change against a local base', scope: 'base' },
       ], { title: 'Choose the exact review scope' });
-      if (!choice) return;
+      if (token !== generation || !choice) return;
       const base = choice.scope === 'base' ? await vscode.window.showInputBox({
         prompt: 'Local base ref or full commit ID (no fetch)',
         validateInput: value => value.trim() ? undefined : 'Enter a local base.',
       }) : undefined;
-      if (choice.scope === 'base' && base === undefined) return;
+      if (token !== generation || (choice.scope === 'base' && base === undefined)) return;
       const intent = await vscode.window.showInputBox({ prompt: 'What should change and what must stay the same? Leave blank when intent is unknown.' });
-      if (intent === undefined) return;
+      if (token !== generation || intent === undefined) return;
       const mode = await vscode.window.showQuickPick(['Local questions (no reviewer)', 'Validate a local reviewer result'],
         { title: 'Read evidence locally' });
-      if (!mode) return;
+      if (token !== generation || !mode) return;
       let result;
       if (mode === 'Validate a local reviewer result') {
         const files = await vscode.window.showOpenDialog({ title: 'Select the reviewer reply JSON', canSelectMany: false,
           canSelectFiles: true, canSelectFolders: false, filters: { JSON: ['json'] } });
-        if (!files?.length) return;
+        if (token !== generation || !files?.length) return;
         result = files[0].fsPath;
       }
       if (token !== generation) return;
-      const loaded = await readReview({ cli: binaries[0].fsPath, cwd: folder.uri.fsPath,
+      const loaded = await readReview({ cli: binaries[0].fsPath, git: git[0].fsPath, cwd: folder.uri.fsPath,
         scope: choice.scope, base, intent, result }, controller.signal);
       if (token !== generation) return;
       review = loaded;

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import cp from 'node:child_process';
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import Module, { createRequire } from 'node:module';
@@ -13,6 +13,8 @@ const adapter = require('../integrations/vscode/review.cjs');
 const target = process.env.NO_SHEEP_VERIFY === '1'
   ? execFileSync('rustc', ['--print', 'host-tuple'], { encoding: 'utf8' }).trim() : '';
 const cli = join(import.meta.dirname, '..', 'target', target, 'release', process.platform === 'win32' ? 'no-sheep.exe' : 'no-sheep');
+const gitExecutable = execFileSync(process.platform === 'win32'
+  ? join(process.env.SystemRoot, 'System32', 'where.exe') : 'which', ['git'], { encoding: 'utf8' }).trim().split(/\r?\n/)[0];
 const intent = 'Display the order without changing history';
 
 function fixture(t) {
@@ -28,7 +30,7 @@ function fixture(t) {
     for (const key of Object.keys(process.env).filter(key => /^GIT_/i.test(key))) delete process.env[key];
     Object.assign(process.env, previous);
   });
-  const git = (...args) => execFileSync('git', args, { cwd, env, encoding: 'utf8', stdio: 'pipe' });
+  const git = (...args) => execFileSync(gitExecutable, args, { cwd, env, encoding: 'utf8', stdio: 'pipe' });
   const write = (path, text) => writeFileSync(join(cwd, path), text);
   git('init', '-q', '-b', 'main');
   git('config', 'user.name', 'Editor fixture');
@@ -44,7 +46,7 @@ function fixture(t) {
   const base = git('rev-parse', 'HEAD').trim();
   write(path, after);
   git('add', path);
-  const selection = { cwd, cli, scope: 'staged', intent };
+  const selection = { cwd, cli, git: gitExecutable, scope: 'staged', intent };
   const packet = () => JSON.parse(execFileSync(cli, ['review', '--staged', '--intent', intent, '--json'], { cwd, env }));
   const reply = (p, body) => {
     const result = join(cwd, 'reply.json');
@@ -193,7 +195,7 @@ test('NS-713 rechecks the index after reading source, and refs even for committe
   const intercepted = (...args) => original(...args);
   intercepted[promisify.custom] = async (command, args, options) => {
     const result = await execute(command, args, options);
-    if (drift && command === 'git' && args.includes('show')) {
+    if (drift && command === gitExecutable && args.includes('show')) {
       drift = false;
       changed++;
       f.write(f.path, 'new index\n');
@@ -219,6 +221,10 @@ test('NS-713 rechecks the index after reading source, and refs even for committe
 
 test('NS-713 missing CLI, failure, malformed JSON and interrupted processes never yield review evidence', async t => {
   const f = fixture(t);
+  for (const invalid of [{ cli: 'no-sheep' }, { git: 'git' }, { git: undefined },
+    ...(process.platform === 'win32' ? [{ git: '\\bin\\git.exe' }, { git: 'C:git.exe' }, { git: join(f.cwd, 'git.cmd') }] : [])]) {
+    await assert.rejects(adapter.readReview({ ...f.selection, ...invalid }), /absolute paths/);
+  }
   await assert.rejects(adapter.readReview({ ...f.selection, cli: join(f.cwd, 'absent.exe') }), /unavailable/);
   // A deliberately selected Node executable is a CLI double, not code named by a packet.
   const selection = { ...f.selection, cli: process.execPath };
@@ -275,7 +281,8 @@ function editor(t, f, reviewAdapter) {
     },
     window: {
       createTreeView: (id, options) => { host.view = { ...options, reveal: async () => {}, dispose() {} }; return host.view; },
-      showOpenDialog: async () => host.dialogs.shift(),
+      showOpenDialog: async options => options.title === 'Select the trusted Git executable'
+        ? [{ fsPath: gitExecutable }] : host.dialogs.shift(),
       showQuickPick: async items => items[host.choices.shift()],
       showInputBox: async () => host.inputs.shift(),
       showErrorMessage: async message => host.errors.push(message),
@@ -543,5 +550,84 @@ test('NS-713 overlapping location navigation keeps each source with its own evid
     const detail = JSON.parse(evidence.document.text);
     assert.ok(source.document.uri.path.endsWith('/' + detail.location.path));
     assert.equal(source.options.selection.start.line, detail.location.line - 1);
+  }
+});
+
+test('NS-713 source lookup never launches a workspace Git decoy on Windows', {
+  skip: process.platform !== 'win32' ? 'Windows searches the child working directory before PATH' : false,
+}, async t => {
+  const f = fixture(t);
+  const version = execFileSync(cli, ['--version'], { encoding: 'utf8' });
+  for (const name of ['git.exe', 'git.com']) {
+    const decoy = join(f.cwd, name);
+    // A renamed copy of the trusted CLI demonstrates lookup without running project code.
+    copyFileSync(cli, decoy);
+    try {
+      assert.equal(execFileSync('git', ['--version'], { cwd: f.cwd, env: f.env, encoding: 'utf8' }), version);
+      const review = await adapter.readReview(f.selection);
+      const index = review.locations.findIndex(item => item.rule === 'NS09');
+      const snapshot = await adapter.location(review, index);
+      assert.equal(snapshot.source, f.after);
+    } finally { rmSync(decoy); }
+  }
+});
+
+test('NS-713 blank intent is unknown while every nonblank request keeps its original bytes', async t => {
+  const f = fixture(t);
+  const direct = request => JSON.parse(execFileSync(cli, ['review', '--staged',
+    ...(request === undefined ? [] : ['--intent', request]), '--json'], { cwd: f.cwd, env: f.env }));
+  for (const request of ['', ' \t ', '\u0085\u00a0']) {
+    assert.deepEqual((await adapter.readReview({ ...f.selection, intent: request })).packet, direct());
+  }
+  for (const request of ['  Display the order  ', '\ufeff']) {
+    const packet = direct(request);
+    assert.deepEqual((await adapter.readReview({ ...f.selection, intent: request })).packet, packet);
+    const selection = { ...f.reply(packet, { outcome: 'keep', behavior: 'Keep display' }), intent: request };
+    assert.equal((await adapter.readReview(selection)).report.status, 'keep');
+  }
+});
+
+test('NS-713 clearing a pending startup dialog stops later prompts and permits a fresh review', async t => {
+  const f = fixture(t);
+  for (const selectedPrompt of ['workspace', 'Select the trusted no-sheep executable',
+    'Select the trusted Git executable', 'Choose the exact review scope', 'Local base ref or full commit ID (no fetch)',
+    'What should change and what must stay the same? Leave blank when intent is unknown.',
+    'Read evidence locally', 'Select the reviewer reply JSON']) {
+    await t.test(selectedPrompt, { timeout: 30_000 }, async t => {
+      const ui = editor(t, f);
+      ui.vscode.workspace.workspaceFolders.push({ uri: { scheme: 'file', fsPath: join(f.cwd, 'ui') } });
+      ui.vscode.window.showWorkspaceFolderPick = async () => ui.vscode.workspace.workspaceFolders[0];
+      ui.host.dialogs = [[{ fsPath: cli }], [{ fsPath: join(f.cwd, 'reply.json') }]];
+      ui.host.choices = [1, 1];
+      ui.host.inputs = [f.base, intent];
+      const entered = Promise.withResolvers(), resume = Promise.withResolvers();
+      const later = [];
+      let cleared = false;
+      for (const name of ['showWorkspaceFolderPick', 'showOpenDialog', 'showQuickPick', 'showInputBox']) {
+        const original = ui.vscode.window[name];
+        ui.vscode.window[name] = async (...args) => {
+          const label = name === 'showWorkspaceFolderPick' ? 'workspace'
+            : name === 'showQuickPick' ? args[1].title : args[0].title ?? args[0].prompt;
+          if (cleared) { later.push(label); return; }
+          const answer = await original(...args);
+          if (label === selectedPrompt) { entered.resolve(); await resume.promise; }
+          return answer;
+        };
+      }
+      const starting = ui.run('noSheep.review');
+      await entered.promise;
+      await ui.run('noSheep.clear');
+      cleared = true;
+      resume.resolve();
+      await starting;
+      assert.deepEqual(later, []);
+      assert.equal(ui.nodes().length, 0);
+      cleared = false;
+      ui.host.dialogs = [[{ fsPath: cli }]];
+      ui.host.choices = [0, 0];
+      ui.host.inputs = [intent];
+      await ui.run('noSheep.review');
+      assert.ok(ui.nodes().length > 0);
+    });
   }
 });

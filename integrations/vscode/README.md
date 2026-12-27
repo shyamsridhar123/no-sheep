@@ -6,7 +6,7 @@ This is a source-only development prototype under [ADR-002](../../docs/adr/002-d
 
 ## Try it locally
 
-Use a trusted local Git repository, VS Code, Git and a native No-Sheep executable. A development CLI can be built with `cargo build --locked --release`; the prototype also consumes the published CLI's version 1 JSON. No extra npm install is needed for the extension.
+Use a trusted local Git repository, VS Code, trusted Git on PATH for the CLI, and a native No-Sheep executable. Source snapshots use a separately selected native Git executable by absolute path. Both selected executables must be `.exe` files on Windows. A development CLI can be built with `cargo build --locked --release`; the prototype also consumes the published CLI's version 1 JSON. No extra npm install is needed for the extension.
 
 Open a development window from PowerShell, replacing both paths:
 
@@ -20,8 +20,8 @@ On Linux:
 code --new-window --disable-extensions --extensionDevelopmentPath /path/to/No-Sheep/integrations/vscode /path/to/your-repo
 ```
 
-1. Run **No-Sheep: Review Change Locally** from the Command Palette. Select the trusted `no-sheep.exe` or `no-sheep` executable. In a workspace with several folders, choose the repository first.
-2. Choose staged changes or committed changes against an explicit local base. Enter the request and preserved behavior. A blank request leaves intent unknown, as in the CLI.
+1. Run **No-Sheep: Review Change Locally** from the Command Palette. Select the trusted `no-sheep.exe` or `no-sheep` executable, then the trusted native Git executable for snapshots. In a workspace with several folders, choose the repository first.
+2. Choose staged changes or committed changes against an explicit local base. Enter the request and preserved behavior. A whitespace-only request leaves intent unknown, as in the CLI. Nonblank requests retain their original text, including surrounding spaces.
 3. Choose local questions, or select a local reviewer reply JSON file for the CLI to validate with `--result`. The view never invokes a reviewer. An existing reply requires the same selection and exact intent that produced its evidence ID.
 4. In **No-Sheep Review**, open **Review JSON**, **Selected patch**, or a location. A location opens selected source at the CLI line and a separate JSON document with its evidence and the CLI's rule explanation. Proposed checks and any supplied observations remain separate fields.
 
@@ -37,7 +37,7 @@ These are sampled checks, not a live watcher or merge guard. Open tabs and tree 
 
 ## Clear or remove
 
-Run **No-Sheep: Clear Review** to cancel pending startup and reads, close the prototype's snapshot tabs (including either side of a diff) and discard its in-memory view. Close the development window and reopen VS Code normally without `--extensionDevelopmentPath` to remove the prototype. There is no global installation, workspace configuration or project instruction block to undo. Do not remove your separately installed CLI unless you also want to stop using it in the terminal.
+Run **No-Sheep: Clear Review** to cancel pending startup and reads, close the prototype's snapshot tabs (including either side of a diff) and discard its in-memory view. If a picker is already open, close it; the cancelled startup opens no later prompts. Close the development window and reopen VS Code normally without `--extensionDevelopmentPath` to remove the prototype. There is no global installation, workspace configuration or project instruction block to undo. Do not remove your separately installed CLI unless you also want to stop using it in the terminal.
 
 ## Contributor checks
 
