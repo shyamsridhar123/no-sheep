@@ -113,6 +113,17 @@ function activate(context) {
       if (token !== generation) return;
       review = loaded;
       tree.message = statuses[review.report.status];
+      if (review.report.status === 'no_changes') {
+        tree.message += choice.scope === 'staged'
+          ? '. Check git status --short and git diff for unstaged edits.'
+          : '. Check the selected base and committed HEAD.';
+      } else if (review.report.status === 'pending_review') {
+        tree.message += !review.packet.intent
+          ? '. What must change for the caller? Repeat with the request.'
+          : review.locations.length
+            ? '. Open a question to inspect the selected line and rule.'
+            : '. Open the selected patch and check one caller against the request.';
+      }
       tree.description = 'Snapshot · not approval';
       nodes = [node('Review JSON (snapshot)', 'evidence'), node('Selected patch (snapshot)', 'patch'),
         ...review.locations.map((item, index) => node(`${item.rule} · ${display(item.path)}:${item.line} (${item.side ?? 'new'})`, 'location', index))];

@@ -316,6 +316,20 @@ function editor(t, f, reviewAdapter) {
   return { host, vscode, commands, contexts, providers, run, nodes, open, remove };
 }
 
+test('NS-715 editor gives separate next steps for an empty or quiet staged patch', async t => {
+  const f = fixture(t), ui = editor(t, f);
+  f.git('restore', '--staged', f.path);
+  await ui.run('noSheep.review');
+  assert.match(ui.host.view.message, /No changes selected.*git status/);
+  f.write(f.path, f.before.replace('display(order)', 'display(format(order))'));
+  f.git('add', f.path);
+  ui.host.dialogs.push([{ fsPath: cli }]);
+  ui.host.choices.push(0, 0);
+  ui.host.inputs.push(intent);
+  await ui.run('noSheep.review');
+  assert.match(ui.host.view.message, /Pending review.*check one caller/);
+});
+
 test('NS-713 editor opens the CLI coordinate, raw evidence and rule in read-only snapshots, then removes all registrations', async t => {
   const f = fixture(t), ui = editor(t, f);
   const before = f.state();

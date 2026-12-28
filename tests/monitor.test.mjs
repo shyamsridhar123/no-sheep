@@ -122,6 +122,7 @@ for (const fail of ['', 'verification']) {
       for (const path of ['examples/pdd.mjs', 'examples/windows-job.rs', 'scripts/build-windows-job.mjs',
         'tests/review/gate.rs', 'scripts/protect.mjs','scripts/supervise.mjs','tests/supervise.test.mjs', 'scripts/protected-git.mjs',
         'scripts/measure.mjs', 'tests/protect.test.mjs', 'tests/protected-git.test.mjs', 'tests/measure.test.mjs',
+        'src/gate/demo.rs', 'scripts/package_editor.py',
         'integrations/vscode/extension.cjs', 'integrations/vscode/review.cjs', 'tests/editor.test.mjs']) {
         assert.equal(call.input.includes(`${path}:1 Source`), role !== 'release');
       }

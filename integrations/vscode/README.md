@@ -1,10 +1,23 @@
-# No-Sheep editor prototype · NS-713
+# No-Sheep Local Review · VS Code preview
 
 Open the CLI's local review in VS Code. Questions and reviewer findings link to the same file, changed line, candidate rule and evidence. Source opens as a **read-only snapshot** of the selected index or commit, including the old side of deletions. Your current editor buffer can differ from that snapshot.
 
-This is a source-only development prototype under [ADR-002](../../docs/adr/002-developer-tool.md), not a published extension or part of the CLI archive. It adds no dependency, review engine, model call, hook or service. Rust still selects the change, generates questions and validates a supplied reviewer reply. The extension runs only the CLI and read-only Git commands after an explicit command. It writes no project files, instructions or settings.
+This development preview runs the CLI and read-only Git commands after an explicit command in a trusted workspace. The CLI selects the change, generates questions and validates a supplied reviewer reply. The extension writes no project files, instructions or settings. It adds no runtime dependencies or model calls. There is no Marketplace release.
 
-## Try it locally
+## Install a local VSIX
+
+Build from a trusted checkout on Windows or Linux with Git, Python 3.9+ and Node 24 with npm. From the repository root, run `py -3 -I scripts/package_editor.py` on Windows or `python3 -I scripts/package_editor.py` on Linux. The build uses committed files from HEAD. Local edits stay out. npm fetches the pinned VS Code packager and its dependencies if uncached. The script checks the archive contents and prints a new path and SHA-256 under `target/`. It refuses to overwrite an existing archive.
+
+Install only your own trusted build or one checked against an independently trusted digest. This unsigned VSIX contains the extension and license. Bring your own CLI and Git. Replace the sample path below with the printed one.
+
+```sh
+code --profile "No-Sheep Preview" --install-extension "/path/to/no-sheep-editor-REVISION.vsix"
+code --profile "No-Sheep Preview" --new-window "/path/to/your-repo"
+```
+
+Run **No-Sheep: Review Change Locally**. To remove this preview, run **No-Sheep: Clear Review** and then `code --profile "No-Sheep Preview" --uninstall-extension no-sheep-local.no-sheep-local-review`. This leaves your separate CLI and project files in place.
+
+## Run from source instead
 
 Use a trusted local Git repository, VS Code, trusted Git on PATH for the CLI, and a native No-Sheep executable. Source snapshots use a separately selected native Git executable by absolute path. Both selected executables must be `.exe` files on Windows. A development CLI can be built with `cargo build --locked --release`; the prototype also consumes the published CLI's version 1 JSON. No extra npm install is needed for the extension.
 
@@ -19,6 +32,8 @@ On Linux:
 ```sh
 code --new-window --disable-extensions --extensionDevelopmentPath /path/to/No-Sheep/integrations/vscode /path/to/your-repo
 ```
+
+## Review a change
 
 1. Run **No-Sheep: Review Change Locally** from the Command Palette. Select the trusted `no-sheep.exe` or `no-sheep` executable, then the trusted native Git executable for snapshots. In a workspace with several folders, choose the repository first.
 2. Choose staged changes or committed changes against an explicit local base. Enter the request and preserved behavior. A whitespace-only request leaves intent unknown, as in the CLI. Nonblank requests retain their original text, including surrounding spaces.
@@ -37,7 +52,7 @@ These are sampled checks, not a live watcher or merge guard. Open tabs and tree 
 
 ## Clear or remove
 
-Run **No-Sheep: Clear Review** to cancel pending startup and reads, close the prototype's snapshot tabs (including either side of a diff) and discard its in-memory view. If a picker is already open, close it; the cancelled startup opens no later prompts. Close the development window and reopen VS Code normally without `--extensionDevelopmentPath` to remove the prototype. There is no global installation, workspace configuration or project instruction block to undo. Do not remove your separately installed CLI unless you also want to stop using it in the terminal.
+Run **No-Sheep: Clear Review** to cancel pending startup and reads, close snapshot tabs (including either side of a diff) and discard the in-memory view. If a picker is already open, close it. For a source session, close the development window and reopen VS Code normally without `--extensionDevelopmentPath`.
 
 ## Contributor checks
 
