@@ -108,14 +108,16 @@ fn new_side<'a>(
     let mut lines = Vec::new();
     // Compare declarations only within one hunk and never carry a binding
     // across a possible change of scope. Uncertain matches retain the question.
-    let mut removed = Removed::default();
+    let mut old_scope = Scope::default();
+    let mut new_scope = Scope::default();
     let mut reliable = true;
     let mut statement = old_start == 1;
     for line in body.lines() {
-        // Context also participates in loops and calls on the old side.
-        // Only deleted declarations contribute replacement candidates.
+        // Only unchanged code at matching outer boundaries can open a
+        // shared block. Equal depths in two different blocks are insufficient.
+        let shared = line.starts_with(' ') && old_scope.outer() && new_scope.outer();
         if reliable && line.starts_with([' ', '-']) {
-            match removed.line(&line[1..], statement && line.starts_with('-')) {
+            match old_scope.line(&line[1..], statement && line.starts_with('-'), shared) {
                 Some(code) if !code.is_empty() => statement = statement_end(code),
                 Some(_) => {}
                 None => reliable = false,
@@ -125,20 +127,18 @@ fn new_side<'a>(
             b'-' => old_len += 1,
             b' ' | b'+' => {
                 if reliable
-                    && !removed.names.is_empty()
+                    && new_scope.outer()
+                    && !old_scope.names.is_empty()
                     && let Some((_, declaration)) = added_helper(line)
-                    && removed.names.contains(binding(declaration))
+                    && old_scope.names.contains(binding(declaration))
                 {
                     replaced.insert(lines.len());
                 }
-                if crosses(line, '{', '}') {
-                    removed = Removed::default();
-                } else if !removed.names.is_empty()
-                    && (crosses(line, '(', ')') || crosses(line, '[', ']'))
-                {
-                    // Entering a new loop header invalidates outer names, but
-                    // retain old-side nesting until the header actually ends.
-                    removed.names.clear();
+                if reliable && !new_scope.advance(&line[1..], shared) {
+                    reliable = false;
+                }
+                if new_scope.crossed {
+                    old_scope.names.clear();
                 }
                 // An export in another hunk can expose this helper. Don't issue
                 // questions in ambiguous module, comment or string context.
@@ -161,29 +161,6 @@ fn new_side<'a>(
         replaced.clear();
     }
     (lines.len() == count && old_len == old_count).then_some((start, lines))
-}
-
-// Complete one-line functions and object literals do not change the surrounding
-// scope. A closing brace before its opener can cross two scopes on one line.
-fn crosses(text: &str, open: char, close: char) -> bool {
-    if !text.contains([open, close]) {
-        return false;
-    }
-    if text.contains(['\'', '"', '`', '/']) {
-        return true;
-    }
-    let mut depth = 0;
-    for ch in text.chars() {
-        if ch == open {
-            depth += 1;
-        } else if ch == close {
-            if depth == 0 {
-                return true;
-            }
-            depth -= 1;
-        }
-    }
-    depth != 0
 }
 
 fn js_space(ch: char) -> bool {
@@ -209,20 +186,29 @@ fn declaration(mut text: &str) -> Option<(&str, &str)> {
 }
 
 #[derive(Default)]
-struct Removed<'a> {
+struct Scope<'a> {
+    crossed: bool,
     names: HashSet<&'a str>,
     depth: usize,
     quoted: Option<char>,
 }
 
-impl<'a> Removed<'a> {
+impl<'a> Scope<'a> {
+    fn outer(&self) -> bool {
+        self.depth == 0 && self.quoted.is_none()
+    }
+
+    fn advance(&mut self, text: &'a str, shared: bool) -> bool {
+        self.line(text, false, shared).is_some()
+    }
+
     // Record an outer declaration before entering its body. Deleted nested
     // declarations, string contents and block comments cannot replace a helper.
-    fn line(&mut self, text: &'a str, statement: bool) -> Option<&'a str> {
+    fn line(&mut self, text: &'a str, statement: bool, shared: bool) -> Option<&'a str> {
+        self.crossed = false;
         let mut list = false;
         if statement
-            && self.depth == 0
-            && self.quoted.is_none()
+            && self.outer()
             && let Some((kind, rest)) = declaration(text)
         {
             self.names.insert(binding(rest));
@@ -246,8 +232,12 @@ impl<'a> Removed<'a> {
                 // A regexp can contain escaped braces and quotes. Division
                 // and regexp literals require more context than this scan has.
                 '/' => return None,
+                '{' if shared && self.depth == 0 => self.names.clear(),
                 '(' | '[' | '{' => self.depth += 1,
-                ')' | ']' | '}' if self.depth == 0 => self.names.clear(),
+                ')' | ']' | '}' if self.depth == 0 => {
+                    self.crossed = true;
+                    self.names.clear();
+                }
                 ')' | ']' | '}' => self.depth -= 1,
                 ',' if list && self.depth == 0 => {
                     self.names.insert(binding(&text[i + 1..]));
@@ -292,8 +282,8 @@ fn in_file(
             let previous = lines[..i].last().map_or("", |s| s[1..].trim());
             let boundary = previous.is_empty()
                 || if previous.contains("//") {
-                    Removed::default()
-                        .line(previous, false)
+                    Scope::default()
+                        .line(previous, false, false)
                         .is_some_and(statement_end)
                 } else {
                     statement_end(previous)
@@ -1097,6 +1087,33 @@ mod tests {
                 .unwrap();
                 assert_eq!(qs.len(), 1, "{hunk}");
                 assert_eq!(qs[0]["rule"], "NS04");
+            }
+        }
+    }
+
+    #[test]
+    fn changed_enclosing_blocks_cannot_prove_helper_identity() {
+        for (opening, context, expected) in [
+            (
+                "-function job() {\n+if (ready) {",
+                "const label = 'ready';",
+                1,
+            ),
+            ("-function job() {\n+if (ready) {", "const label = '}';", 1),
+            (" function job() {", "const label = '{';", 0),
+        ] {
+            let hunk = format!(
+                "@@ -1,5 +1,5 @@\n{opening}\n   {context}\n   send(invoice);\n-  const dispatch = old;\n+  const dispatch = x => send(x);\n }}"
+            );
+            for gated in [false, true] {
+                let result = questions(
+                    &["invoice.js".into()],
+                    &patch("invoice.js", &hunk),
+                    crate::catalog().unwrap(),
+                    gated,
+                )
+                .unwrap();
+                assert_eq!(result.len(), expected, "{hunk}");
             }
         }
     }
