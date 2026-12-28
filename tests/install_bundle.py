@@ -50,24 +50,35 @@ class InstallTests(unittest.TestCase):
         checkout = self.root / 'project'
         checkout.mkdir()
         self.bin.mkdir(exist_ok=True)
-        for tool in ['git', 'npm']:
-            name = (tool + ('.exe' if tool == 'git' else '.cmd')) if os.name == 'nt' else tool
+        for tool in ['git', 'npm', 'node']:
+            name = (tool + ('.cmd' if tool == 'npm' else '.exe')) if os.name == 'nt' else tool
             for folder in [checkout, self.bin]:
                 stub = folder / name
                 stub.write_bytes(b'inert')
                 stub.chmod(0o755)
             with patch.object(packager, 'ROOT', checkout), patch.dict(os.environ, {'PATH': os.pathsep.join(['.', str(checkout)])}):
                 with self.assertRaises(SystemExit):
-                    packager.trusted_tool(tool)
+                    packager.trusted_tool(tool, packager.trusted_path())
                 os.environ['PATH'] += os.pathsep + str(self.bin)
-                self.assertEqual(Path(packager.trusted_tool(tool)), (self.bin / name).resolve())
+                directories = packager.trusted_path()
+                self.assertEqual(directories, [str(self.bin.resolve())])
+                self.assertEqual(Path(packager.trusted_tool(tool, directories)), (self.bin / name).resolve())
+
+        # An npm interpreter lookup must inherit the same checked directories.
+        env = {'PATH': os.pathsep.join([str(checkout), '.', str(self.bin)])}
+        with patch.object(packager, 'ROOT', checkout), patch.dict(os.environ, env, clear=True), \
+                patch.object(packager, 'check_output', return_value=b'fixture'), \
+                patch.object(packager, 'run', side_effect=RuntimeError('stop before npm')) as npm:
+            with self.assertRaisesRegex(RuntimeError, 'stop before npm'):
+                packager.main()
+            self.assertEqual(npm.call_args.kwargs['env']['PATH'], str(self.bin.resolve()))
 
     def test_editor_package_rejects_git_overrides_before_using_tools(self):
         packager = self.editor_packager()
         for key in ('GIT_DIR', 'GIT_WORK_TREE', 'GIT_COMMON_DIR', 'GIT_INDEX_FILE',
                     'GIT_OBJECT_DIRECTORY', 'GIT_ALTERNATE_OBJECT_DIRECTORIES'):
             with self.subTest(key=key), patch.dict(os.environ, {key: ''}, clear=True), \
-                    patch.object(packager, 'git') as git, patch.object(packager, 'trusted_tool') as lookup:
+                    patch.object(packager, 'check_output') as git, patch.object(packager, 'trusted_tool') as lookup:
                 with self.assertRaisesRegex(SystemExit, key):
                     packager.main()
                 git.assert_not_called()

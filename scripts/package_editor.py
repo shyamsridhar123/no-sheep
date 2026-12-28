@@ -10,24 +10,39 @@ from zipfile import ZipFile
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def trusted_tool(name):
-    # Windows may search the current folder before PATH, even with shutil.which.
-    filename = {'git': 'git.exe', 'npm': 'npm.cmd'}[name] if os.name == 'nt' else name
+def trusted_path():
+    # npm can start Node by name. Exclude relative entries, the checkout
+    # and aliases into it for both direct commands and child processes.
+    root = ROOT.resolve()
+    directories = []
     for entry in os.get_exec_path():
         directory = Path(entry.strip('"') if os.name == 'nt' else entry)
-        if not directory.is_absolute() or directory.is_relative_to(ROOT):
+        if not directory.is_absolute() or directory.is_relative_to(root):
             continue
         try:
-            path = (directory / filename).resolve(strict=True)
+            directory = directory.resolve(strict=True)
+            if not directory.is_dir() or directory.is_relative_to(root):
+                continue
+            if (directory / ('node.exe' if os.name == 'nt' else 'node')).resolve().is_relative_to(root):
+                continue
+            if os.pathsep not in str(directory):
+                directories.append(str(directory))
         except (OSError, RuntimeError):
             continue
-        if not path.is_relative_to(ROOT) and path.is_file() and os.access(path, os.X_OK):
+    return directories
+
+
+def trusted_tool(name, directories):
+    # Windows may search the current folder before PATH, even with shutil.which.
+    filename = {'git': 'git.exe', 'npm': 'npm.cmd', 'node': 'node.exe'}[name] if os.name == 'nt' else name
+    for directory in directories:
+        try:
+            path = (Path(directory) / filename).resolve(strict=True)
+        except (OSError, RuntimeError):
+            continue
+        if not path.is_relative_to(ROOT.resolve()) and path.is_file() and os.access(path, os.X_OK):
             return str(path)
     raise SystemExit(f'Add a trusted {name} installation outside the checkout to PATH.')
-
-
-def git(*args):
-    return check_output([trusted_tool('git'), '--no-replace-objects', *args], cwd=ROOT)
 
 
 def main():
@@ -36,13 +51,23 @@ def main():
                 'GIT_OBJECT_DIRECTORY', 'GIT_ALTERNATE_OBJECT_DIRECTORIES'):
         if key in os.environ:
             raise SystemExit(f'Unset {key} before packaging this checkout.')
-    npm = trusted_tool('npm')
+    directories = trusted_path()
+    git_exe = trusted_tool('git', directories)
+    npm = trusted_tool('npm', directories)
+    trusted_tool('node', directories)
+    env = dict(os.environ, PATH=os.pathsep.join(directories))
+
+    def git(*args):
+        return check_output([git_exe, '--no-replace-objects', *args], cwd=ROOT, env=env)
+
     revision = git('rev-parse', 'HEAD').decode().strip()
     target = ROOT / 'target' / f'no-sheep-editor-{revision}.vsix'
     if target.exists():
         raise SystemExit(f'Archive already exists at {target}')
     with TemporaryDirectory(prefix='no-sheep-editor-') as directory:
         folder = Path(directory)
+        if folder.resolve().is_relative_to(ROOT.resolve()):
+            raise SystemExit('Use a temporary directory outside the checkout.')
         inputs = {}
         for name in ('extension.cjs', 'review.cjs', 'package.json', 'README.md', 'LICENSE'):
             path = name if name == 'LICENSE' else f'integrations/vscode/{name}'
@@ -51,7 +76,7 @@ def main():
         run([npm, 'exec', '--yes', '--ignore-scripts', '--package=@vscode/vsce@4.1.1', '--',
              'vsce', 'package', '--no-dependencies', '--out', 'review.vsix',
              '--baseContentUrl', f'https://github.com/shyamsridhar123/no-sheep/blob/{revision}/integrations/vscode/'],
-            cwd=folder, check=True)
+            cwd=folder, check=True, env=env)
         package = folder / 'review.vsix'
         with ZipFile(package) as archive:
             expected = ['[Content_Types].xml', 'extension.vsixmanifest', 'extension/readme.md',

@@ -98,7 +98,7 @@ fn new_side<'a>(
         .split_once(" @@")?
         .0
         .split_once(" +")?;
-    let (_, old_count) = range(old)?;
+    let (old_start, old_count) = range(old)?;
     let (start, count) = range(new)?;
     let mut old_len = 0;
     let mut lines = Vec::new();
@@ -106,12 +106,13 @@ fn new_side<'a>(
     // across a possible change of scope. Uncertain matches retain the question.
     let mut removed = Removed::default();
     let mut reliable = true;
+    let mut statement = old_start == 1;
     for line in body.lines() {
         match line.as_bytes().first()? {
             b'-' => {
                 old_len += 1;
                 if reliable {
-                    reliable = removed.line(&line[1..]);
+                    reliable = removed.line(&line[1..], statement);
                 }
             }
             b' ' | b'+' => {
@@ -142,6 +143,14 @@ fn new_side<'a>(
             }
             b'\\' if line == "\\ No newline at end of file" => (),
             _ => return None,
+        }
+        if line.starts_with([' ', '-']) {
+            let old = line[1..].trim();
+            if !old.is_empty() && !old.starts_with("//") {
+                // In "const handler =\nfunction f() {}", f is local to the
+                // expression. Never infer an outer binding from a continuation.
+                statement = !old.contains("//") && old.ends_with([';', '{', '}']);
+            }
         }
     }
     if !reliable {
@@ -203,16 +212,12 @@ struct Removed<'a> {
 impl<'a> Removed<'a> {
     // Record an outer declaration before entering its body. Deleted nested
     // declarations, string contents and block comments cannot replace a helper.
-    fn line(&mut self, text: &'a str) -> bool {
-        // Delimiters can straddle the start of a hunk. Do not try to infer
-        // executable bindings through block comments or template interpolation.
-        if text.contains('`') || text.contains("/*") || text.contains("*/") {
-            return false;
-        }
+    fn line(&mut self, text: &'a str, statement: bool) -> bool {
         let mut list = false;
         if self.depth == 0
             && self.quoted.is_none()
             && let Some((kind, rest)) = declaration(text)
+            && (kind != "function" || statement)
         {
             self.names.insert(binding(rest));
             list = kind != "function";
@@ -259,6 +264,14 @@ fn in_file(
     let mut budget = *remaining;
     let mut ambiguous = false;
     let mut matched_replacement = false;
+    // Removing the two delimiters of an example can span separate hunks,
+    // even when the helper itself changed in a third hunk. Keep the question.
+    let uncertain_old_context = section
+        .lines()
+        .filter_map(|line| line.strip_prefix('-'))
+        .any(|text| {
+            text.contains('`') || text.contains("/*") || text.contains("*/") || text.ends_with('\\')
+        });
     for hunk in section.split("\n@@ ").skip(1) {
         let mut replaced = HashSet::new();
         let (start, lines) = new_side(hunk, &mut ambiguous, &mut replaced)?;
@@ -305,7 +318,7 @@ fn in_file(
                 }
                 continue;
             }
-            if replaced.contains(&i) {
+            if !uncertain_old_context && replaced.contains(&i) {
                 matched_replacement = true;
                 continue;
             }
@@ -1052,6 +1065,37 @@ mod tests {
                 let qs = questions(
                     &["billing.js".into()],
                     &patch("billing.js", hunk),
+                    crate::catalog().unwrap(),
+                    gated,
+                )
+                .unwrap();
+                assert_eq!(qs.len(), 1, "{hunk}");
+                assert_eq!(qs[0]["rule"], "NS04");
+            }
+        }
+    }
+
+    #[test]
+    fn deleted_delimiters_and_expression_context_do_not_hide_a_new_helper() {
+        let mut hunks = Vec::new();
+        for (start, end) in [("/*", "*/"), ("const sample = `", "`;")] {
+            hunks.push(format!("@@ -1,2 +1 @@\n-{start}\n unrelated\n@@ -20,2 +19,2 @@\n send(invoice);\n-const dispatch = legacy;\n+const dispatch = x => send(x);\n@@ -45,2 +44 @@\n unrelated\n-{end}"));
+        }
+        for (prefix, suffix) in [
+            ("const handler =", ";"),
+            ("const list = [", "];"),
+            ("use(", ");"),
+            ("const handler =\n // next expression", ";"),
+        ] {
+            let count = prefix.lines().count() + 4;
+            let context = prefix.replace('\n', "\n ");
+            hunks.push(format!("@@ -1,{} +1,{count} @@\n {context}\n-function dispatch(x) {{ return old(x); }}\n+replacement\n {suffix}\n send(invoice);\n+const dispatch = x => send(x);", count-1));
+        }
+        for hunk in hunks {
+            for gated in [false, true] {
+                let qs = questions(
+                    &["billing.js".into()],
+                    &patch("billing.js", &hunk),
                     crate::catalog().unwrap(),
                     gated,
                 )
