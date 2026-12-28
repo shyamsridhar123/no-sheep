@@ -256,6 +256,10 @@ test('only an explicit local release build can sign; hash the verified bytes', t
 
 test('bundle README distinguishes development and release versions regardless of HEAD', () => {
   const build = { revision: 'a'.repeat(40), host: 'x86_64-unknown-linux-gnu' };
+  const intro = bundleReadme('.', { ...build, version: '0.2.0-dev' });
+  for (const command of ['no-sheep demo', 'git diff --cached', 'no-sheep review --staged --intent']) {
+    assert.ok(intro.includes(command), command);
+  }
   const warning = 'Development build only.';
   assert.ok(bundleReadme('.', { ...build, version: '0.1.0-dev' }).includes(warning));
   assert.ok(!bundleReadme('.', { ...build, version: '0.1.0' }).includes(warning));

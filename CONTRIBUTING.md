@@ -21,7 +21,9 @@ Use `--json` for literal patch data; multiline review text preserves tabs and ne
 - `instructions`: tracked regular `AGENTS.md` and `CLAUDE.md` paths for each changed file, from root to parent.
 - `instructionBlobs`: instruction path to Git blob ID. Inspect those versions, callers, precedents and tests at the selected revision, not newer worktree copies.
 
-`no-sheep explain NS04` shows the bundled rule and exception. A new one-argument `.js` or `.ts` forwarder within three lines of an unchanged matching call can prompt a question, not a finding. Check for a supported facade or error translation before removing it.
+`no-sheep explain NS04` shows the bundled rule and exception. In the development build, local questions cover selected patterns in `.js`, `.ts`, `.mjs` and `.cjs` files. A new one-argument function or single-line `const dispatch = x => send(x);` within three lines of an unchanged matching call can prompt a question. Arrows require a terminating semicolon. Check for a supported facade, receiver or error translation before removing a helper. Changed questions require fresh review evidence and can introduce new alternative checks in the gate.
+
+Run `no-sheep review --help` for scope selection. Text output gives the next action for the selected scope. Eligibility counts describe suffixes only. A pending packet with no questions still needs review. A reviewer preview summarizes the scope and input byte count before the full input. Check the named client, data and potential cost before authorizing that exact preview.
 
 Additional JS/TS questions: NS07 checks an added catch that only rethrows the same binding around one unchanged call. NS09 checks an added `//` comment that literally repeats the next unchanged call. Error translation and explanatory prose are controls. Both are limited to simple calls, 160-byte snippets and 32 additional questions combined. Required notices, cleanup and supported interfaces override apparent redundancy. A missing question is not a pass.
 
@@ -52,7 +54,7 @@ The CLI reads the result before rebuilding the packet, binding the response to s
 
 ### Editor prototype · NS-713
 
-The [source-only VS Code view](integrations/vscode/README.md) is a reversible consumer of this version 1 JSON under ADR-002. It uses the developer-selected native CLI for an explicit staged/base selection and optional `--result` validation. Source snapshots use a separately selected native Git executable by absolute path, avoiding working-directory executable lookup. Rust continues to own evidence and review policy. There is no model SDK, second review engine, distribution channel or background service.
+The [VS Code preview and local packaging instructions](integrations/vscode/README.md) use the same version 1 JSON under ADR-002. The view uses the developer-selected native CLI for an explicit staged/base selection and optional `--result` validation. Source snapshots use a separately selected native Git executable by absolute path. Rust owns evidence and review policy. Keep the unsigned VSIX local. Marketplace publication is outside this checkpoint.
 
 The adapter reruns the selection and result validation on each navigation, then checks again after reading source. Old-side findings read the selected `from` commit; new-side locations read the selected index or `to` commit. A read-only content provider keeps those coordinates independent of changed or unsaved working files. The full packet, validated response, location fields and CLI rule explanation stay available as text. No markdown commands or source-provided commands execute.
 
@@ -302,6 +304,10 @@ Show a new reader the preview without coaching. Record starts, first useful deci
 > A store must record a history entry every time a shopper opens a product. Switching currency redraws the price. You asked an agent to format the price. It added both the formatter and `remember(product.id)` inside `renderPrice`. What would you keep or change? How would you check that in the store, and what would you expect?
 
 Record the first answer and its elapsed time when both the decision and check are supplied. Afterward, check whether the reader kept the formatting, preserved history for each open and ruled out extra entries on currency changes. Retain incomplete starts, incorrect answers, interruptions and blockers privately. Record elapsed time even beyond five minutes and flag any coaching. A missing or incorrect check leaves time to a useful decision unknown.
+
+**CLI follow-up · NS-714–715.** For a separate attempt, start when a new reader opens the quickstart. Include installation time and mark the first successful command. Provide a disposable checkout with a saved but unstaged change. Use the product example above with a fresh reader who has not seen its answer. Record whether they select the right bytes, distinguish a pending packet from approval, and give a decision with a caller check. Do not supply hints or count a demo replay as human evidence.
+
+Keep one private record per start with the operating system, CLI version, elapsed time to first command and decision, decision, caller check, blockers, coaching and interruptions. Keep abandoned starts in the count. Use five minutes as a target. If selection fails, revisit the quickstart. If zero questions looks like approval, revise the summary. If the check is unclear, test the demo after recording the first attempt.
 
 ### GitHub Pages · NS-605
 

@@ -268,6 +268,11 @@ class InstallTests(unittest.TestCase):
             with patch.dict(os.environ, dict(env, PATH=str(self.bin)), clear=True):
                 output = subprocess.check_output([installer.BINARY, '--version'], cwd=self.root, text=True)
             self.assertEqual(output.strip(), 'no-sheep ' + expected)
+            if expected == version:
+                demo = subprocess.check_output([self.target, 'demo'], cwd=self.root, env=env,
+                                               stdin=subprocess.DEVNULL, encoding='utf-8')
+                for state in ('blocked (regression)', 'blocked (unjustified)', 'satisfied for this plan'):
+                    self.assertIn(state, demo)
             packet = json.loads(subprocess.check_output(
                 [self.target, 'review', '--staged', '--intent', 'Format the total', '--json'], cwd=project, env=env))
             self.assertEqual(packet['status'], 'pending_review')
