@@ -104,29 +104,24 @@ fn new_side<'a>(
     let mut lines = Vec::new();
     // Compare declarations only within one hunk and never carry a binding
     // across a possible change of scope. Uncertain matches retain the question.
-    let mut removed = HashSet::new();
+    let mut removed = Removed::default();
     for line in body.lines() {
         match line.as_bytes().first()? {
             b'-' => {
                 old_len += 1;
-                let old = &line[1..];
-                if scope_boundary(old) {
-                    removed.clear();
-                } else {
-                    removed_bindings(old, &mut removed);
-                }
+                removed.line(&line[1..]);
             }
             b' ' | b'+' => {
-                if !removed.is_empty()
+                if !removed.names.is_empty()
                     && let Some(declaration) = line
                         .strip_prefix("+function ")
                         .or_else(|| line.strip_prefix("+const "))
-                    && removed.contains(binding(declaration))
+                    && removed.names.contains(binding(declaration))
                 {
                     replaced.insert(lines.len());
                 }
-                if !removed.is_empty() && scope_boundary(line) {
-                    removed.clear();
+                if scope_boundary(line) {
+                    removed = Removed::default();
                 }
                 // An export in another hunk can expose this helper. Don't issue
                 // questions in ambiguous module, comment or string context.
@@ -180,49 +175,70 @@ fn binding(text: &str) -> &str {
         .unwrap_or_default()
 }
 
-fn removed_bindings<'a>(mut text: &'a str, removed: &mut HashSet<&'a str>) {
+fn declaration(mut text: &str) -> Option<(&str, &str)> {
     let keyword = loop {
-        let Some((word, rest)) = text.trim_start_matches(js_space).split_once(js_space) else {
-            return;
-        };
+        let (word, rest) = text.trim_start_matches(js_space).split_once(js_space)?;
         text = rest.trim_start_matches(js_space);
         if !matches!(word, "export" | "default" | "async") {
             break word;
         }
     };
-    if !matches!(keyword, "function" | "const" | "let" | "var") {
-        return;
-    }
-    removed.insert(binding(text));
-    if keyword == "function" {
-        return;
-    }
+    matches!(keyword, "function" | "const" | "let" | "var").then_some((keyword, text))
+}
 
-    // Only top-level commas in a declaration introduce another binding.
-    // Stop at ambiguous regexp, comment, template or type-argument syntax.
-    let mut depth = 0usize;
-    let mut chars = text.char_indices();
-    while let Some((i, ch)) = chars.next() {
-        match ch {
-            '\'' | '"' => {
-                while let Some((_, c)) = chars.next() {
-                    if c == ch {
-                        break;
-                    }
-                    if c == '\\' {
-                        chars.next();
-                    }
+#[derive(Default)]
+struct Removed<'a> {
+    names: HashSet<&'a str>,
+    depth: usize,
+    comment: bool,
+    quoted: Option<char>,
+}
+
+impl<'a> Removed<'a> {
+    // Record an outer declaration before entering its body. Deleted nested
+    // declarations, string contents and block comments cannot replace a helper.
+    fn line(&mut self, text: &'a str) {
+        let mut list = false;
+        if self.depth == 0
+            && !self.comment
+            && self.quoted.is_none()
+            && let Some((kind, rest)) = declaration(text)
+        {
+            self.names.insert(binding(rest));
+            list = kind != "function";
+        }
+        let mut chars = text.char_indices().peekable();
+        while let Some((i, ch)) = chars.next() {
+            if self.comment {
+                if ch == '*' && chars.next_if(|(_, c)| *c == '/').is_some() {
+                    self.comment = false;
                 }
+                continue;
             }
-            '(' | '[' | '{' => depth += 1,
-            ')' | ']' | '}' if depth == 0 => break,
-            ')' | ']' | '}' => depth -= 1,
-            ',' if depth == 0 => {
-                removed.insert(binding(&text[i + 1..]));
+            if let Some(quote) = self.quoted {
+                if ch == quote {
+                    self.quoted = None;
+                } else if ch == '\\' {
+                    chars.next();
+                }
+                continue;
             }
-            ';' if depth == 0 => break,
-            '/' | '`' | '<' => break,
-            _ => {}
+            match ch {
+                '\'' | '"' | '`' => self.quoted = Some(ch),
+                '/' if chars.next_if(|(_, c)| *c == '/').is_some() => break,
+                '/' if chars.next_if(|(_, c)| *c == '*').is_some() => self.comment = true,
+                // The opening delimiter might have been outside the hunk.
+                '*' if chars.next_if(|(_, c)| *c == '/').is_some() => self.names.clear(),
+                '(' | '[' | '{' => self.depth += 1,
+                ')' | ']' | '}' if self.depth == 0 => self.names.clear(),
+                ')' | ']' | '}' => self.depth -= 1,
+                ',' if list && self.depth == 0 => {
+                    self.names.insert(binding(&text[i + 1..]));
+                }
+                ';' if self.depth == 0 => list = false,
+                '/' | '<' => list = false,
+                _ => {}
+            }
         }
     }
 }
@@ -1035,6 +1051,40 @@ mod tests {
                 .unwrap();
                 assert_eq!(qs.len(), 1, "{hunk}");
                 assert_eq!(qs[0]["rule"], "NS04");
+            }
+        }
+    }
+
+    #[test]
+    fn deleted_text_is_not_a_binding_but_a_reformatted_function_is() {
+        for (old, expected) in [
+            ("/*\nconst dispatch = legacy;\n*/", 1),
+            ("const note = `\nconst dispatch = legacy;\n`;", 1),
+            ("const note = 'line\\\nconst dispatch = legacy;\\\nend';", 1),
+            ("function dispatch(x) {\n  return send(x);\n}", 0),
+            (
+                "function dispatch(x) {\n  // }\n  if (x) { log('}'); }\n  return send(x);\n}",
+                0,
+            ),
+            (
+                "function outer() {\n  function dispatch(x) {\n    return old(x);\n  }\n}",
+                1,
+            ),
+        ] {
+            let count = old.lines().count() + 1;
+            let deletion = old.replace('\n', "\n-");
+            let hunk = format!(
+                "@@ -1,{count} +1,2 @@\n send(invoice);\n-{deletion}\n+function dispatch(x) {{ return send(x); }}"
+            );
+            for gated in [false, true] {
+                let questions = questions(
+                    &["billing.js".into()],
+                    &patch("billing.js", &hunk),
+                    crate::catalog().unwrap(),
+                    gated,
+                )
+                .unwrap();
+                assert_eq!(questions.len(), expected, "{old}");
             }
         }
     }
