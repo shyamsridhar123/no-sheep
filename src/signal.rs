@@ -203,6 +203,19 @@ fn declaration(mut text: &str) -> Option<(&str, &str)> {
     matches!(keyword, "function" | "const" | "let" | "var").then_some((keyword, text))
 }
 
+fn regex_start(prefix: &str) -> bool {
+    let prefix = prefix.trim_end_matches(js_space);
+    prefix.ends_with(['=', '(', '[', ',', ':', '?'])
+        || prefix.ends_with("=>")
+        || ["return", "throw", "case"].iter().any(|keyword| {
+            prefix.strip_suffix(keyword).is_some_and(|before| {
+                // A property such as obj.return may be followed by division.
+                let before = before.trim_end_matches(js_space);
+                before.is_empty() || before.ends_with(['{', '}', ';', ')', ':'])
+            })
+        })
+}
+
 #[derive(Default)]
 struct Scope<'a> {
     crossed: bool,
@@ -250,12 +263,9 @@ impl<'a> Scope<'a> {
                     code = &text[..i];
                     break;
                 }
-                // In an initializer the opening slash starts an expression.
+                // At an expression start the slash opens a regex literal.
                 // Only an unescaped slash outside a character class ends it.
-                '/' if text[..i]
-                    .trim_end()
-                    .ends_with(['=', '(', '[', ',', ':', '?']) =>
-                {
+                '/' if regex_start(&text[..i]) => {
                     let mut class = false;
                     loop {
                         match chars.next()?.1 {
@@ -1173,6 +1183,9 @@ mod tests {
             r"const separator = /\/\//;",
             r"const sep = /[//]/g;",
             r"const sep = /\/\//; // path",
+            r"function pattern() { return /[//]/; }",
+            r"function pattern() { return/\/\//; } // literal",
+            r"const pattern = () => /[//]/;",
         ] {
             let diff = format!("@@ -1,2 +1,3 @@\n {prefix}\n+// send(item);\n send(item);");
             for gated in [false, true] {
@@ -1189,6 +1202,8 @@ mod tests {
         for prefix in [
             r"const sep = /\/\// + // ;",
             "const half = total / amount + // ;",
+            r"return /[//]/ + // ;",
+            "const ratio = obj.return / amount + // ;",
         ] {
             let diff = patch(
                 "billing.js",
