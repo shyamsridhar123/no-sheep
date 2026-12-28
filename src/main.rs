@@ -208,6 +208,10 @@ fn run(args: &[std::ffi::OsString]) -> Result<ExitCode, String> {
             println!("{}", review::HELP);
             Ok(())
         }
+        [cmd, flag] if cmd == "review" && flag == "--local-extensions" => {
+            println!("{}", signal::EXTENSIONS.join("\n"));
+            Ok(())
+        }
         [cmd] if cmd == "demo" => gate::demo::run(interactive() && io::stdout().is_terminal()),
         [cmd] if cmd == "--version" => {
             println!("no-sheep {}", env!("CARGO_PKG_VERSION"));

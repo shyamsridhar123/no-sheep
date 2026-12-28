@@ -340,6 +340,12 @@ fn demo_and_review_help_work_outside_git_without_setup() {
     let repo = Repo::empty();
     let help = repo.run("", CLI, &["review", "--help"], 0);
     assert!(help.contains("review --staged") && help.contains("pending_review"));
+    let suffixes = repo.run("", CLI, &["review", "--local-extensions"], 0);
+    assert_eq!(
+        suffixes.lines().collect::<Vec<_>>(),
+        [".js", ".ts", ".mjs", ".cjs"]
+    );
+    repo.run("", CLI, &["review", "--local-extensions", "--staged"], 2);
     let demo = repo.run("", CLI, &["demo"], 0);
     for line in [
         "Simulation",

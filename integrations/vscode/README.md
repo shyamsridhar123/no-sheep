@@ -40,7 +40,9 @@ code --new-window --disable-extensions --extensionDevelopmentPath /path/to/No-Sh
 3. Choose local questions, or select a local reviewer reply JSON file for the CLI to validate with `--result`. The view never invokes a reviewer. An existing reply requires the same selection and exact intent that produced its evidence ID.
 4. In **No-Sheep Review**, open **Review JSON**, **Selected patch**, or a location. A location opens selected source at the CLI line and a separate JSON document with its evidence and the CLI's rule explanation. Proposed checks and any supplied observations remain separate fields.
 
-**Pending review** remains pending with zero questions. **No changes selected** is an empty comparison. **Ask**, **Keep**, **No findings** and **Findings** are structurally validated reviewer responses, not approval. The full selected patch is available even when no location is listed.
+**Pending review** remains pending with zero questions. The view asks the selected CLI for eligible suffixes with `review --local-extensions`. Earlier builds without this query use their known `.js` and `.ts` scope. An unknown legacy version shows eligibility as unavailable. The count covers file types only. Review the full patch even when no location is listed.
+
+**No changes selected** is an empty comparison. **Ask**, **Keep**, **No findings** and **Findings** are structurally validated reviewer responses, not approval.
 
 ## Freshness and failure
 

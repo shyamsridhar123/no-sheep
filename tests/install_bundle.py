@@ -38,6 +38,19 @@ def check_signed_mac(path, cert):
 
 
 class InstallTests(unittest.TestCase):
+    def test_editor_package_rejects_git_overrides_before_using_tools(self):
+        spec = importlib.util.spec_from_file_location('packager', ROOT / 'scripts/package_editor.py')
+        packager = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(packager)
+        for key in ('GIT_DIR', 'GIT_WORK_TREE', 'GIT_COMMON_DIR', 'GIT_INDEX_FILE',
+                    'GIT_OBJECT_DIRECTORY', 'GIT_ALTERNATE_OBJECT_DIRECTORIES'):
+            with self.subTest(key=key), patch.dict(os.environ, {key: ''}, clear=True), \
+                    patch.object(packager, 'git') as git, patch.object(packager, 'which', return_value=None) as which:
+                with self.assertRaisesRegex(SystemExit, key):
+                    packager.main()
+                git.assert_not_called()
+                which.assert_not_called()
+
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)

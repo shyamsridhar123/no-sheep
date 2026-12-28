@@ -15,6 +15,7 @@ pub const HELP: &str = "Review a Git change locally. No setup, model or upload r
   no-sheep review --staged --intent \"Format totals and keep history unchanged\"
   no-sheep review --base main             Compare committed HEAD with its merge base
   no-sheep review --pr-event event.json   Use the exact event checkout
+  no-sheep review --local-extensions      List file suffixes eligible for local questions
 
 Inspect staged changes first with git diff --cached. Unstaged edits stay out.
 With no example ready, try no-sheep demo outside your repository.
@@ -40,7 +41,10 @@ fn next_step(scope: &str, files: &[String], has_intent: bool, questions: usize) 
         .filter(|path| crate::signal::eligible(path))
         .count();
     let coverage = if eligible == 0 {
-        "No eligible files for local questions (.js, .ts, .mjs, .cjs).".into()
+        format!(
+            "No eligible files for local questions ({}).",
+            crate::signal::EXTENSIONS.join(", ")
+        )
     } else if files.len() == 1 {
         "One file eligible for local questions.".into()
     } else {

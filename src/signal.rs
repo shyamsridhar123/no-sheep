@@ -1,5 +1,6 @@
 //! Patch-local questions, not evidence of a contract or safe removal.
 use serde_json::{Value, json};
+use std::collections::HashSet;
 
 const MAX_QUOTED_BYTES: usize = 160;
 pub const ADDITIONAL_LIMIT: usize = 32;
@@ -22,11 +23,10 @@ impl Active {
     }
 }
 
+pub const EXTENSIONS: [&str; 4] = [".js", ".ts", ".mjs", ".cjs"];
+
 pub fn eligible(path: &str) -> bool {
-    matches!(
-        path.rsplit_once('.'),
-        Some((_, "js" | "ts" | "mjs" | "cjs"))
-    )
+    EXTENSIONS.iter().any(|suffix| path.ends_with(suffix))
 }
 
 pub fn questions(
@@ -100,11 +100,7 @@ fn new_side<'a>(hunk: &'a str, ambiguous: &mut bool) -> Option<(usize, Vec<&'a s
     let mut lines = Vec::new();
     for line in body.lines() {
         match line.as_bytes().first()? {
-            // A replaced or moved function isn't necessarily new.
-            b'-' => {
-                *ambiguous |= line.contains("function") || line.contains("=>");
-                old_len += 1;
-            }
+            b'-' => old_len += 1,
             b' ' | b'+' => {
                 // An export in another hunk can expose this helper. Don't issue
                 // questions in ambiguous module, comment or string context.
@@ -126,6 +122,22 @@ fn new_side<'a>(hunk: &'a str, ambiguous: &mut bool) -> Option<(usize, Vec<&'a s
     (lines.len() == count && old_len == old_count).then_some((start, lines))
 }
 
+// A helper can move between hunks. Only a deleted declaration of that name
+// makes its addition a possible replacement. An inline callback binds no name.
+fn removed_binding(line: &str) -> Option<&str> {
+    let text = line.strip_prefix('-')?.trim_start();
+    let text = text.strip_prefix("export ").unwrap_or(text).trim_start();
+    let text = text.strip_prefix("default ").unwrap_or(text).trim_start();
+    let declaration = ["function ", "async function ", "const ", "let ", "var "]
+        .iter()
+        .find_map(|prefix| text.strip_prefix(prefix))?;
+    let name = declaration
+        .trim_start()
+        .split(['(', '=', ':', ' ', '\t'])
+        .next()?;
+    identifier(name).then_some(name)
+}
+
 fn in_file(
     path: &str,
     section: &str,
@@ -136,6 +148,7 @@ fn in_file(
     let mut result = Vec::new();
     let mut budget = *remaining;
     let mut ambiguous = false;
+    let removed: HashSet<_> = section.lines().filter_map(removed_binding).collect();
     for hunk in section.split("\n@@ ").skip(1) {
         let (start, lines) = new_side(hunk, &mut ambiguous)?;
         for i in 0..lines.len() {
@@ -167,6 +180,9 @@ fn in_file(
             else {
                 continue;
             };
+            if removed.contains(name) {
+                continue;
+            }
             // Only context lines can match; nearest first, earlier on a tie.
             let nearby = i.saturating_sub(3)..(i + last + 4).min(lines.len());
             let Some((j, call)) = nearby
@@ -909,6 +925,33 @@ mod tests {
                 .is_empty(),
                 "{context}"
             );
+        }
+    }
+
+    #[test]
+    fn replacing_one_helper_or_deleting_a_callback_keeps_unrelated_questions() {
+        let catalog = json!({"framework":{"rules":[{"id":"NS04"},{"id":"NS07"},{"id":"NS09"}]}});
+        for removed in [
+            "items.map(x => x.id);",
+            "const dispatch = x => old(x);",
+            "function dispatch(x) { return old(x); }",
+        ] {
+            let diff = patch(
+                "billing.mjs",
+                &format!(
+                    "@@ -1,4 +1,8 @@\n-{removed}\n send(item);\n+const dispatch = x => send(x);\n+const deliver = x => send(x);\n+// log(item);\n log(item);\n+try {{\n notify(item);\n+}} catch (e) {{ throw e; }}"
+                ),
+            );
+            for gated in [false, true] {
+                let qs = questions(&["billing.mjs".into()], &diff, &catalog, gated).unwrap();
+                let rules: Vec<_> = qs.iter().map(|q| q["rule"].as_str().unwrap()).collect();
+                if removed.starts_with("items") {
+                    assert_eq!(rules, ["NS04", "NS04", "NS09", "NS07"]);
+                } else {
+                    assert_eq!(rules, ["NS04", "NS09", "NS07"]);
+                    assert_eq!(qs[0]["line"], 3);
+                }
+            }
         }
     }
 

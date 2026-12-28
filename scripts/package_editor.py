@@ -1,4 +1,5 @@
 """Build an unsigned local VSIX from an explicit set of committed files."""
+import os
 from hashlib import sha256
 from pathlib import Path
 from shutil import which
@@ -15,6 +16,11 @@ def git(*args):
 
 
 def main():
+    # Running Git in ROOT does not override an inherited repository or object store.
+    for key in ('GIT_DIR', 'GIT_WORK_TREE', 'GIT_COMMON_DIR', 'GIT_INDEX_FILE',
+                'GIT_OBJECT_DIRECTORY', 'GIT_ALTERNATE_OBJECT_DIRECTORIES'):
+        if key in os.environ:
+            raise SystemExit(f'Unset {key} before packaging this checkout.')
     npm = which('npm')
     if not npm:
         raise SystemExit('Install Node and npm to package the editor preview.')

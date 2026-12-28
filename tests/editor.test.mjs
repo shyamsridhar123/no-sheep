@@ -316,6 +316,21 @@ function editor(t, f, reviewAdapter) {
   return { host, vscode, commands, contexts, providers, run, nodes, open, remove };
 }
 
+test('NS-715 eligibility uses the selected CLI without changing the review packet', async t => {
+  const f = fixture(t);
+  const packet = { files: ['bill.mjs', 'bill.cjs', 'a.ts', 'b.js', 'notes.md'] };
+  assert.match(await adapter.coverage({ selection: f.selection, packet }), /4 of 5/);
+  const selection = { ...f.selection, cli: process.execPath };
+  f.write('review', 'console.log(".js")');
+  assert.match(await adapter.coverage({ selection, packet }), /1 of 5/);
+  f.write('review', 'console.log("unexpected output")');
+  assert.match(await adapter.coverage({ selection, packet }), /unavailable/);
+  f.write('review', 'process.exit(2)');
+  assert.match(await adapter.coverage({ selection, packet }), /unavailable/);
+  f.write('review', 'process.exit(1)');
+  await assert.rejects(adapter.coverage({ selection, packet }), /Evidence unavailable/);
+});
+
 test('NS-715 editor gives separate next steps for an empty or quiet staged patch', async t => {
   const f = fixture(t), ui = editor(t, f);
   f.git('restore', '--staged', f.path);
@@ -328,6 +343,19 @@ test('NS-715 editor gives separate next steps for an empty or quiet staged patch
   ui.host.inputs.push(intent);
   await ui.run('noSheep.review');
   assert.match(ui.host.view.message, /Pending review.*check one caller/);
+  assert.match(ui.host.view.message, /1 of 1/);
+  f.git('restore', '--staged', f.path);
+  f.write('notes.md', 'Callers expect cents.\n');
+  f.git('add', 'notes.md');
+  for (const expected of [/No eligible files.*0 of 1/, /1 of 2/]) {
+    ui.host.dialogs.push([{ fsPath: cli }]);
+    ui.host.choices.push(0, 0);
+    ui.host.inputs.push(intent);
+    await ui.run('noSheep.review');
+    assert.match(ui.host.view.message, expected);
+    assert.match(ui.host.view.message, /Pending review/);
+    f.git('add', f.path);
+  }
 });
 
 test('NS-713 editor opens the CLI coordinate, raw evidence and rule in read-only snapshots, then removes all registrations', async t => {
