@@ -171,8 +171,7 @@ fn new_side<'a>(
         // A brace on a line of its own belongs to the preceding header.
         // Blank lines and line comments do not make changed headers equal.
         if !code.is_empty() && !code.starts_with("//") {
-            shared_prefix =
-                shared || (old_scope.outer() && new_scope.outer() && code.ends_with([';', '}']));
+            shared_prefix = shared || (old_scope.complete && new_scope.complete);
         }
     }
     (lines.len() == count && old_len == old_count).then_some((start, lines))
@@ -203,6 +202,7 @@ fn declaration(mut text: &str) -> Option<(&str, &str)> {
 #[derive(Default)]
 struct Scope<'a> {
     crossed: bool,
+    complete: bool,
     names: HashSet<&'a str>,
     depth: usize,
     quoted: Option<char>,
@@ -229,6 +229,7 @@ impl<'a> Scope<'a> {
             self.names.insert(binding(rest));
             list = kind != "function";
         }
+        let mut code = text;
         let mut chars = text.char_indices().peekable();
         while let Some((i, ch)) = chars.next() {
             if let Some(quote) = self.quoted {
@@ -242,7 +243,8 @@ impl<'a> Scope<'a> {
             match ch {
                 '\'' | '"' => self.quoted = Some(ch),
                 '/' if chars.next_if(|(_, c)| *c == '/').is_some() => {
-                    return Some(text[..i].trim_end());
+                    code = &text[..i];
+                    break;
                 }
                 // A regexp can contain escaped braces and quotes. Division
                 // and regexp literals require more context than this scan has.
@@ -262,7 +264,11 @@ impl<'a> Scope<'a> {
                 _ => {}
             }
         }
-        Some(text.trim_end())
+        let code = code.trim_end();
+        if !code.is_empty() {
+            self.complete = self.outer() && code.ends_with([';', '}']);
+        }
+        Some(code)
     }
 }
 
@@ -1102,6 +1108,31 @@ mod tests {
                 .unwrap();
                 assert_eq!(qs.len(), 1, "{hunk}");
                 assert_eq!(qs[0]["rule"], "NS04");
+            }
+        }
+    }
+
+    #[test]
+    fn shared_braces_need_a_finished_statement_on_both_sides() {
+        for (before, after, expected) in [
+            ("function job()", "recordRun();", 1),
+            ("recordRun();", "if (ready)", 1),
+            ("function job() // ;", "if (ready) // ;", 1),
+            ("function job()", "if (ready) // }", 1),
+            ("old(); // before", "recordRun(); // after", 0),
+        ] {
+            let diff = format!(
+                "@@ -1,5 +1,5 @@\n-{before}\n+{after}\n {{\n   send(invoice);\n-  const dispatch = old;\n+  const dispatch = x => send(x);\n }}"
+            );
+            for gated in [false, true] {
+                let qs = questions(
+                    &["billing.js".into()],
+                    &patch("billing.js", &diff),
+                    crate::catalog().unwrap(),
+                    gated,
+                )
+                .unwrap();
+                assert_eq!(qs.len(), expected, "{diff}");
             }
         }
     }
