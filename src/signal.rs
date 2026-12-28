@@ -94,6 +94,7 @@ fn statement_end(text: &str) -> bool {
 fn new_side<'a>(
     hunk: &'a str,
     ambiguous: &mut bool,
+    uncertain_scope: &mut bool,
     replaced: &mut HashSet<usize>,
 ) -> Option<(usize, Vec<&'a str>)> {
     let (header, body) = hunk.split_once('\n')?;
@@ -110,7 +111,7 @@ fn new_side<'a>(
     // across a possible change of scope. Uncertain matches retain the question.
     let mut old_scope = Scope::default();
     let mut new_scope = Scope::default();
-    let mut reliable = true;
+    let mut reliable = !*uncertain_scope;
     let mut shared_prefix = true;
     let mut statement = old_start == 1;
     for line in body.lines() {
@@ -174,6 +175,9 @@ fn new_side<'a>(
             shared_prefix = shared || (old_scope.complete && new_scope.complete);
         }
     }
+    // Git omits lines between hunks. Never use the gap as evidence that
+    // two different enclosing scopes have become the same scope again.
+    *uncertain_scope = !reliable || !shared_prefix || !old_scope.outer() || !new_scope.outer();
     (lines.len() == count && old_len == old_count).then_some((start, lines))
 }
 
@@ -246,8 +250,26 @@ impl<'a> Scope<'a> {
                     code = &text[..i];
                     break;
                 }
-                // A regexp can contain escaped braces and quotes. Division
-                // and regexp literals require more context than this scan has.
+                // In an initializer the opening slash starts an expression.
+                // Only an unescaped slash outside a character class ends it.
+                '/' if text[..i]
+                    .trim_end()
+                    .ends_with(['=', '(', '[', ',', ':', '?']) =>
+                {
+                    let mut class = false;
+                    loop {
+                        match chars.next()?.1 {
+                            '\\' => {
+                                chars.next()?;
+                            }
+                            '[' => class = true,
+                            ']' => class = false,
+                            '/' if !class => break,
+                            _ => {}
+                        }
+                    }
+                }
+                // Other slash positions may require a parser to resolve division.
                 '/' => return None,
                 '{' if shared && self.depth == 0 => self.names.clear(),
                 '(' | '[' | '{' => self.depth += 1,
@@ -285,7 +307,7 @@ fn in_file(
     let mut matched_replacement = false;
     // Removing the two delimiters of an example can span separate hunks,
     // even when the helper itself changed in a third hunk. Keep the question.
-    let uncertain_old_context = section
+    let mut uncertain_old_context = section
         .lines()
         .filter_map(|line| line.strip_prefix('-'))
         .any(|text| {
@@ -293,7 +315,12 @@ fn in_file(
         });
     for hunk in section.split("\n@@ ").skip(1) {
         let mut replaced = HashSet::new();
-        let (start, lines) = new_side(hunk, &mut ambiguous, &mut replaced)?;
+        let (start, lines) = new_side(
+            hunk,
+            &mut ambiguous,
+            &mut uncertain_old_context,
+            &mut replaced,
+        )?;
         for i in 0..lines.len() {
             if !lines[i].starts_with('+') {
                 continue;
@@ -344,7 +371,7 @@ fn in_file(
                 }
                 continue;
             }
-            if !uncertain_old_context && replaced.contains(&i) {
+            if replaced.contains(&i) {
                 matched_replacement = true;
                 continue;
             }
@@ -1109,6 +1136,68 @@ mod tests {
                 assert_eq!(qs.len(), 1, "{hunk}");
                 assert_eq!(qs[0]["rule"], "NS04");
             }
+        }
+    }
+
+    #[test]
+    fn split_hunks_do_not_restore_an_uncertain_scope() {
+        for (header, expected) in [
+            (
+                "@@ -1,2 +1,2 @@\n-function job() {\n+if (ready) {\n   work();",
+                1,
+            ),
+            ("@@ -1,2 +1,2 @@\n-old();\n+newJob();\n function job() {", 0),
+        ] {
+            let changes = "   send(invoice);\n-  const dispatch = old;\n+  const dispatch = x => send(x);\n }";
+            for diff in [
+                format!("{header}\n@@ -17,3 +17,3 @@\n{changes}"),
+                format!("{}\n{changes}", header.replace("-1,2 +1,2", "-1,5 +1,5")),
+            ] {
+                for gated in [false, true] {
+                    let result = questions(
+                        &["billing.js".into()],
+                        &patch("billing.js", &diff),
+                        crate::catalog().unwrap(),
+                        gated,
+                    )
+                    .unwrap();
+                    assert_eq!(result.len(), expected, "{diff}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_regular_expression_is_not_a_line_comment_or_a_continuation() {
+        for prefix in [
+            r"const separator = /\/\//;",
+            r"const sep = /[//]/g;",
+            r"const sep = /\/\//; // path",
+        ] {
+            let diff = format!("@@ -1,2 +1,3 @@\n {prefix}\n+// send(item);\n send(item);");
+            for gated in [false, true] {
+                let result = questions(
+                    &["billing.js".into()],
+                    &patch("billing.js", &diff),
+                    crate::catalog().unwrap(),
+                    gated,
+                )
+                .unwrap();
+                assert_eq!(result[0]["rule"], "NS09");
+            }
+        }
+        for prefix in [
+            r"const sep = /\/\// + // ;",
+            "const half = total / amount + // ;",
+        ] {
+            let diff = patch(
+                "billing.js",
+                &format!("@@ -1,2 +1,3 @@\n {prefix}\n+// send(item);\n send(item);"),
+            );
+            let files = ["billing.js".into()];
+            let catalog = crate::catalog().unwrap();
+            assert!(questions(&files, &diff, catalog, false).unwrap().is_empty());
+            assert!(questions(&files, &diff, catalog, true).is_err());
         }
     }
 
