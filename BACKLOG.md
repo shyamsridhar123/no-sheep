@@ -344,7 +344,11 @@ Apply Proof-Driven Development (PDD) to every backlog item, starting now. NS-104
 
 - Use existing work products as evidence. Formal proofs are optional. Measure added effort in the pilot. [Count overlapping intervals once](docs/release/0.2.0-quality.md#reconcile-one-comparison-after-review) and preserve missing measurements as unknown.
 
-**Verify:** A frozen v1 label `AB` must decode to `AB`, not disappear. After a lost response and a new transport ID, independently confirm one reservation per tenant and business reference. Apply PDD now; collect timing in the pilot. A green build cannot establish intent.
+**Verify:** Check every item, including new work, against the [four vision questions](https://github.com/shyamsridhar123/no-sheep/issues/13): the waste, the local alternative, the requirement that justifies keeping extra code and the effort trade-off. A bare PDD link without an observable check is insufficient. A typo diff must change only the intended word. A frozen v1 label `AB` must decode to `AB`, not disappear; a new writer/reader round trip cannot show this. After a lost response and a new transport ID, independently confirm one reservation per tenant and business reference. A different reference must still succeed and a conflicting payload must follow the declared error contract. Apply PDD now; collect timing in the pilot. A green build cannot establish intent.
+
+**Stack acceptance · [ADR-001](#adr-001--tooling-and-documentation):** For [NS-405](#ns-405)–[NS-407](#ns-407) and later tooling changes, show that a broken reference, stale rendered exception or missing check fails as intended, then show the corrected result. Use Cargo and Playwright results only for the surfaces they exercise. A green GitHub Actions run cannot establish maintainer acceptance or that added complexity is justified. A typo still needs only proportionate evidence.
+
+**Evidence:** Each item in milestones 1–6 states its required PDD acceptance; [developer-tool](#developer-tool) and [v0.2.0](#v020) items name the cases their evidence must reject. The [typo, compatibility and retry examples](anti-slop-field-guide.md#evidence-budget) show what each check rejects and which behavior remains. The [timing method](PILOT.md#run-and-blind-the-comparison) was set before [NS-301](#ns-301) and keeps active PDD time separate from reviewer time. No pilot timing records exist to link yet.
 
 **Prerequisites:** None.
 
