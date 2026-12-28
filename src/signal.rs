@@ -112,19 +112,18 @@ fn new_side<'a>(
     let mut reliable = true;
     let mut statement = old_start == 1;
     for line in body.lines() {
-        match line.as_bytes().first()? {
-            b'-' => {
-                old_len += 1;
-                if reliable {
-                    reliable = removed.line(&line[1..], statement);
-                }
+        // Context also participates in loops and calls on the old side.
+        // Only deleted declarations contribute replacement candidates.
+        if reliable && line.starts_with([' ', '-']) {
+            match removed.line(&line[1..], statement && line.starts_with('-')) {
+                Some(code) if !code.is_empty() => statement = statement_end(code),
+                Some(_) => {}
+                None => reliable = false,
             }
+        }
+        match line.as_bytes().first()? {
+            b'-' => old_len += 1,
             b' ' | b'+' => {
-                // Context can open a call, array or loop header on the old
-                // side. A semicolon inside it cannot start a declaration.
-                if reliable && line.starts_with(' ') {
-                    reliable = removed.line(&line[1..], false);
-                }
                 if reliable
                     && !removed.names.is_empty()
                     && let Some((_, declaration)) = added_helper(line)
@@ -132,8 +131,14 @@ fn new_side<'a>(
                 {
                     replaced.insert(lines.len());
                 }
-                if scope_boundary(line) {
+                if crosses(line, '{', '}') {
                     removed = Removed::default();
+                } else if !removed.names.is_empty()
+                    && (crosses(line, '(', ')') || crosses(line, '[', ']'))
+                {
+                    // Entering a new loop header invalidates outer names, but
+                    // retain old-side nesting until the header actually ends.
+                    removed.names.clear();
                 }
                 // An export in another hunk can expose this helper. Don't issue
                 // questions in ambiguous module, comment or string context.
@@ -151,14 +156,6 @@ fn new_side<'a>(
             b'\\' if line == "\\ No newline at end of file" => (),
             _ => return None,
         }
-        if line.starts_with([' ', '-']) {
-            let old = line[1..].trim();
-            if !old.is_empty() && !old.starts_with("//") {
-                // A loop initializer or named function expression does not
-                // establish an outer binding. Ignore intervening blank lines.
-                statement = !old.contains("//") && statement_end(old);
-            }
-        }
     }
     if !reliable {
         replaced.clear();
@@ -168,20 +165,22 @@ fn new_side<'a>(
 
 // Complete one-line functions and object literals do not change the surrounding
 // scope. A closing brace before its opener can cross two scopes on one line.
-fn scope_boundary(text: &str) -> bool {
-    if !text.contains(['{', '}']) {
+fn crosses(text: &str, open: char, close: char) -> bool {
+    if !text.contains([open, close]) {
         return false;
     }
     if text.contains(['\'', '"', '`', '/']) {
         return true;
     }
     let mut depth = 0;
-    for ch in text.bytes() {
-        match ch {
-            b'{' => depth += 1,
-            b'}' if depth == 0 => return true,
-            b'}' => depth -= 1,
-            _ => {}
+    for ch in text.chars() {
+        if ch == open {
+            depth += 1;
+        } else if ch == close {
+            if depth == 0 {
+                return true;
+            }
+            depth -= 1;
         }
     }
     depth != 0
@@ -219,7 +218,7 @@ struct Removed<'a> {
 impl<'a> Removed<'a> {
     // Record an outer declaration before entering its body. Deleted nested
     // declarations, string contents and block comments cannot replace a helper.
-    fn line(&mut self, text: &'a str, statement: bool) -> bool {
+    fn line(&mut self, text: &'a str, statement: bool) -> Option<&'a str> {
         let mut list = false;
         if statement
             && self.depth == 0
@@ -241,10 +240,12 @@ impl<'a> Removed<'a> {
             }
             match ch {
                 '\'' | '"' => self.quoted = Some(ch),
-                '/' if chars.next_if(|(_, c)| *c == '/').is_some() => break,
+                '/' if chars.next_if(|(_, c)| *c == '/').is_some() => {
+                    return Some(text[..i].trim_end());
+                }
                 // A regexp can contain escaped braces and quotes. Division
                 // and regexp literals require more context than this scan has.
-                '/' => return false,
+                '/' => return None,
                 '(' | '[' | '{' => self.depth += 1,
                 ')' | ']' | '}' if self.depth == 0 => self.names.clear(),
                 ')' | ']' | '}' => self.depth -= 1,
@@ -256,7 +257,7 @@ impl<'a> Removed<'a> {
                 _ => {}
             }
         }
-        true
+        Some(text.trim_end())
     }
 }
 
@@ -289,7 +290,14 @@ fn in_file(
             // Recognize the shape before applying the continuation guard. Review
             // skips uncertain matches; a gate must not count them as absent.
             let previous = lines[..i].last().map_or("", |s| s[1..].trim());
-            let boundary = previous.is_empty() || statement_end(previous);
+            let boundary = previous.is_empty()
+                || if previous.contains("//") {
+                    Removed::default()
+                        .line(previous, false)
+                        .is_some_and(statement_end)
+                } else {
+                    statement_end(previous)
+                };
             if budget > 0
                 && let Some(candidate) = around_call(path, start + i, &lines[i..], active)
             {
@@ -1089,6 +1097,33 @@ mod tests {
                 .unwrap();
                 assert_eq!(qs.len(), 1, "{hunk}");
                 assert_eq!(qs[0]["rule"], "NS04");
+            }
+        }
+    }
+
+    #[test]
+    fn quoted_slashes_and_new_loop_headers_preserve_binding_scope() {
+        let file = "billing.js";
+        let catalog = crate::catalog().unwrap();
+        for gated in [false, true] {
+            for prefix in [
+                "const url = \"https://example.invalid\";",
+                "const url = '//'; // reason",
+            ] {
+                let hunk = format!(
+                    "@@ -1,3 +1,3 @@\n send(invoice);\n {prefix}\n-const dispatch = old;\n+const dispatch = x => send(x);"
+                );
+                let result = questions(&[file.into()], &patch(file, &hunk), catalog, gated);
+                assert!(result.unwrap().is_empty(), "{prefix}");
+            }
+            for removed in ["dispatch", "other"] {
+                let hunk = format!(
+                    "@@ -1,2 +1,5 @@\n-const {removed} = old;\n send(invoice);\n+for (\n+\n+  const dispatch = x => send(x);\n+  active(); tick()) run(dispatch);"
+                );
+                let result =
+                    questions(&[file.into()], &patch(file, &hunk), catalog, gated).unwrap();
+                assert_eq!(result.len(), 1, "{removed}");
+                assert_eq!(result[0]["line"], 4);
             }
         }
     }
