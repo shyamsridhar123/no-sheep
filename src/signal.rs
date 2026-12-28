@@ -87,6 +87,10 @@ fn block_gap(line: &str) -> Option<&str> {
     (text.is_empty() || text.starts_with("//")).then_some(&line[..1])
 }
 
+fn statement_end(text: &str) -> bool {
+    text.ends_with([';', ')', '}', '{'])
+}
+
 fn new_side<'a>(
     hunk: &'a str,
     ambiguous: &mut bool,
@@ -147,9 +151,9 @@ fn new_side<'a>(
         if line.starts_with([' ', '-']) {
             let old = line[1..].trim();
             if !old.is_empty() && !old.starts_with("//") {
-                // In "const handler =\nfunction f() {}", f is local to the
-                // expression. Never infer an outer binding from a continuation.
-                statement = !old.contains("//") && old.ends_with([';', '{', '}']);
+                // A loop initializer or named function expression does not
+                // establish an outer binding. Ignore intervening blank lines.
+                statement = !old.contains("//") && statement_end(old);
             }
         }
     }
@@ -214,10 +218,10 @@ impl<'a> Removed<'a> {
     // declarations, string contents and block comments cannot replace a helper.
     fn line(&mut self, text: &'a str, statement: bool) -> bool {
         let mut list = false;
-        if self.depth == 0
+        if statement
+            && self.depth == 0
             && self.quoted.is_none()
             && let Some((kind, rest)) = declaration(text)
-            && (kind != "function" || statement)
         {
             self.names.insert(binding(rest));
             list = kind != "function";
@@ -282,7 +286,7 @@ fn in_file(
             // Recognize the shape before applying the continuation guard. Review
             // skips uncertain matches; a gate must not count them as absent.
             let previous = lines[..i].last().map_or("", |s| s[1..].trim());
-            let boundary = previous.is_empty() || previous.ends_with([';', ')', '}', '{']);
+            let boundary = previous.is_empty() || statement_end(previous);
             if budget > 0
                 && let Some(candidate) = around_call(path, start + i, &lines[i..], active)
             {
@@ -1071,6 +1075,42 @@ mod tests {
                 .unwrap();
                 assert_eq!(qs.len(), 1, "{hunk}");
                 assert_eq!(qs[0]["rule"], "NS04");
+            }
+        }
+    }
+
+    #[test]
+    fn loop_bindings_and_semicolonless_calls_respect_declaration_boundaries() {
+        for (hunk, expected) in [
+            (
+                "@@ -1,4 +1,5 @@\n for (\n-const dispatch of invoices\n+const item of invoices\n ) notify();\n send(invoice);\n+const dispatch = x => send(x);",
+                1,
+            ),
+            (
+                "@@ -1,5 +1,6 @@\n for (\n-let dispatch = 0;\n+let item = 0;\n false;\n ) notify();\n send(invoice);\n+const dispatch = x => send(x);",
+                1,
+            ),
+            (
+                "@@ -1,4 +1,2 @@\n send(invoice)\n-function dispatch(x) {\n-  return send(x);\n-}\n+function dispatch(x) { return send(x); }",
+                0,
+            ),
+            (
+                "@@ -1,2 +1,2 @@\n send(invoice)\n-const dispatch = x => old(x);\n+const dispatch = x => send(x);",
+                0,
+            ),
+        ] {
+            for gated in [false, true] {
+                let qs = questions(
+                    &["billing.js".into()],
+                    &patch("billing.js", hunk),
+                    crate::catalog().unwrap(),
+                    gated,
+                )
+                .unwrap();
+                assert_eq!(qs.len(), expected, "{hunk}");
+                if expected == 1 {
+                    assert_eq!(qs[0]["rule"], "NS04");
+                }
             }
         }
     }
