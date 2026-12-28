@@ -2,7 +2,6 @@
 import os
 from hashlib import sha256
 from pathlib import Path
-from shutil import which
 from subprocess import check_output, run
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
@@ -11,8 +10,24 @@ from zipfile import ZipFile
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def trusted_tool(name):
+    # Windows may search the current folder before PATH, even with shutil.which.
+    filename = {'git': 'git.exe', 'npm': 'npm.cmd'}[name] if os.name == 'nt' else name
+    for entry in os.get_exec_path():
+        directory = Path(entry.strip('"') if os.name == 'nt' else entry)
+        if not directory.is_absolute() or directory.is_relative_to(ROOT):
+            continue
+        try:
+            path = (directory / filename).resolve(strict=True)
+        except (OSError, RuntimeError):
+            continue
+        if not path.is_relative_to(ROOT) and path.is_file() and os.access(path, os.X_OK):
+            return str(path)
+    raise SystemExit(f'Add a trusted {name} installation outside the checkout to PATH.')
+
+
 def git(*args):
-    return check_output(['git', '--no-replace-objects', *args], cwd=ROOT)
+    return check_output([trusted_tool('git'), '--no-replace-objects', *args], cwd=ROOT)
 
 
 def main():
@@ -21,9 +36,7 @@ def main():
                 'GIT_OBJECT_DIRECTORY', 'GIT_ALTERNATE_OBJECT_DIRECTORIES'):
         if key in os.environ:
             raise SystemExit(f'Unset {key} before packaging this checkout.')
-    npm = which('npm')
-    if not npm:
-        raise SystemExit('Install Node and npm to package the editor preview.')
+    npm = trusted_tool('npm')
     revision = git('rev-parse', 'HEAD').decode().strip()
     target = ROOT / 'target' / f'no-sheep-editor-{revision}.vsix'
     if target.exists():

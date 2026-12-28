@@ -38,18 +38,40 @@ def check_signed_mac(path, cert):
 
 
 class InstallTests(unittest.TestCase):
-    def test_editor_package_rejects_git_overrides_before_using_tools(self):
+    @staticmethod
+    def editor_packager():
         spec = importlib.util.spec_from_file_location('packager', ROOT / 'scripts/package_editor.py')
         packager = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(packager)
+        return packager
+
+    def test_editor_package_skips_relative_and_checkout_local_tools(self):
+        packager = self.editor_packager()
+        checkout = self.root / 'project'
+        checkout.mkdir()
+        self.bin.mkdir(exist_ok=True)
+        for tool in ['git', 'npm']:
+            name = (tool + ('.exe' if tool == 'git' else '.cmd')) if os.name == 'nt' else tool
+            for folder in [checkout, self.bin]:
+                stub = folder / name
+                stub.write_bytes(b'inert')
+                stub.chmod(0o755)
+            with patch.object(packager, 'ROOT', checkout), patch.dict(os.environ, {'PATH': os.pathsep.join(['.', str(checkout)])}):
+                with self.assertRaises(SystemExit):
+                    packager.trusted_tool(tool)
+                os.environ['PATH'] += os.pathsep + str(self.bin)
+                self.assertEqual(Path(packager.trusted_tool(tool)), (self.bin / name).resolve())
+
+    def test_editor_package_rejects_git_overrides_before_using_tools(self):
+        packager = self.editor_packager()
         for key in ('GIT_DIR', 'GIT_WORK_TREE', 'GIT_COMMON_DIR', 'GIT_INDEX_FILE',
                     'GIT_OBJECT_DIRECTORY', 'GIT_ALTERNATE_OBJECT_DIRECTORIES'):
             with self.subTest(key=key), patch.dict(os.environ, {key: ''}, clear=True), \
-                    patch.object(packager, 'git') as git, patch.object(packager, 'which', return_value=None) as which:
+                    patch.object(packager, 'git') as git, patch.object(packager, 'trusted_tool') as lookup:
                 with self.assertRaisesRegex(SystemExit, key):
                     packager.main()
                 git.assert_not_called()
-                which.assert_not_called()
+                lookup.assert_not_called()
 
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()

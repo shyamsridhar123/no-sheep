@@ -105,14 +105,18 @@ fn new_side<'a>(
     // Compare declarations only within one hunk and never carry a binding
     // across a possible change of scope. Uncertain matches retain the question.
     let mut removed = Removed::default();
+    let mut reliable = true;
     for line in body.lines() {
         match line.as_bytes().first()? {
             b'-' => {
                 old_len += 1;
-                removed.line(&line[1..]);
+                if reliable {
+                    reliable = removed.line(&line[1..]);
+                }
             }
             b' ' | b'+' => {
-                if !removed.names.is_empty()
+                if reliable
+                    && !removed.names.is_empty()
                     && let Some(declaration) = line
                         .strip_prefix("+function ")
                         .or_else(|| line.strip_prefix("+const "))
@@ -139,6 +143,9 @@ fn new_side<'a>(
             b'\\' if line == "\\ No newline at end of file" => (),
             _ => return None,
         }
+    }
+    if !reliable {
+        replaced.clear();
     }
     (lines.len() == count && old_len == old_count).then_some((start, lines))
 }
@@ -190,17 +197,20 @@ fn declaration(mut text: &str) -> Option<(&str, &str)> {
 struct Removed<'a> {
     names: HashSet<&'a str>,
     depth: usize,
-    comment: bool,
     quoted: Option<char>,
 }
 
 impl<'a> Removed<'a> {
     // Record an outer declaration before entering its body. Deleted nested
     // declarations, string contents and block comments cannot replace a helper.
-    fn line(&mut self, text: &'a str) {
+    fn line(&mut self, text: &'a str) -> bool {
+        // Delimiters can straddle the start of a hunk. Do not try to infer
+        // executable bindings through block comments or template interpolation.
+        if text.contains('`') || text.contains("/*") || text.contains("*/") {
+            return false;
+        }
         let mut list = false;
         if self.depth == 0
-            && !self.comment
             && self.quoted.is_none()
             && let Some((kind, rest)) = declaration(text)
         {
@@ -209,12 +219,6 @@ impl<'a> Removed<'a> {
         }
         let mut chars = text.char_indices().peekable();
         while let Some((i, ch)) = chars.next() {
-            if self.comment {
-                if ch == '*' && chars.next_if(|(_, c)| *c == '/').is_some() {
-                    self.comment = false;
-                }
-                continue;
-            }
             if let Some(quote) = self.quoted {
                 if ch == quote {
                     self.quoted = None;
@@ -224,11 +228,11 @@ impl<'a> Removed<'a> {
                 continue;
             }
             match ch {
-                '\'' | '"' | '`' => self.quoted = Some(ch),
+                '\'' | '"' => self.quoted = Some(ch),
                 '/' if chars.next_if(|(_, c)| *c == '/').is_some() => break,
-                '/' if chars.next_if(|(_, c)| *c == '*').is_some() => self.comment = true,
-                // The opening delimiter might have been outside the hunk.
-                '*' if chars.next_if(|(_, c)| *c == '/').is_some() => self.names.clear(),
+                // A regexp can contain escaped braces and quotes. Division
+                // and regexp literals require more context than this scan has.
+                '/' => return false,
                 '(' | '[' | '{' => self.depth += 1,
                 ')' | ']' | '}' if self.depth == 0 => self.names.clear(),
                 ')' | ']' | '}' => self.depth -= 1,
@@ -236,10 +240,11 @@ impl<'a> Removed<'a> {
                     self.names.insert(binding(&text[i + 1..]));
                 }
                 ';' if self.depth == 0 => list = false,
-                '/' | '<' => list = false,
+                '<' => list = false,
                 _ => {}
             }
         }
+        true
     }
 }
 
@@ -253,6 +258,7 @@ fn in_file(
     let mut result = Vec::new();
     let mut budget = *remaining;
     let mut ambiguous = false;
+    let mut matched_replacement = false;
     for hunk in section.split("\n@@ ").skip(1) {
         let mut replaced = HashSet::new();
         let (start, lines) = new_side(hunk, &mut ambiguous, &mut replaced)?;
@@ -285,9 +291,6 @@ fn in_file(
             else {
                 continue;
             };
-            if replaced.contains(&i) {
-                continue;
-            }
             // Only context lines can match; nearest first, earlier on a tie.
             let nearby = i.saturating_sub(3)..(i + last + 4).min(lines.len());
             let Some((j, call)) = nearby
@@ -302,6 +305,10 @@ fn in_file(
                 }
                 continue;
             }
+            if replaced.contains(&i) {
+                matched_replacement = true;
+                continue;
+            }
             result.push(json!({
                 "rule": rule, "path": path, "line": start + i,
                 "precedent": format!("{path}:{} {call}", start + j),
@@ -314,7 +321,7 @@ fn in_file(
         }
         // An export alone is fine. A discarded match, even in another hunk,
         // cannot be treated as a complete scan by the gate.
-        if ambiguous && !result.is_empty() {
+        if ambiguous && (matched_replacement || !result.is_empty()) {
             return None;
         }
     }
@@ -1056,9 +1063,32 @@ mod tests {
     }
 
     #[test]
+    fn a_possible_replacement_in_ambiguous_context_still_blocks_the_gate() {
+        for hunk in [
+            "@@ -1,4 +1,4 @@\n const text = `\n-const dispatch = legacy;\n `;\n send(invoice);\n+const dispatch = x => send(x);",
+            "@@ -20,3 +20,3 @@\n-const dispatch = legacy;\n */\n send(invoice);\n+const dispatch = x => send(x);",
+            "@@ -1,4 +1,4 @@\n /*\n-const dispatch = legacy;\n */\n send(invoice);\n+const dispatch = x => send(x);",
+        ] {
+            let files = ["billing.js".into()];
+            let diff = patch("billing.js", hunk);
+            let catalog = crate::catalog().unwrap();
+            assert!(questions(&files, &diff, catalog, false).unwrap().is_empty());
+            assert!(questions(&files, &diff, catalog, true).is_err(), "{hunk}");
+        }
+    }
+
+    #[test]
     fn deleted_text_is_not_a_binding_but_a_reformatted_function_is() {
         for (old, expected) in [
             ("/*\nconst dispatch = legacy;\n*/", 1),
+            (
+                "function oldJob() {\nconst end = /\\}/;\nconst dispatch = legacy;\nconst start = /\\{/;\n}",
+                1,
+            ),
+            (
+                "const sample = `outer ${`inner\nconst dispatch = legacy;\n`}`;",
+                1,
+            ),
             ("const note = `\nconst dispatch = legacy;\n`;", 1),
             ("const note = 'line\\\nconst dispatch = legacy;\\\nend';", 1),
             ("function dispatch(x) {\n  return send(x);\n}", 0),
