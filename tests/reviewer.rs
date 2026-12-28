@@ -570,6 +570,18 @@ fn ns710_preview_binds_the_client_and_the_exact_input_without_sending() {
         .unwrap();
     assert!(preview.status.success());
     let text = String::from_utf8(preview.stdout).unwrap();
+    let summary = text.split("Client input").next().unwrap();
+    for detail in [
+        "claude",
+        "staged",
+        "1 file",
+        "Nothing sent",
+        "charge",
+        "bytes",
+        "cancel",
+    ] {
+        assert!(summary.contains(detail), "{detail}: {summary}");
+    }
     assert!(!text.contains(['\u{202e}', '\u{2066}', '\x7f', '\u{85}']));
     assert!(text.contains("cafe\u{301}.rs हिन्दी "));
     assert!(text.contains(r"other\u{202e}\u{2066}\u{7f}\u{85}end"));

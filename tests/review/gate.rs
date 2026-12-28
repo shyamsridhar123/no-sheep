@@ -116,6 +116,26 @@ fn requires_proof_of_the_actual_change_and_protected_behavior() {
 }
 
 #[test]
+fn module_question_also_requires_a_gate_decision() {
+    let repo = baseline();
+    let path = "invoice.mjs";
+    let mut plan = spec();
+    plan["files"][0]["path"] = json!(path);
+    repo.write(PLAN, &plan.to_string());
+    repo.write(path, "send(invoice);\n");
+    repo.commit();
+    let pin = repo.run("", CLI, &["plan", PLAN], 0);
+    repo.write(
+        path,
+        "send(invoice);\nconst dispatch = (item) => send(item);\n",
+    );
+    repo.git(&["add", path]);
+    let report = gate(&repo, &pin, &["--staged"], 3);
+    blocked(&report, "unresolved_questions");
+    assert_eq!(report["probes"][0]["rule"], "NS04");
+}
+
+#[test]
 fn a_clean_summary_cannot_override_a_surplus_edit_or_an_unanswered_question() {
     let repo = baseline();
     let pin = repo.run("", CLI, &["plan", PLAN], 0);

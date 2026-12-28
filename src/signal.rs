@@ -22,6 +22,13 @@ impl Active {
     }
 }
 
+pub fn eligible(path: &str) -> bool {
+    matches!(
+        path.rsplit_once('.'),
+        Some((_, "js" | "ts" | "mjs" | "cjs"))
+    )
+}
+
 pub fn questions(
     files: &[String],
     patch: &str,
@@ -43,7 +50,7 @@ pub fn questions(
     for (path, section) in files
         .iter()
         .zip(sections)
-        .filter(|(path, _)| path.ends_with(".js") || path.ends_with(".ts"))
+        .filter(|(path, _)| eligible(path))
     {
         match in_file(path, section, &mut remaining, &active, gated) {
             Some(found) => questions.extend(found),
@@ -95,7 +102,7 @@ fn new_side<'a>(hunk: &'a str, ambiguous: &mut bool) -> Option<(usize, Vec<&'a s
         match line.as_bytes().first()? {
             // A replaced or moved function isn't necessarily new.
             b'-' => {
-                *ambiguous |= line.contains("function");
+                *ambiguous |= line.contains("function") || line.contains("=>");
                 old_len += 1;
             }
             b' ' | b'+' => {
@@ -374,13 +381,34 @@ fn statement(s: &str) -> &str {
 }
 
 fn wrapper<'a>(lines: &[&'a str], ts: bool) -> Option<(&'a str, &'a str, &'a str, usize)> {
-    let (name, rest) = lines[0].strip_prefix("+function ")?.split_once('(')?;
-    let (param, rest) = rest.split_once(')')?;
+    let (name, param, expression, last) =
+        if let Some(declaration) = lines[0].strip_prefix("+const ") {
+            // A newline can continue the expression. Require an explicit end here.
+            let (name, rhs) = declaration.trim_end().strip_suffix(';')?.split_once('=')?;
+            let (input, expr) = rhs.split_once("=>")?;
+            let input = input.trim();
+            let param = input
+                .strip_prefix('(')
+                .and_then(|s| s.strip_suffix(')'))
+                .unwrap_or(input);
+            (name.trim(), param, expr.trim(), 0)
+        } else {
+            function_body(lines)?
+        };
+    let (target, arg) = call(expression)?;
+    let receiver = target.split('.').next()?;
     let param = match param.split_once(':') {
         Some((p, ty)) if ts && matches!(ty.trim(), "string" | "number" | "boolean") => p.trim(),
         Some(_) => return None,
         None => param,
     };
+    (identifier(name) && param == arg && name != arg && receiver != name && receiver != arg)
+        .then_some((name, target, arg, last))
+}
+
+fn function_body<'a>(lines: &[&'a str]) -> Option<(&'a str, &'a str, &'a str, usize)> {
+    let (name, rest) = lines[0].strip_prefix("+function ")?.split_once('(')?;
+    let (param, rest) = rest.split_once(')')?;
     let body = rest.trim().strip_prefix('{')?;
     let (body, last) = if body.is_empty() {
         if lines.get(2)?.strip_prefix('+')?.trim() != "}" {
@@ -390,10 +418,7 @@ fn wrapper<'a>(lines: &[&'a str], ts: bool) -> Option<(&'a str, &'a str, &'a str
     } else {
         (body.strip_suffix('}')?, 0)
     };
-    let (target, arg) = call(statement(body).strip_prefix("return ")?)?;
-    let receiver = target.split('.').next()?;
-    (identifier(name) && param == arg && name != arg && receiver != name && receiver != arg)
-        .then_some((name, target, arg, last))
+    Some((name, param, statement(body).strip_prefix("return ")?, last))
 }
 
 fn direct<'a>(line: &'a str, target: &str) -> Option<&'a str> {
