@@ -111,11 +111,15 @@ fn new_side<'a>(
     let mut old_scope = Scope::default();
     let mut new_scope = Scope::default();
     let mut reliable = true;
+    let mut shared_prefix = true;
     let mut statement = old_start == 1;
     for line in body.lines() {
-        // Only unchanged code at matching outer boundaries can open a
-        // shared block. Equal depths in two different blocks are insufficient.
-        let shared = line.starts_with(' ') && old_scope.outer() && new_scope.outer();
+        // An unchanged header can span several lines. Carry shared context
+        // through its parentheses, but never infer it from equal depths alone.
+        let code = line.get(1..)?.trim();
+        let shared = line.starts_with(' ')
+            && (shared_prefix
+                || (old_scope.outer() && new_scope.outer() && !code.starts_with('{')));
         if reliable && line.starts_with([' ', '-']) {
             match old_scope.line(&line[1..], statement && line.starts_with('-'), shared) {
                 Some(code) if !code.is_empty() => statement = statement_end(code),
@@ -124,7 +128,12 @@ fn new_side<'a>(
             }
         }
         match line.as_bytes().first()? {
-            b'-' => old_len += 1,
+            b'-' => {
+                old_len += 1;
+                if old_scope.crossed {
+                    reliable = false;
+                }
+            }
             b' ' | b'+' => {
                 if reliable
                     && new_scope.outer()
@@ -137,8 +146,11 @@ fn new_side<'a>(
                 if reliable && !new_scope.advance(&line[1..], shared) {
                     reliable = false;
                 }
-                if new_scope.crossed {
-                    old_scope.names.clear();
+                if line.starts_with('+') && new_scope.crossed
+                    || line.starts_with(' ') && old_scope.crossed != new_scope.crossed
+                {
+                    // The two sides no longer share an enclosing scope.
+                    reliable = false;
                 }
                 // An export in another hunk can expose this helper. Don't issue
                 // questions in ambiguous module, comment or string context.
@@ -153,12 +165,15 @@ fn new_side<'a>(
                 old_len += usize::from(line.starts_with(' '));
                 lines.push(block_gap(line)?);
             }
-            b'\\' if line == "\\ No newline at end of file" => (),
+            b'\\' if line == "\\ No newline at end of file" => continue,
             _ => return None,
         }
-    }
-    if !reliable {
-        replaced.clear();
+        // A brace on a line of its own belongs to the preceding header.
+        // Blank lines and line comments do not make changed headers equal.
+        if !code.is_empty() && !code.starts_with("//") {
+            shared_prefix =
+                shared || (old_scope.outer() && new_scope.outer() && code.ends_with([';', '}']));
+        }
     }
     (lines.len() == count && old_len == old_count).then_some((start, lines))
 }
@@ -1087,6 +1102,43 @@ mod tests {
                 .unwrap();
                 assert_eq!(qs.len(), 1, "{hunk}");
                 assert_eq!(qs[0]["rule"], "NS04");
+            }
+        }
+    }
+
+    #[test]
+    fn shared_multiline_headers_and_one_sided_exits_are_distinct() {
+        for (hunk, count) in [
+            (
+                "@@ -1,5 +1,5 @@\n-function job()\n+if (ready)\n {\n   send(invoice);\n-  const dispatch = old;\n+  const dispatch = x => send(x);\n }",
+                1,
+            ),
+            (
+                "@@ -1,5 +1,5 @@\n function job(\n invoice) {\n   send(invoice);\n-  function dispatch(x) { return old(x); }\n+  function dispatch(x) { return send(x); }\n }",
+                0,
+            ),
+            (
+                "@@ -1,4 +1,4 @@\n function job() {\n   send(invoice);\n-}\n-const dispatch = old;\n+  const dispatch = x => send(x);\n+}",
+                1,
+            ),
+            (
+                "@@ -1,4 +1,4 @@\n function job() {\n   send(invoice);\n-  const dispatch = old;\n-}\n+}\n+const dispatch = x => send(x);",
+                1,
+            ),
+            (
+                "@@ -1,4 +1,4 @@\n function job() {\n   send(invoice);\n-  const dispatch = old;\n+  const dispatch = x => send(x);\n }",
+                0,
+            ),
+        ] {
+            for gated in [false, true] {
+                let result = questions(
+                    &["invoice.js".into()],
+                    &patch("invoice.js", hunk),
+                    crate::catalog().unwrap(),
+                    gated,
+                )
+                .unwrap();
+                assert_eq!(result.len(), count, "{hunk}");
             }
         }
     }
