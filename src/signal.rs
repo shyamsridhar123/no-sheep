@@ -120,11 +120,14 @@ fn new_side<'a>(
                 }
             }
             b' ' | b'+' => {
+                // Context can open a call, array or loop header on the old
+                // side. A semicolon inside it cannot start a declaration.
+                if reliable && line.starts_with(' ') {
+                    reliable = removed.line(&line[1..], false);
+                }
                 if reliable
                     && !removed.names.is_empty()
-                    && let Some(declaration) = line
-                        .strip_prefix("+function ")
-                        .or_else(|| line.strip_prefix("+const "))
+                    && let Some((_, declaration)) = added_helper(line)
                     && removed.names.contains(binding(declaration))
                 {
                     replaced.insert(lines.len());
@@ -525,21 +528,29 @@ fn statement(s: &str) -> &str {
     s.trim().trim_end_matches(';').trim_end()
 }
 
+fn added_helper(line: &str) -> Option<(&str, &str)> {
+    let (kind, rest) = line
+        .strip_prefix('+')?
+        .trim_start_matches(js_space)
+        .split_once(js_space)?;
+    matches!(kind, "const" | "function").then_some((kind, rest.trim_start_matches(js_space)))
+}
+
 fn wrapper<'a>(lines: &[&'a str], ts: bool) -> Option<(&'a str, &'a str, &'a str, usize)> {
-    let (name, param, expression, last) =
-        if let Some(declaration) = lines[0].strip_prefix("+const ") {
-            // A newline can continue the expression. Require an explicit end here.
-            let (name, rhs) = declaration.trim_end().strip_suffix(';')?.split_once('=')?;
-            let (input, expr) = rhs.split_once("=>")?;
-            let input = input.trim();
-            let param = input
-                .strip_prefix('(')
-                .and_then(|s| s.strip_suffix(')'))
-                .unwrap_or(input);
-            (name.trim(), param, expr.trim(), 0)
-        } else {
-            function_body(lines)?
-        };
+    let (kind, declaration) = added_helper(lines[0])?;
+    let (name, param, expression, last) = if kind == "const" {
+        // A newline can continue the expression. Require an explicit end here.
+        let (name, rhs) = declaration.trim_end().strip_suffix(';')?.split_once('=')?;
+        let (input, expr) = rhs.split_once("=>")?;
+        let input = input.trim();
+        let param = input
+            .strip_prefix('(')
+            .and_then(|s| s.strip_suffix(')'))
+            .unwrap_or(input);
+        (name.trim(), param, expr.trim(), 0)
+    } else {
+        function_body(declaration, lines)?
+    };
     let (target, arg) = call(expression)?;
     let receiver = target.split('.').next()?;
     let param = match param.split_once(':') {
@@ -551,8 +562,11 @@ fn wrapper<'a>(lines: &[&'a str], ts: bool) -> Option<(&'a str, &'a str, &'a str
         .then_some((name, target, arg, last))
 }
 
-fn function_body<'a>(lines: &[&'a str]) -> Option<(&'a str, &'a str, &'a str, usize)> {
-    let (name, rest) = lines[0].strip_prefix("+function ")?.split_once('(')?;
+fn function_body<'a>(
+    declaration: &'a str,
+    lines: &[&'a str],
+) -> Option<(&'a str, &'a str, &'a str, usize)> {
+    let (name, rest) = declaration.split_once('(')?;
     let (param, rest) = rest.split_once(')')?;
     let body = rest.trim().strip_prefix('{')?;
     let (body, last) = if body.is_empty() {
@@ -1075,6 +1089,43 @@ mod tests {
                 .unwrap();
                 assert_eq!(qs.len(), 1, "{hunk}");
                 assert_eq!(qs[0]["rule"], "NS04");
+            }
+        }
+    }
+
+    #[test]
+    fn context_nesting_and_indented_bindings_use_the_same_obligations() {
+        for (hunk, expected) in [
+            (
+                "@@ -1,6 +1,7 @@\n for (\n ;\n-function dispatch(x) { return old(x); };\n+condition;\n )\n tick();\n send(invoice);\n+const dispatch = x => send(x);",
+                1,
+            ),
+            (
+                "@@ -1,3 +1,4 @@\n function job() {\n   send(invoice);\n+  const dispatch = x => send(x);\n }",
+                1,
+            ),
+            (
+                "@@ -1,3 +1,4 @@\n function job() {\n \tsend(invoice);\n+\tfunction dispatch(x) { return send(x); }\n }",
+                1,
+            ),
+            (
+                "@@ -1,4 +1,4 @@\n function job() {\n   send(invoice);\n-  const dispatch = old;\n+  const dispatch = x => send(x);\n }",
+                0,
+            ),
+            (
+                "@@ -1,4 +1,4 @@\n function job() {\n-  const dispatch = old;\n }\n send(invoice);\n+const dispatch = x => send(x);",
+                1,
+            ),
+        ] {
+            for gated in [false, true] {
+                let result = questions(
+                    &["invoice.mjs".into()],
+                    &patch("invoice.mjs", hunk),
+                    crate::catalog().unwrap(),
+                    gated,
+                )
+                .unwrap();
+                assert_eq!(result.len(), expected, "{hunk}");
             }
         }
     }
