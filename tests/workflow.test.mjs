@@ -716,7 +716,8 @@ test('NS-513: inspect the exact request before measuring and the generated proof
   assert.deepEqual(request.blockers, [{ code: 'missing_proof' }]);
   assert.deepEqual(calls.slice(1), ['A', 'B', { version: 1, planId: pin, evidenceId: request.evidenceId,
     observations: [{ id: 'title', before: 'A', after: 'B' }, { id: 'length', before: '1', after: '1' }], reductions: [] }]);
-  assert.deepEqual(report, { ...request, status: 'satisfied', blockers: [] });
+  assert.equal(request.measurements, 'missing');
+  assert.deepEqual(report, { ...request, status: 'satisfied', measurements: 'passed', blockers: [] });
 
   if (process.platform === 'win32') {
     const tools = mkdtempSync(join(tmpdir(), 'no-sheep tools;quoted-'));
