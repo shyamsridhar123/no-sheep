@@ -295,7 +295,7 @@ function keyOmissions(text, wanted) {
 }
 
 export async function prove({
-  cli = 'no-sheep', cwd, env = process.env, plan, pin, scope, result, timeoutMs, onRequest, onProof, reviewPacket,
+  cli = 'no-sheep', cwd, env = process.env, plan, pin, scope, result, verification, timeoutMs, onRequest, onProof, reviewPacket,
 }, measure, alternative) {
   const timed = timeoutMs !== undefined;
   if (timed && (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 2 ** 31 - 1)) {
@@ -337,6 +337,7 @@ export async function prove({
 
   const args = ['gate', ...scope, '--plan', plan, '--pin', pin, '--json'];
   if (result !== undefined) args.push('--result', result);
+  if (verification !== undefined) args.push('--verification', verification);
   const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
   async function gate(input, request) {
     const extra = input ? ['--proof', '-'] : reviewPacket === true && result === undefined ? ['--review-packet'] : [];
@@ -352,8 +353,15 @@ export async function prove({
         (request ? blockers.some(b => b.code === 'missing_proof') : run.status !== 3)) {
       throw Error('Unexpected gate response');
     }
-    // Only status and blockers may change when the CLI receives the observations.
-    if (request && !isDeepStrictEqual(report, { ...request, status, blockers })) {
+    // An older CLI has no measurement summary. All selection and formal fields stay fixed.
+    const summary = {};
+    if (request && Object.hasOwn(request, 'measurements')) {
+      if (request.measurements !== 'missing' || report.measurements !== (blockers.length ? 'failed' : 'passed')) {
+        throw Error('Inconsistent PDD measurements');
+      }
+      summary.measurements = report.measurements;
+    }
+    if (request && !isDeepStrictEqual(report, { ...request, status, blockers, ...summary })) {
       throw Error('PDD gate selection changed');
     }
     remaining();

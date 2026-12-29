@@ -1289,6 +1289,42 @@ test('external evidence follows selected bytes, not working files or a stale res
   run(process.execPath, args, 1, /Missing measurements for selected snapshot/);
 });
 
+test('external evidence cannot replace a required replay with passing measurements', t => {
+  const { run, git, write } = fixture(t);
+  const adapter = join(import.meta.dirname, '../examples/check-evidence.mjs');
+  const path = 'labels.txt', plan = '.git/plan.json', records = '.git/results.json';
+  const hash = text => createHash('sha256').update(text).digest('hex');
+  write(path, 'old\n');
+  git('add', path);
+  git('commit', '-m', 'Old label');
+  write(plan, JSON.stringify({ version: 1, intent: 'Change label but preserve newline', precedent: path,
+    files: [{ path, why: 'Display' }], checks: [
+      { id: 'label', before: 'old', expected: 'new' }, { id: 'lf', before: 'yes', expected: 'yes' }],
+    policy: { level: 4, obligations: [{ id: 'newline', claim: 'Preserve terminator', contractSha256: hash('contract') }] },
+  }));
+  const pin = run(cli, ['plan', plan]).trim();
+  write(path, 'new\n');
+  git('add', path);
+  const { evidenceId } = JSON.parse(run(process.execPath, [adapter, '--preview', cli, plan, pin], 3));
+  write(records, JSON.stringify({ pin, rows: ['old','new'].map(label => ({
+    files: { [path]: hash(label + '\n') }, observations: { label, lf: 'yes' },
+  })) }));
+  const args = [adapter, cli, plan, pin, records, '--result', '.git/review.json'];
+  write('.git/review.json', JSON.stringify({ version: 1, evidenceId, outcome: 'no_findings', reviewedScope: 'labels' }));
+  const missing = JSON.parse(run(process.execPath, args, 3));
+  assert.equal(missing.reported, 'unproven');
+  const record = { version: 1, planId: pin, evidenceId, results: [
+    { id: 'newline', status: 'proved', artifactSha256: hash('synthetic proof'), replaySha256: hash('synthetic replay') },
+  ] };
+  write('.git/verification.json', JSON.stringify(record));
+  const complete = [...args, '--verification', '.git/verification.json'];
+  const report = JSON.parse(run(process.execPath, complete));
+  assert.equal(report.status, 'satisfied');
+  assert.equal(report.measurements, 'passed');
+  assert.equal(report.reported, 'proved');
+  run(process.execPath, [...complete, '--verification', '.git/verification.json'], 1, /Usage/);
+});
+
 test('external evidence distinguishes absent paths from empty files across a replacement', t => {
   const { run, git, write } = fixture(t);
   const old = 'old.txt', next = 'new.txt';

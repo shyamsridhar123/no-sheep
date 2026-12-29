@@ -1,8 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { steps, hasEvidence } from '../scripts/build-plan.mjs';
 import RequiredChecks, { required } from './required.js';
+
+test('the local Verus check pins the production predicate and refuses CI even with an empty marker', () => {
+  const digest = createHash('sha256').update(readFileSync('src/gate/admission.rs')).digest('hex');
+  const driver = 'scripts/verify-admission.mjs';
+  assert.ok(readFileSync(driver, 'utf8').includes("digest !== '" + digest + "'"));
+  const attempt = spawnSync(process.execPath, [driver, process.execPath], {
+    env: { ...process.env, CI: '' }, encoding: 'utf8', timeout: 10_000,
+  });
+  assert.equal(attempt.status, 1);
+  assert.match(attempt.stderr, /Local use only/);
+});
 
 test('a namesake cannot replace a required browser check', t => {
   const errors = t.mock.method(console, 'error', () => {});

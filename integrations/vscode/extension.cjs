@@ -88,6 +88,8 @@ function activate(context) {
       const choice = await vscode.window.showQuickPick([
         { label: 'Staged change', scope: 'staged' },
         { label: 'Committed change against a local base', scope: 'base' },
+        { label: 'Check a staged proof plan', scope: 'staged', gate: true },
+        { label: 'Check a committed proof plan against a local base', scope: 'base', gate: true },
       ], { title: 'Choose the exact review scope' });
       if (token !== generation || !choice) return;
       const base = choice.scope === 'base' ? await vscode.window.showInputBox({
@@ -95,6 +97,30 @@ function activate(context) {
         validateInput: value => value.trim() ? undefined : 'Enter a local base.',
       }) : undefined;
       if (token !== generation || (choice.scope === 'base' && base === undefined)) return;
+      if (choice.gate) {
+        const pin = await vscode.window.showInputBox({ prompt: 'Original owner-held plan pin' });
+        if (token !== generation || !pin) return;
+        const files = await vscode.window.showOpenDialog({
+          title: 'Select plan.json with optional proof.json, review.json and verification.json',
+          canSelectMany: true, canSelectFiles: true, canSelectFolders: false, filters: { JSON: ['json'] },
+        });
+        if (token !== generation || !files?.length) return;
+        if (files.some(file => file.scheme !== 'file')) throw Error('Select local evidence files.');
+        const loaded = await readReview({ cli: binaries[0].fsPath, git: git[0].fsPath, cwd: folder.uri.fsPath,
+          scope: choice.scope, base, gate: { pin, files: files.map(file => file.fsPath) } }, controller.signal);
+        if (token !== generation) return;
+        review = loaded;
+        const { policy, status, blockers, measurements } = review.report;
+        tree.description = 'Local snapshot · not approval';
+        tree.message = `PDD L${policy.level} · ${status} · measurements ${measurements} · formal report ${policy.reported}`;
+        nodes = [node('Proof report and smaller variants', 'gate'),
+          ...blockers.map(b => node('Blocked · ' + display(b.code), 'gate')),
+          ...policy.obligations.map(o => node(display(o.id) + ' · ' + display(o.reported), 'gate'))];
+        changed.fire();
+        await vscode.commands.executeCommand('setContext', 'noSheep.hasReview', true);
+        if (token === generation) await tree.reveal(nodes[0], { focus: true });
+        return;
+      }
       const intent = await vscode.window.showInputBox({ prompt: 'What should change and what must stay the same? Leave blank when intent is unknown.' });
       if (token !== generation || intent === undefined) return;
       const mode = await vscode.window.showQuickPick(['Local questions (no reviewer)', 'Validate a local reviewer result'],
@@ -142,7 +168,10 @@ function activate(context) {
     if (token !== generation || !review) return;
     const current = review, signal = controller.signal;
     try {
-      if (kind === 'location') {
+      if (current.selection.gate) {
+        await assertCurrent(current, signal);
+        if (token === generation) await show('gate.json', JSON.stringify(current.report, null, 2), vscode.ViewColumn.One);
+      } else if (kind === 'location') {
         const snapshot = await location(current, index, signal);
         if (token !== generation) return;
         await show(`location-${index}-evidence.json`, JSON.stringify({ status: current.report.status,

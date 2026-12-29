@@ -49,9 +49,16 @@ try {
   const mode = ['--plan', '--preview'].includes(args[0]) ? args.shift() : 'check';
   const [cli, plan, pin, records] = args;
   const count = { '--plan': 2, '--preview': 3, check: 4 };
-  if (args.length !== count[mode] || !isAbsolute(cli) || args.some(arg => !arg)) {
-    throw Error('Usage: node check-evidence.mjs ABSOLUTE_CLI PLAN PIN RECORDS | --plan ABSOLUTE_CLI PLAN | --preview ABSOLUTE_CLI PLAN PIN');
+  const usage = 'Usage: node check-evidence.mjs ABSOLUTE_CLI PLAN PIN RECORDS [--result FILE] [--verification FILE] | --plan ABSOLUTE_CLI PLAN | --preview ABSOLUTE_CLI PLAN PIN';
+  const extra = {};
+  if (mode === 'check') {
+    for (let i = count.check; i < args.length; i += 2) {
+      const key = args[i] === '--result' ? 'result' : args[i] === '--verification' ? 'verification' : null;
+      if (!key || Object.hasOwn(extra, key) || !args[i + 1] || args[i + 1].startsWith('--')) throw Error(usage);
+      extra[key] = resolve(args[i + 1]);
+    }
   }
+  if (args.length !== count[mode] + 2 * Object.keys(extra).length || !isAbsolute(cli) || args.some(arg => !arg)) throw Error(usage);
   const repo = realpathSync.native(process.cwd());
   const metadata = lstatSync(join(repo, '.git'), { throwIfNoEntry: false });
   if (!metadata?.isDirectory() && !metadata?.isFile()) throw Error('Expected the repository root');
@@ -74,8 +81,9 @@ try {
     // Windows may search the parent's current directory even with an explicit child cwd.
     process.chdir(cwd);
     if (measure) {
-      const report = await prove(options, measure);
-      console.log(JSON.stringify({ status: report.status, evidenceId: report.evidenceId, blockers: report.blockers }));
+      const report = await prove({ ...options, ...extra }, measure);
+      console.log(JSON.stringify({ status: report.status, evidenceId: report.evidenceId, blockers: report.blockers,
+        measurements: report.measurements, level: report.policy?.level, reported: report.policy?.reported }));
       if (report.status !== 'satisfied') process.exitCode = 3;
     } else {
       const command = mode === '--plan' ? ['plan', options.plan]

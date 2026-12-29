@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import {
   appendFileSync, copyFileSync, cpSync, existsSync, linkSync, mkdirSync, mkdtempSync,
   readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync,
@@ -28,7 +28,7 @@ function measure(files) {
   return { modern: read({ version: 2, caption: 'PRIVATE Recent' }), legacy: read({ version: 1, label: 'AB' }) };
 }
 
-function baseline(t, { field = 'label', requireReview } = {}) {
+function baseline(t, { field = 'label', requireReview, policy } = {}) {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), 'no-sheep protect-')));
   t.after(() => {
     assert.equal(realpathSync(dir), dir);
@@ -55,7 +55,7 @@ function baseline(t, { field = 'label', requireReview } = {}) {
   copyFileSync(cliSource, cli);
   writeFileSync(harness, `export ${measure}\n`);
   writeFileSync(plan, JSON.stringify({
-    version: 1, intent: 'PRIVATE: read v2 captions without dropping v1 labels.', requireReview,
+    version: 1, intent: 'PRIVATE: read v2 captions without dropping v1 labels.', requireReview, policy: policy?.(owner),
     precedent: 'labels.json', files: [{ path: 'labels.json', why: 'PRIVATE field mapping' }],
     checks: [
       { id: 'modern', before: '', expected: 'PRIVATE Recent' },
@@ -130,6 +130,37 @@ function fixture(t, options) {
   }
   return { ...f, pin, local, commit, job, supervise, completions };
 }
+
+test('NS-513: formal results, replay and owner artifacts stay bound through confirmation', async t => {
+  const store = (owner, data) => {
+    const hash = createHash('sha256').update(data).digest('hex');
+    writeFileSync(join(owner, 'proof-' + hash), data);
+    return hash;
+  };
+  const { owner, job, local } = fixture(t, { policy: dir => ({ level: 4, obligations: [
+    { id: 'reader', claim: 'PRIVATE legacy labels', contractSha256: store(dir, 'PRIVATE contract') },
+  ] }) });
+  const { planId, evidenceId } = await local();
+  assert.equal(job().check('owner').code, 'missing_review');
+  writeFileSync(join(owner, 'review.json'), JSON.stringify({ version: 1, evidenceId, outcome: 'no_findings',
+    reviewedScope: 'PRIVATE both readers' }));
+  assert.equal(job().check('owner').code, 'formal_unproven');
+  const artifactSha256 = store(owner, 'PRIVATE synthetic result');
+  const replaySha256 = store(owner, 'PRIVATE synthetic replay');
+  const verification = join(owner, 'verification.json');
+  writeFileSync(verification, JSON.stringify({ version: 1, planId, evidenceId,
+    results: [{ id: 'reader', status: 'proved', artifactSha256, replaySha256 }] }));
+  const current = job();
+  current.check();
+  current.confirm();
+  appendFileSync(join(owner, 'proof-' + replaySha256), 'edited');
+  assert.equal(current.confirm('owner').code, 'changed_artifact');
+  store(owner, 'PRIVATE synthetic replay');
+  appendFileSync(verification, '\n');
+  assert.equal(current.confirm('owner').code, 'stale_job');
+  rmSync(verification);
+  assert.equal(current.confirm('owner').code, 'stale_job');
+});
 
 test('NS-513: match the local gate on committed v1 compatibility, surplus settings and regressions', async t => {
   const { repo, write, git, local, commit, job } = fixture(t);

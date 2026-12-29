@@ -64,6 +64,110 @@ fn proof(report: &Value) -> Value {
         "reductions":[]})
 }
 
+#[test]
+fn policy_levels_are_pinned_and_cannot_weaken_the_existing_gate() {
+    let repo = baseline();
+    let mut plan = spec();
+    for invalid in [
+        json!(null),
+        json!([2]),
+        json!({"level":0}),
+        json!({"level":5}),
+        json!({"level":4}),
+        json!({"level":1}),
+        json!({"level":2,"obligations":[{"id":"x","claim":"a","contractSha256":"0".repeat(64)}]}),
+    ] {
+        plan["policy"] = invalid;
+        repo.write(PLAN, &plan.to_string());
+        repo.run("", CLI, &["plan", PLAN], 1);
+    }
+    plan["policy"] = json!({"level":1});
+    plan["files"][0]["path"] = json!("guide.md");
+    repo.write(PLAN, &plan.to_string());
+    repo.run("", CLI, &["plan", PLAN], 0);
+    plan["files"][0]["path"] = json!(FILE);
+    plan["policy"] = json!({"level":3});
+    repo.write(PLAN, &plan.to_string());
+    let pin = repo.run("", CLI, &["plan", PLAN], 0);
+    stage(&repo, FORMATTED);
+    let request = gate(&repo, &pin, &["--staged"], 3);
+    assert_eq!(request["measurements"], "missing");
+    repo.write(PROOF, &proof(&request).to_string());
+    let report = gate(&repo, &pin, WITH_PROOF, 3);
+    assert_eq!(report["measurements"], "passed");
+    blocked(&report, "missing_review");
+    plan["policy"] = json!({"level":2});
+    repo.write(PLAN, &plan.to_string());
+    gate(&repo, &pin, WITH_PROOF, 1);
+}
+
+#[test]
+fn pinned_formal_policy_needs_review_and_complete_current_replay() {
+    let repo = baseline();
+    let mut plan = spec();
+    plan["policy"] = json!({"level":4,"obligations":[
+        {"id":"display","claim":"Display cents","contractSha256":"a".repeat(64)},
+        {"id":"history","claim":"Never write on redraw","contractSha256":"b".repeat(64)}]});
+    repo.write(PLAN, &plan.to_string());
+    let pin = repo.run("", CLI, &["plan", PLAN], 0);
+    stage(&repo, FORMATTED);
+    let request = gate(&repo, &pin, &["--staged", "--review-packet"], 3);
+    blocked(&request, "missing_review");
+    blocked(&request, "formal_unproven");
+    assert_eq!(request["reviewPacket"]["evidenceId"], request["evidenceId"]);
+    let reply = json!({"version":1,"evidenceId":request["evidenceId"],"outcome":"no_findings",
+        "reviewedScope":"checked both redraws"});
+    repo.write(".git/reply.json", &reply.to_string());
+    repo.write(PROOF, &proof(&request).to_string());
+    let measured = ["--staged", "--proof", PROOF, "--result", ".git/reply.json"];
+    blocked(&gate(&repo, &pin, &measured, 3), "formal_unproven");
+    let file = ".git/verification.json";
+    let args = [&measured[..], &["--verification", file]].concat();
+    let row = |id| json!({"id":id,"status":"proved","artifactSha256":"1".repeat(64),"replaySha256":"2".repeat(64)});
+    let mut report = json!({"version":1,"planId":pin,"evidenceId":request["evidenceId"],
+        "results":[row("history"),row("display")]});
+    repo.write(file, &report.to_string());
+    let pass = gate(&repo, &pin, &args, 0);
+    assert_eq!(pass["policy"]["level"], 4);
+    assert_eq!(pass["policy"]["reported"], "proved");
+    let mut bad_proof = proof(&request);
+    bad_proof["observations"][0]["after"] = json!("lost");
+    repo.write(PROOF, &bad_proof.to_string());
+    blocked(&gate(&repo, &pin, &args, 3), "regression");
+    repo.write(PROOF, &proof(&request).to_string());
+    for rows in [
+        json!([]),
+        json!([row("display")]),
+        json!([{"id":"history","status":"unproven"},row("display")]),
+    ] {
+        report["results"] = rows;
+        repo.write(file, &report.to_string());
+        blocked(&gate(&repo, &pin, &args, 3), "formal_unproven");
+    }
+    report["results"] =
+        json!([{"id":"display","status":"refuted","artifactSha256":"9".repeat(64)}]);
+    repo.write(file, &report.to_string());
+    blocked(&gate(&repo, &pin, &args, 3), "formal_refuted");
+    for rows in [
+        json!([row("display"), row("display")]),
+        json!([row("other")]),
+        json!([{"id":"history","status":"proved"}]),
+        json!([{"id":"history","status":"tested"}]),
+    ] {
+        report["results"] = rows;
+        repo.write(file, &report.to_string());
+        gate(&repo, &pin, &args, 1);
+    }
+    report["results"] = json!([row("history"), row("display")]);
+    report["planId"] = json!("stale");
+    repo.write(file, &report.to_string());
+    gate(&repo, &pin, &args, 1);
+    report["planId"] = json!(pin);
+    report["evidenceId"] = json!("stale");
+    repo.write(file, &report.to_string());
+    gate(&repo, &pin, &args, 1);
+}
+
 fn blocked(report: &Value, code: &str) {
     assert!(
         report["blockers"]
