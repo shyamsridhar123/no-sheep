@@ -33,7 +33,7 @@ export default defineConfig({
       },
       customCss: ['./src/style.css'],
       sidebar: [
-        {label:'Get started', items: ['index', 'brief', 'present']},
+        {label:'Get started', items: ['index', 'start', 'brief', 'editor', 'present']},
         {label:'Playbooks', items: ['implement', 'review', 'pilot']},
         {label:'Reference', items: ['pdd', 'rules', 'explorer', 'guide']},
       ],

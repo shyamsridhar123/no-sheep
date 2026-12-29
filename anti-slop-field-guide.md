@@ -8,7 +8,7 @@ Slop is work that adds maintenance cost, obscures intent or changes behavior wit
 
 Start with the requested outcome. For each questionable addition, identify what would be lost if you removed it. Keep the code when a caller, a supported behavior or an operational constraint needs it. When the answer depends on a missing fact, name that fact before recommending a change.
 
-[Workflow](#choose) · [Client setup](#client-setup) · [Prevention](#prevent) · [Review](#review) · [Recipes](#recipes) · [Language checks](#language-checks) · [Rule contract](#contract) · [12 rules](#rules) · [40 patterns](#patterns) · [Worked reviews](#examples) · [Repository survey](#repositories) · [Research](#empirical) · [Deep dives](#deep-dives) · [Experiment](#experiment) · [Scope](#scope)
+[Workflow](#choose) · [First CLI review](#first-review) · [Client setup](#client-setup) · [Prevention](#prevent) · [Review](#review) · [Recipes](#recipes) · [Language checks](#language-checks) · [Rule contract](#contract) · [12 rules](#rules) · [40 patterns](#patterns) · [Worked reviews](#examples) · [Repository survey](#repositories) · [Research](#empirical) · [Deep dives](#deep-dives) · [Experiment](#experiment) · [Scope](#scope)
 
 Use the [agent instructions](no-sheep-agent.md) when writing code or open the [interactive explorer](anti-slop-explorer.html) to compare examples.
 
@@ -28,6 +28,48 @@ Use the [agent instructions](no-sheep-agent.md) when writing code or open the [i
 
 For example, a request to display an order total calls for the existing money formatter. Saving the order to recent history adds a write that changes what the customer sees elsewhere. Drop that write unless opening an order is already supposed to update history.
 
+<a id="first-review"></a>
+
+## Review a staged change
+
+Use a trusted CLI and Git in your project. These commands work with the published **0.1.0** and the **0.2.0-dev** build. Replace the example request with your own. You can skip client setup entirely.
+
+```sh
+no-sheep --version
+git diff --cached
+no-sheep review --staged --intent "Format totals without changing history"
+```
+
+**Check the selection first.** The review reads the staged version of each file. It leaves your files alone and calls no model. Keep the output private. Add `--json` for the full packet, including the patch.
+
+- **`no_changes`** means the selected diff is empty. Check `git status --short` and `git diff`. Stage only the edits you want to review. For changes already committed on a branch, replace `--staged` with `--base main` if `main` is your local base and you have full history.
+- **`pending_review`** means you still need to read the patch. If intent is missing, repeat with `--intent`. Even with zero questions, pick an added line and ask which caller needs it.
+- **A question points to a line.** Read the caller and check the rule’s exception with `no-sheep explain NS04` or the rule ID shown. A public import can depend on a one-line helper.
+
+**Make a decision.** For the display-only request, keep the formatter and remove the history write. Render twice and expect `$3.50` both times with zero writes. If opening an order must record it, move the write to the open handler and expect one write across both renders. If the caller is unclear, ask when history should change.
+
+<a id="invoice-demo"></a>
+
+## Try the demo with 0.2.0-dev
+
+Run `no-sheep demo` in a terminal, even outside Git. Choose an edit or press Enter to compare all three. The invoice must show cents without writing history on redraw.
+
+| Edit | Two redraws | Writes | Result for this plan |
+| --- | --- | --- | --- |
+| Record each redraw | 3.50 / 3.50 | 2 | Blocked. Redrawing changes history. |
+| Add `futureCache` | 3.50 / 3.50 | 0 | Blocked. Removing the flag gives the same results. |
+| Show cents only | 3.50 / 3.50 | 0 | Satisfied. Both observations match. |
+
+The last two edits pass the same behavior checks. Trying the smaller edit shows why the flag can go. This simulation uses built-in data only. It provides no evidence about your project.
+
+For your own change, `no-sheep review` prompts for a scope and request in an interactive terminal outside CI. Use explicit flags in scripts. The 0.1.0 download supports the staged command above and has no demo or interactive prompts.
+
+### From the demo to your own diff
+
+In 0.2.0-dev, run `no-sheep review --help` for selection options or `no-sheep review --local-extensions` for eligible file types. The development CLI checks selected patterns in `.js`, `.ts`, `.mjs` and `.cjs`. The 0.1.0 CLI checks `.js` and `.ts`. Read the whole patch even when every file is eligible.
+
+For a local preview of a possible handoff, append `--preview-reviewer codex` or `--preview-reviewer claude` to the staged command on 0.2.0-dev. Check the client, scope, file count, input size, potential cost and full private input. Stop at the preview to keep it local. Sending requires explicit permission for that content and client.
+
 <a id="client-setup"></a>
 
 ## Optional client setup
@@ -36,7 +78,7 @@ For example, a request to display an order total calls for the existing money fo
 
 **Check the binary.** Use a trusted Git installation. Put the trusted executable on your PATH outside the project: `no-sheep` on Linux or `no-sheep.exe` on Windows. For a local bundle or development archive, check the host, revision and file hashes in `manifest.json` before use. Compare `no-sheep --version` with the manifest. A version match does not authenticate a build.
 
-**Enable one client.** In a trusted Git worktree, run these commands for Codex. For Claude Code, replace `codex` with `claude` throughout.
+**Enable one client.** Skip this step for local review. In a trusted Git worktree, these commands work with both 0.1.0 and 0.2.0-dev. For Claude Code, replace `codex` with `claude` throughout.
 
 ```sh
 no-sheep init
@@ -46,10 +88,10 @@ no-sheep install codex
 
 `init` creates `NO-SHEEP.md` once at the root. `verify` checks that copy, not your tests. Inspect the preview before running `no-sheep install codex --apply`. This appends a managed block to the root instruction file, creating the file if needed. Codex gets a link and a portable excerpt in `AGENTS.md`; Claude Code gets `@NO-SHEEP.md` in `CLAUDE.md`. Neither installation starts a client, installs hooks or changes global settings.
 
-**Review a change.** If you can share this code with the client, start a fresh **Implement** session. Ask for a local precedent and a counterexample before editing. Stage only the intended change. For example, if the request is to format an order total without touching history:
+**Review a change.** If sharing is permitted and you want help implementing it, start a fresh **Implement** session. Ask for a local precedent and a counterexample before editing. For a local review, stage only the intended change, inspect `git diff --cached` and collect a packet.
 
 ```sh
-no-sheep review --staged --intent "Format the total without changing history" --json
+no-sheep review --staged --intent "Format totals without changing history" --json
 ```
 
 This command works without `init` or a client and calls no model. Keep the packet private: it contains the staged patch. `no_changes` means the selection is empty. `pending_review` still needs a reviewer, even with exit 0. Use **Review only** to check the diff against the caller. Here, opening once and rendering twice should display the formatted total and produce **zero** history writes.
@@ -72,7 +114,7 @@ For each finding supply `path`, `side` (`old` or `new`), `line` (one-based integ
 Repeat the **same selection and intent** with `--result`, replacing the example path with your reply file:
 
 ```sh
-no-sheep review --staged --intent "Format the total without changing history" --json --result "../reply.json"
+no-sheep review --staged --intent "Format totals without changing history" --json --result "../reply.json"
 ```
 
 The returned `status` should match the outcome. `ask` needs an answer. Inspect any proposed change and run the caller check yourself. Exit 0 is not approval. If the reply is stale, collect a fresh packet and review again. Never paste a new ID onto an old decision.

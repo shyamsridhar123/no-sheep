@@ -1,15 +1,17 @@
 ---
 title: Agent brief
-description: Copy the standalone implementation and review instructions.
+description: Copy the standalone instructions or connect a trusted local CLI to Codex or Claude Code. Learn how to return a review decision and remove the integration.
 tableOfContents: false
 ---
 import Brief from '../../components/Brief.astro';
 import Guide from '../../components/Guide.astro';
 
-Copy the full instructions into your coding session. Choose [Implement](../implement/) for a request or [Review only](../review/) for a diff. Replace the brackets with your own context. No installation required.
+Choose [Implement](../implement/) for a request or [Review only](../review/) for a diff. Copy the full brief, fill in the brackets for that mode and leave out the other prompt. No installation required. Share code with a client only when you have permission.
 
 <Brief />
 
-Want to review a staged Git change? [Download No-Sheep v0.1.0](https://github.com/shyamsridhar123/no-sheep/releases/tag/v0.1.0) for Linux or Windows (x64). Check the archive against `SHA256SUMS` before extracting it. The brief works without the CLI.
+**Prefer local review?** [Download No-Sheep v0.1.0](https://github.com/shyamsridhar123/no-sheep/releases/tag/v0.1.0) for Linux or Windows x64. Verify the archive against `SHA256SUMS` before extracting it. Follow the [CLI quickstart](../start/) or [VS Code preview](../editor/). Neither requires project instructions.
+
+**Using 0.2.0-dev?** In a trusted Git worktree, `no-sheep init --agent codex` previews the brief and the instruction change together. Substitute `claude` for Claude Code. Inspect both files before repeating with `--apply`, then run `no-sheep verify`. If a write fails, check both files before retrying. For the published CLI, use the separate steps below.
 
 <Guide from="client-setup" to="prevent" />

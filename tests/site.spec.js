@@ -103,6 +103,36 @@ for (const width of [320, 1280]) {
 
   test.describe('no-JS reference',()=>{
     test.use({javaScriptEnabled:false,viewport:{width,height:800}});
+    test(`first review and editor setup ${width}`, async ({page}) => {
+      await page.goto('./');
+      const main = page.locator('main');
+      await main.getByRole('link',{name:/A staged change/}).click();
+      await expect(page).toHaveURL('./start/');
+      await expect(main.getByRole('link',{name:'Download No-Sheep v0.1.0'})).toHaveAttribute('href',release);
+      for (const command of ['py -3 -I scripts/install.py','python3 -I scripts/install.py']) {
+        await expect(main).toContainText(command);
+      }
+      await main.getByRole('link',{name:'Review a staged change',exact:true}).click();
+      await expect(page.locator(':target')).toBeInViewport();
+      const command = 'no-sheep review --staged --intent "Format totals without changing history"';
+      await expect(main.locator('pre').filter({hasText:command})).toHaveText(
+        'no-sheep --version\ngit diff --cached\n' + command);
+      await expect(main).toContainText('pending_review');
+      await expect(main).toContainText('Try the demo with 0.2.0-dev');
+      await expect(main.locator('tbody tr')).toHaveCount(3);
+      await fits(page);
+      await main.getByRole('link',{name:'Open it in VS Code'}).click();
+      await expect(page).toHaveURL('./editor/');
+      for (const step of [command, 'scripts/package_editor.py', 'No-Sheep: Review Change Locally',
+        'No-Sheep: Clear Review', '--uninstall-extension']) {
+        await expect(main).toContainText(step);
+      }
+      await fits(page);
+      await main.getByRole('link',{name:'Review without the extension'}).click();
+      await expect(main).toContainText('--preview-reviewer codex');
+      await expect(main).toContainText('Stop here to keep it local.');
+    });
+
     test(`deep link, exact brief and portable files ${width}`, async ({page}, testInfo)=>{
       await page.goto('./rules/#ns02');
       await expect(page.locator('#ns02')).toBeInViewport();
@@ -265,7 +295,7 @@ test('sheep follow reading progress across the docs', async ({page}) => {
     return (el.getBoundingClientRect().right - track.left) / track.width;
   });
   const pose = () => fill.evaluate(el => getComputedStyle(el,'::after').backgroundPositionX);
-  for (const path of ['brief','implement','review','pilot','pdd','guide','explorer','rules']) {
+  for (const path of ['start','editor','brief','implement','review','pilot','pdd','guide','explorer','rules']) {
     await page.goto(`./${path}/`);
     await expect(page.getByText(experimental, {exact:true})).toBeVisible();
     if (path === 'explorer') await expect(page.locator('#ns-rule')).toBeVisible();
@@ -576,7 +606,7 @@ test('homepage references and preview', async ({page,baseURL}) => {
     if (width === 320) await page.getByRole('button',{name:'Menu'}).click();
     const header = page.getByRole('banner');
     await expect(header.getByRole('button',{name:'Search'})).toBeVisible();
-    for (const path of ['brief/', 'pdd/', 'rules/', 'explorer/']) {
+    for (const path of ['start/', 'brief/', 'pdd/', 'rules/', 'explorer/']) {
       await expect(header.locator(`a[href="${root}${path}"]:visible`)).toHaveCount(1);
     }
     await fits(page);
