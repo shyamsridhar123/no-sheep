@@ -6,14 +6,17 @@
 </h1>
 
 <p align="center">
-  <strong><a href="#try-it-on-your-next-change">Try it on a change</a></strong> ·
-  <a href="no-sheep-agent.md">Brief</a> ·
-  <a href="https://shyamsridhar123.github.io/no-sheep/present/">Present</a>
+  <strong><a href="#try-the-local-cli">CLI quickstart</a></strong> ·
+  <a href="no-sheep-agent.md">Agent brief</a> ·
+  <a href="integrations/vscode/README.md">VS Code preview</a> ·
+  <a href="https://shyamsridhar123.github.io/no-sheep/">Documentation</a>
 </p>
 
-**No-Sheep** helps you review AI-generated Git diffs locally. What could you remove and still meet the request? Start with the agent brief, no installation needed. For a repeatable check, use the [CLI](#try-the-local-cli) with a pinned Proof-Driven Development (PDD) plan.
+**No-Sheep** helps you review an AI-generated Git diff locally. Which lines serve the request? What could you remove? How would you check that the smaller change still works?
 
 **Experimental — comparative effectiveness unverified.**
+
+Start with the [agent brief](#try-it-on-your-next-change) without installing anything, or [review a staged diff](#try-the-local-cli) with Git and the CLI. Local review needs no model, account or project setup.
 
 ## Keep the last line?
 
@@ -29,42 +32,48 @@ In this [worked example](anti-slop-field-guide.md#review), you asked for a forma
 
 **Remember the last order opened?** Keep the write, but move it to the open handler. Open once, render twice, and expect exactly one write.
 
-[Change the request](https://shyamsridhar123.github.io/no-sheep/#example), then choose your next step:
+**Unclear?** Ask which event owns history before recommending a deletion.
 
-- [Implement](https://shyamsridhar123.github.io/no-sheep/implement/) — give your agent a local precedent and name what must not change.
-- [Review only](https://shyamsridhar123.github.io/no-sheep/review/) — inspect an existing diff without editing it. Keep your code in your editor.
-- [Present](https://shyamsridhar123.github.io/no-sheep/present/#keep) — show a team when the same write belongs in the open handler.
-
-No download or account required. [Copy the brief](no-sheep-agent.md) and try one decision before installing the CLI.
+[Change the request](https://shyamsridhar123.github.io/no-sheep/#example) · [Implement](https://shyamsridhar123.github.io/no-sheep/implement/) · [Review only](https://shyamsridhar123.github.io/no-sheep/review/) · [Present to a team](https://shyamsridhar123.github.io/no-sheep/present/#keep)
 
 ## Try the local CLI
 
-[Open the website](https://shyamsridhar123.github.io/no-sheep/) or [download the experimental v0.1.0 CLI](https://github.com/shyamsridhar123/no-sheep/releases/tag/v0.1.0) for Linux or Windows (x64). Verify the archive against `SHA256SUMS` before extracting it, then follow the bundled README.
+| What you have | Where to start |
+| --- | --- |
+| [Published v0.1.0](https://github.com/shyamsridhar123/no-sheep/releases/tag/v0.1.0) for Linux or Windows x64 | Use the explicit staged command below. The archive includes the offline guide and explorer. |
+| [Development build](#upgrade-or-build-from-source) reporting `0.2.0-dev` | Use the same command, run `no-sheep review` interactively or try [`no-sheep demo`](anti-slop-field-guide.md#invoice-demo) outside Git. |
+| [VS Code preview](integrations/vscode/README.md) | Build the unsigned extension separately and select either CLI. There is no Marketplace release. |
 
-**One-command install from a trusted checkout** (Python 3.9+ standard library, no Rust or Node): run `python3 -I scripts/install.py` on Linux or `python -I scripts/install.py` on Windows. This downloads the **published 0.1.0 CLI**, not the new development commands below. The [installer](scripts/install.py) checks the pinned archive digest, source revision, OS, architecture, version and executable digest before replacing a known binary. It never runs archive code. Use `--archive PATH` with an already downloaded tarball for offline installation.
+**Install v0.1.0.** Verify the downloaded archive against `SHA256SUMS` before extracting it, then follow the bundled README. Alternatively, from a trusted checkout of this repository, use the [installer](scripts/install.py) with Python 3.9 or later. It downloads only the **published 0.1.0 CLI**, even from `main`. No Rust or Node is needed.
 
-If Windows opens the Store or says Python was not found, try `py -3 -I scripts/install.py` with the Python launcher. If neither command works, use the verified prebuilt archive above. Put `~/.local/bin` on PATH (Windows `%USERPROFILE%\.local\bin`), or use `--bin-dir DIR` with a trusted directory already on PATH.
+- **Windows** · `py -3 -I scripts/install.py` with the Python launcher, or `python -I scripts/install.py` if Python is on PATH. If Windows opens the Store, use the launcher or the verified archive.
+- **Linux** · `python3 -I scripts/install.py`
+
+Add the printed directory to PATH (default `~/.local/bin`, Windows `%USERPROFILE%\.local\bin`) or pass `--bin-dir DIR` for a trusted directory already on PATH. For an offline install, append `--archive PATH` with a local copy of the published tarball. The installer checks the pinned archive and executable digests, source revision, platform and version without running archive code.
 
 ### Your first review · published and development CLI
 
-Check `no-sheep --version`. In your Git repository, inspect the staged changes and substitute your own request below. No `init`, account or agent is required.
+In a trusted Git repository, check the installed version and inspect the staged changes. Replace the example request with yours.
 
 ```sh
+no-sheep --version
 git diff --cached
 no-sheep review --staged --intent "Format totals without changing history"
 ```
 
-- **Nothing selected?** Run `git status --short` and `git diff`. A saved edit is outside the review until you stage it. For a committed branch, use `--base main` instead of `--staged`.
-- **Review pending?** Compare each addition with the request, even when there are zero questions. If you remove the line, what changes for a caller? In the [order example](#keep-the-last-line), render twice and count history writes.
-- **A question points to a line?** Open that caller and check the exception before cutting code. See [how to return a decision](#try-one-review) or [preview a reviewer handoff](#ask-a-reviewer-in-one-command).
+- **`no_changes`** · Check `git status --short` and `git diff`. Stage only the intended changes. For a committed branch, use `--base main` instead of `--staged` with full history and a local `main`.
+- **`pending_review`** · Read the entire diff, even with zero questions. If intent is missing, repeat with `--intent`. In the [order example](#keep-the-last-line), render twice and count history writes. Exit zero does not grant approval.
+- **A question points to a line** · Open the caller and check the rule’s exception before cutting code. For example, `no-sheep explain NS04` explains why a one-line helper can still matter to a public caller.
 
-**No diff handy?** Use the [worked example](#keep-the-last-line). With **0.2.0-dev** you can also run `no-sheep demo` anywhere. Pick one of three invoice edits and see what happens over two redraws. The demo measures built-in data, leaves your files alone and never starts an agent. Use `no-sheep review --help` to move to your own change.
+**No diff handy?** With **0.2.0-dev**, run `no-sheep demo`. All three invoice edits show `3.50` twice. One writes history twice. Another adds `futureCache`, which you can remove without changing either measurement. Only the formatter alone satisfies this example plan. The demo uses built-in data and provides no evidence for your own patch.
+
+**Next steps** · [Return a local decision](#try-one-review) · [Preview a reviewer handoff](#ask-a-reviewer-in-one-command) · [Review a PR](#review-a-github-pull-request) · [Open VS Code](#review-in-your-editor) · [Check a smaller variant](#enforce-a-pdd-plan-locally)
 
 ### Upgrade or build from source
 
-To upgrade or roll back, use a reviewed installer containing both version pins and pass `--version VERSION`. Only 0.1.0 is pinned today. Repeat with `--uninstall` and the same directory to remove the known CLI, not project instructions. Modified files are refused. Keep the archive for the offline guide and explorer.
+Only 0.1.0 is pinned today. Upgrades or rollbacks require a reviewed installer containing both pins and `--version VERSION`. To remove the known CLI, repeat the installer command with `--uninstall` and the same directory. Omit `--archive` and `--version`. Modified files are refused. Project instructions stay in place.
 
-To build from source instead, run `cargo build --locked --release` in this checkout. Put `target/release/no-sheep` (`.exe` on Windows) on your PATH. Run `no-sheep --version` to check which version you are about to use, even outside Git. Use a trusted Git installation and worktree. Review works without `init`. Default review runs locally without a model. Only the explicit reviewer mode below sends the selected change to an external client. Neither mode stages changes or applies fixes.
+For **0.2.0-dev**, run `cargo build --locked --release` with the pinned Rust toolchain in this checkout. Try `./target/release/no-sheep demo` on Linux or `.\target\release\no-sheep.exe demo` on Windows. To use the shorter commands above, put the build directory first on PATH for this terminal and check `no-sheep --version`. If you see an unexpected version, check `Get-Command no-sheep -All` in PowerShell or `type -a no-sheep` in Bash.
 
 ### Build a portable bundle
 
@@ -74,7 +83,7 @@ The archive is a local build, not a published release. Verify its origin before 
 
 ### Enforce a PDD plan locally
 
-**Would the smaller change still work?** `no-sheep gate` checks measurements from your trusted test harness instead of assuming that passing tests justify every edit. To try the [working example](tests/workflow.test.mjs) in this checkout after `cargo build --locked --release`:
+**Would the smaller change still work?** A Proof-Driven Development (PDD) plan states what must change and what must stay the same. Both CLI versions support `no-sheep plan <plan.json>` and `no-sheep gate`. The gate checks measurements supplied by a trusted harness. To try the [working example](tests/workflow.test.mjs) in this checkout with Node 24 after `cargo build --locked --release`, run
 
 ```sh
 node --test --test-name-pattern=NS-512 tests/workflow.test.mjs
@@ -120,7 +129,7 @@ Use the owner’s retained pin and current full commit IDs. The supervisor measu
 
 Use `--staged` to review the index against HEAD. For committed changes since the common ancestor with local `main`, use `--base main` instead (requires full history and Git with `--attr-source`). In the [order history example](anti-slop-field-guide.md#review), keep the formatter. Remove a history write on render, keep it once on open if required, or ask when the contract is unclear.
 
-With a staged change, try this **PowerShell 7** handoff. Keep the packet local: it includes your patch. Inspect it before sharing with your chosen reviewer.
+For this **PowerShell 7** example, deliberately leave the history requirement unspecified. Collect a fresh packet because the intent has changed. Keep it private. It includes your patch.
 
 ```powershell
 $intent = 'Show the formatted order total'
@@ -144,7 +153,13 @@ Expect `"status":"ask"`. Validation checks the response against the packet, not 
 
 ### Ask a reviewer in one command
 
-**Development build (0.2.0-dev):** First run `no-sheep review --staged --intent "Format totals without changing history" --preview-reviewer codex`. Inspect the exact client input, including the private patch. Stop here to cancel. Only if sharing is allowed, replace `--preview-reviewer codex` with the printed `--reviewer codex --allow-disclosure preview:…` arguments. The ID binds the client name and complete input. A different client, request or patch needs a fresh preview. Never run commands from the patch itself. Use `claude` instead for Claude Code.
+**Development build (0.2.0-dev)** · Preview the handoff locally. Substitute `claude` for Claude Code.
+
+```sh
+no-sheep review --staged --intent "Format totals without changing history" --preview-reviewer codex
+```
+
+Check the client, scope, file count, input size, potential charges and exact client input, including the private patch. **Stop here to keep it local.** Only if sharing is allowed, replace `--preview-reviewer codex` with the printed `--reviewer codex --allow-disclosure preview:…` arguments. The ID binds the client name and complete input. A different client, request or patch needs a fresh preview. Never run commands from the patch itself.
 
 **Published v0.1.0 and development builds:** The older packet-ID flow below binds the packet, not the client or surrounding prompt.
 
@@ -170,7 +185,7 @@ Check that the displayed revisions still match the PR. The checker rechecks its 
 
 ### Review in your editor
 
-The optional [VS Code preview](integrations/vscode/README.md) shows the same CLI JSON, questions and validated local reviewer replies. Select a location to open its exact index or commit source, including deleted lines, beside the rule and evidence. The view rechecks the selection before navigation and opens read-only snapshots. Use a locally built VSIX or launch from source. There is no Marketplace release, model call, upload or automatic project edit.
+Follow the [VS Code preview instructions](integrations/vscode/README.md) to launch from source or install a locally built VSIX in a separate profile. Bring your own trusted CLI and Git. Run **No-Sheep: Review Change Locally**, choose staged or committed changes and enter the request. Select a location to open a read-only snapshot of the index or commit, including deleted lines. Unsaved edits stay outside that snapshot. If the selection changes, start a fresh review. **No-Sheep: Clear Review** closes the snapshots. The extension never calls a model or edits your project.
 
 ### Optional client setup
 
@@ -232,13 +247,13 @@ Download or clone the repository and open [anti-slop-explorer.html](anti-slop-ex
 
 Check `no-sheep --version`. The v0.1.0 release prints `no-sheep 0.1.0`. Later builds of `main` print `no-sheep 0.2.0-dev`, and their bundle READMEs say **Development build only.** The exceptions are `21d1f3b` and `046b4fc`: they came after the tag but before the version change, so they still print `0.1.0`. To identify the release, check that a bundle README says it was built from `be39b49`. The [release checklist](CHANGELOG.md#release-gates) tracks publication separately from the build. Under [ADR-005](docs/adr/005-experimental-release.md), all twelve rules stay on Hold as review prompts only.
 
-Read the full patch even if the CLI raises no questions. For example, an `export`, a template literal or a block comment on any added or unchanged line of a file's diff drops all of that file's questions, not only forwarding ones. A [supported public import](anti-slop-field-guide.md#project-note) may need to stay even when a private wrapper beside it does not.
+Local questions cover selected patterns in `.js` and `.ts` on v0.1.0. The development scanner adds `.mjs` and `.cjs`, including simple forwarding arrows and functions. Use `no-sheep review --help` and `no-sheep review --local-extensions` on 0.2.0-dev. An eligible file can still receive no question. A [supported public import](anti-slop-field-guide.md#project-note) may need to stay even when a private wrapper beside it does not.
 
 The [pilot plan](PILOT.md) records starting behavior, not comparative results. [Comparison](BACKLOG.md#ns-301) and [rule decisions](BACKLOG.md#ns-302) remain open for research after release. One separately authorized study can inform v0.2.0. Agent reviews do not establish human savings.
 
 The [backlog](BACKLOG.md#roadmap) separates the 16 GitHub delivery issues from [delivery and marketing work](BACKLOG.md#delivery-and-marketing-north-star). The [evidence guidance](anti-slop-field-guide.md#evidence-budget) covers option interactions, scaling and concise reviews.
 
-### Local development · v0.1.0 · ADR-001
+### Local development · ADR-001
 
 The [architecture decision in #13](https://github.com/shyamsridhar123/no-sheep/issues/13) keeps the framework language-agnostic. The contributor tools below are optional for readers. See [build and change control](CONTRIBUTING.md) and [release gates](CHANGELOG.md#release-gates). Check the specific workflow run before using an artifact.
 
@@ -257,7 +272,7 @@ npm run verify
 npm run preview
 ```
 
-Open `http://127.0.0.1:4387/`. Choose **Try it on a change** for the three playbooks or **Present** for the [team walkthrough](CONTRIBUTING.md#documentation--ns-406). For independent architecture, verification and release assessments, see the [optional local monitor](CONTRIBUTING.md#independent-monitoring-pipeline). It uses model quota and cannot approve a release.
+Open `http://127.0.0.1:4387/`. Choose **CLI** for the quickstart, **Try it on a change** for the playbooks and editor preview, or **Present** for the [team walkthrough](CONTRIBUTING.md#documentation--ns-406). For independent architecture, verification and release assessments, see the [optional local monitor](CONTRIBUTING.md#independent-monitoring-pipeline). It uses model quota and cannot approve a release.
 
 ## License
 

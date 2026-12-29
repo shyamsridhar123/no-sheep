@@ -1,8 +1,20 @@
 # No-Sheep Local Review · VS Code preview
 
+**Experimental — comparative effectiveness unverified.**
+
 Open the CLI's local review in VS Code. Questions and reviewer findings link to the same file, changed line, candidate rule and evidence. Source opens as a **read-only snapshot** of the selected index or commit, including the old side of deletions. Your current editor buffer can differ from that snapshot.
 
-This development preview runs the CLI and read-only Git commands after an explicit command in a trusted workspace. The CLI selects the change, generates questions and validates a supplied reviewer reply. The extension writes no project files, instructions or settings. It adds no runtime dependencies or model calls. There is no Marketplace release.
+This development preview runs the CLI and read-only Git commands on demand. The extension writes no project files, instructions or settings. It adds no runtime dependencies or model calls.
+
+## Before you start
+
+Use VS Code 1.96 or later, a trusted local Git workspace and native Git on PATH. Install a trusted No-Sheep CLI separately. The preview reads version 1 review JSON from both the published 0.1.0 CLI and 0.2.0-dev. The extension is available from source or a locally built, unsigned VSIX. There is no Marketplace release.
+
+Check `no-sheep --version` and `git diff --cached` in the repository. For a staged review, confirm the same selection in a terminal with your own request.
+
+```sh
+no-sheep review --staged --intent "Format totals without changing history"
+```
 
 ## Install a local VSIX
 
@@ -19,7 +31,7 @@ Run **No-Sheep: Review Change Locally**. To remove this preview, run **No-Sheep:
 
 ## Run from source instead
 
-Use a trusted local Git repository, VS Code, trusted Git on PATH for the CLI, and a native No-Sheep executable. Source snapshots use a separately selected native Git executable by absolute path. Both selected executables must be `.exe` files on Windows. A development CLI can be built with `cargo build --locked --release`; the prototype also consumes the published CLI's version 1 JSON. No extra npm install is needed for the extension.
+You can skip packaging and run the extension directly from a trusted checkout. No extra npm install is needed for the extension.
 
 Open a development window from PowerShell, replacing both paths:
 
@@ -35,14 +47,14 @@ code --new-window --disable-extensions --extensionDevelopmentPath /path/to/No-Sh
 
 ## Review a change
 
-1. Run **No-Sheep: Review Change Locally** from the Command Palette. Select the trusted `no-sheep.exe` or `no-sheep` executable, then the trusted native Git executable for snapshots. In a workspace with several folders, choose the repository first.
+1. Run **No-Sheep: Review Change Locally** from the Command Palette. Select the trusted `no-sheep.exe` or `no-sheep` executable, then the trusted native Git executable for snapshots. Both must be `.exe` files on Windows. In a workspace with several folders, choose the repository first.
 2. Choose staged changes or committed changes against an explicit local base. Enter the request and preserved behavior. A whitespace-only request leaves intent unknown, as in the CLI. Nonblank requests retain their original text, including surrounding spaces.
 3. Choose local questions, or select a local reviewer reply JSON file for the CLI to validate with `--result`. The view never invokes a reviewer. An existing reply requires the same selection and exact intent that produced its evidence ID.
 4. In **No-Sheep Review**, open **Review JSON**, **Selected patch**, or a location. A location opens selected source at the CLI line and a separate JSON document with its evidence and the CLI's rule explanation. Proposed checks and any supplied observations remain separate fields.
 
 **Pending review** remains pending with zero questions. The view asks the selected CLI for eligible suffixes with `review --local-extensions`. Earlier builds without this query use their known `.js` and `.ts` scope. An unknown legacy version shows eligibility as unavailable. The count covers file types only. Review the full patch even when no location is listed.
 
-**No changes selected** is an empty comparison. **Ask**, **Keep**, **No findings** and **Findings** are structurally validated reviewer responses, not approval.
+**No changes selected** is an empty comparison. Check `git status --short` and stage the intended edits or switch to the correct base. **Ask**, **Keep**, **No findings** and **Findings** are structurally validated reviewer responses. None grants approval.
 
 ## Freshness and failure
 

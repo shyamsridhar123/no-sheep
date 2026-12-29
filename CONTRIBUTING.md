@@ -23,7 +23,7 @@ Use `--json` for literal patch data; multiline review text preserves tabs and ne
 
 `no-sheep explain NS04` shows the bundled rule and exception. In the development build, local questions cover selected patterns in `.js`, `.ts`, `.mjs` and `.cjs` files. A new one-argument function or single-line `const dispatch = x => send(x);` within three lines of an unchanged matching call can prompt a question. Arrows require a terminating semicolon. Check for a supported facade, receiver or error translation before removing a helper. Changed questions require fresh review evidence and can introduce new alternative checks in the gate.
 
-Run `no-sheep review --help` for scope selection. Text output gives the next action for the selected scope. Eligibility counts describe suffixes only. A pending packet with no questions still needs review. A reviewer preview summarizes the scope and input byte count before the full input. Check the named client, data and potential cost before authorizing that exact preview.
+With **0.2.0-dev**, run `no-sheep review --help` for scope selection and `no-sheep review --local-extensions` for file suffixes. Text output gives the next action for the selected scope. Eligibility counts describe suffixes only. A pending packet with no questions still needs review. A reviewer preview summarizes the scope and input byte count before the full input. Check the named client, data and potential cost before authorizing that exact preview.
 
 Additional JS/TS questions: NS07 checks an added catch that only rethrows the same binding around one unchanged call. NS09 checks an added `//` comment that literally repeats the next unchanged call. Error translation and explanatory prose are controls. Both are limited to simple calls, 160-byte snippets and 32 additional questions combined. Required notices, cleanup and supported interfaces override apparent redundancy. A missing question is not a pass.
 
@@ -277,6 +277,8 @@ After an intentional catalog or `src/filter.js` change, run `npm run refresh:off
 
 ## Documentation · NS-406
 
+Keep the [README quickstart](README.md#try-the-local-cli) usable with the published CLI. The installer pins 0.1.0 even on the development branch. Check the explicit command against the tagged CLI and label guided commands with their development version. The [field guide](anti-slop-field-guide.md#first-review) supplies the first review and invoice example to both the [site quickstart](src/content/docs/start.mdx) and [bundle README](scripts/package.mjs). The [editor page](src/content/docs/editor.mdx) takes its setup and review instructions from the [extension README](integrations/vscode/README.md) between **Before you start** and **Contributor checks**.
+
 ```sh
 npm ci
 npx playwright install chromium
@@ -287,7 +289,9 @@ npm run preview
 
 Use the production preview at `http://127.0.0.1:4387/` (stop with Ctrl+C). Playwright starts its own preview on port 4391 and refuses to reuse a running server. Starlight supplies navigation, MDX and a local search index. The Markdown processor renders selected guide sections at build time; the brief remains selectable without JavaScript. One Preact island handles explorer controls only. `src/components/Rule.astro` renders the same catalog details at `/rules/#ns02` and `/explorer/`. Source links are checked as targets, not fetched. The static output in `dist/` is not a release bundle. The default preview has no public origin or sitemap.
 
-**Milestone 6 rehearsal.** On the homepage, change the request without changing the proposed diff. Follow **Try it on a change** to `/implement/`, `/review/` or `/pilot/`. Use **Present** to run the example with a teammate. Navigate with the arrows, Home or End, and exit with Esc. Open a copied `/present/#keep` link in a fresh session. Can the recipient explain the missing order, identify the one-write check and reach NS01 and the review playbook without narration?
+**Documentation rehearsal.** On the homepage, change the request without changing the proposed diff. Follow **Try it on a change** to `/start/`, `/editor/`, `/implement/`, `/review/` or `/pilot/`. Check that the staged command works without client setup and that the development demo is clearly labeled. Run package tests on the committed revision with `npm run test:package` when changing bundle text.
+
+Use **Present** to run the example with a teammate. Navigate with the arrows, Home or End, and exit with Esc. Open a copied `/present/#keep` link in a fresh session. Can the recipient explain the missing order, identify the one-write check and reach NS01 and the review playbook without narration?
 
 The [order example](src/order.js) checks the guide hunk against the catalog during the build. Sharp, already in Astro’s dependency tree, renders that example into a local link image without a browser or hosted service. The interactive example uses native radio buttons; step links, the playbooks and the Markdown brief work without JavaScript. The pilot view excludes the evaluator key.
 

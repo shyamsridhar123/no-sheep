@@ -8,7 +8,7 @@ sidebar:
 import Brief from '../../components/Brief.astro';
 import Guide from '../../components/Guide.astro';
 
-Bring the request, the diff and the affected callers to your coding session. Copy the full brief and choose **Review only**. Keep the diff in your editor. This site does not need your code.
+Bring the request, the diff and the affected callers. Choose **Review only** when using the brief. You can also [review a staged change locally](../start/#review-a-staged-change) or [inspect a snapshot in VS Code](../editor/). This site does not need your code.
 
 <Brief mode="Review only" />
 
@@ -20,15 +20,34 @@ Bring the request, the diff and the affected callers to your coding session. Cop
 
 ## Review locally with either CLI version
 
-Check `no-sheep --version` and inspect `git diff --cached`. If it is empty, check `git status --short` for unstaged work. With a staged change, replace this example request with yours.
+Check `no-sheep --version`. With **0.1.0** or **0.2.0-dev**, inspect the staged changes and replace the example request with yours.
 
 ```sh
-no-sheep review --staged --intent "Show the formatted order total without writing history"
+git diff --cached
+no-sheep review --staged --intent "Format totals without changing history"
 ```
 
-The packet contains your private patch. A pending review still needs a decision, even with zero questions. Pick a caller and check what changes if you remove a line. For a display-only edit, render twice and check that history stays unchanged.
+For a committed branch, use `--base main` in place of `--staged` with a local base and complete history. To reproduce a GitHub comparison, check out the exact event head and use `--pr-event event.json` with a trusted pull request payload. Confirm the base and head are still current. The [advisory summary](https://github.com/shyamsridhar123/no-sheep/blob/main/.github/workflows/pr-evidence.yml) shows revisions and counts. Review the actual patch locally.
 
-With **0.2.0-dev**, try `no-sheep demo` without a project or account. Choose an invoice edit and compare the results of two redraws. The published **0.1.0** CLI uses the explicit review command above.
+### What if there are no questions?
+
+An empty selection (`no_changes`) calls for checking `git status --short`. A nonempty patch can still have zero questions (`pending_review`). In either case, exit zero alone tells you nothing about whether to merge.
+
+Local questions cover selected patterns in `.js` and `.ts` in 0.1.0. The development CLI adds `.mjs` and `.cjs`. Run `no-sheep review --local-extensions` on 0.2.0-dev to check the suffixes. A matching suffix says nothing about how much code was understood. Read the entire diff, including files in other languages.
+
+For example, a new `const dispatch = x => send(x);` beside a matching call can prompt an NS04 question. Check for a supported import before removing it. For the [order example](#review), trace who calls the changed function and count writes.
+
+### Preview a reviewer handoff
+
+For a local response on either version, add `--json` and keep the packet private. It includes your patch. [Return a reply with `--result`](../brief/#optional-client-setup) using the same selection, intent and evidence ID. If any changes, review again.
+
+With **0.2.0-dev**, inspect the full proposed input for Codex without launching a client. Substitute `claude` for Claude Code.
+
+```sh
+no-sheep review --staged --intent "Format totals without changing history" --preview-reviewer codex
+```
+
+Check the client, scope, file count, input size, possible charges and exact content. **Stop here to keep it local.** Only with permission to share, use the printed `--reviewer` and `--allow-disclosure` arguments for that exact preview. A different patch, request or client needs a fresh preview. Validate the reviewer’s decision against the caller yourself.
 
 <Guide from="review" to="contract" />
 

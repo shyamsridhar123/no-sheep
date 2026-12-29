@@ -1,0 +1,54 @@
+---
+title: Your first CLI review
+description: Install No-Sheep on Linux or Windows, check the staged diff and decide what to keep. Try the invoice demo with a development build.
+sidebar:
+  label: CLI quickstart
+tableOfContents: false
+---
+import Guide from '../../components/Guide.astro';
+
+Already installed? [Review a staged change](#review-a-staged-change). No project handy? [Try the order example](../#example) in your browser or [copy the brief](../brief/) without installing anything.
+
+## Install the published CLI
+
+[Download No-Sheep v0.1.0](https://github.com/shyamsridhar123/no-sheep/releases/tag/v0.1.0) for **Linux or Windows x64**. Match the archive’s SHA-256 to `SHA256SUMS` before extracting it. Put the verified executable in a trusted directory on PATH outside your project. Local review needs Git. No account, Rust or Node is required.
+
+If you have a trusted [source checkout](https://github.com/shyamsridhar123/no-sheep) and Python 3.9 or later, the installer can download and verify the CLI for you. Run **one** command at the checkout root.
+
+- **Windows** with the Python launcher
+
+  ```powershell
+  py -3 -I scripts/install.py
+  ```
+
+- **Linux**
+
+  ```sh
+  python3 -I scripts/install.py
+  ```
+
+Add the printed directory to PATH and open a new terminal. The default is `%USERPROFILE%\.local\bin` on Windows or `~/.local/bin` on Linux. If Python is unavailable, use the archive above. For offline installation, append `--archive PATH` with a local copy of the published tarball.
+
+Run `no-sheep --version`. The installer gives you **0.1.0**, even when run from the development checkout. If a different binary appears, check `Get-Command no-sheep -All` in PowerShell or `type -a no-sheep` in Bash.
+
+<Guide from="first-review" to="invoice-demo" />
+
+[Read the worked diff](../review/#review) · [Open it in VS Code](../editor/) · [Return a local decision](../brief/#optional-client-setup)
+
+### Remove the installed CLI
+
+If you used the installer, repeat the install command with `--uninstall` and the same bin directory. Omit `--archive` and `--version`. It refuses to remove an unknown or modified binary. To remove a managed Codex or Claude Code reference, follow the [client removal steps](../brief/#optional-client-setup) before removing the CLI.
+
+## Build the development CLI
+
+For **0.2.0-dev**, use the pinned Rust toolchain and build from the root of a trusted development checkout.
+
+```sh
+cargo build --locked --release
+```
+
+Use `target/release/no-sheep` on Linux or `.\target\release\no-sheep.exe` on Windows. Put the build directory first on PATH for this terminal or substitute the executable’s full path in each command. Check `no-sheep --version` again. The Cargo `--release` flag selects an optimized build.
+
+<Guide from="invoice-demo" to="client-setup" />
+
+Next, [check a smaller variant with a plan](../pdd/), [inspect a reviewer preview](../review/#preview-a-reviewer-handoff) or [build the local VS Code preview](../editor/).

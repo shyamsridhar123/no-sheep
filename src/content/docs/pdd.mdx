@@ -1,5 +1,6 @@
 ---
 title: Proof-Driven Development
+description: Compare the original change with a smaller version, pin a plan and check measurements from a trusted harness.
 sidebar:
   label: PDD
 tableOfContents: false
@@ -10,11 +11,17 @@ import Guide from '../../components/Guide.astro';
 
 Suppose an agent formats a total and adds a cache setting. All the tests pass. **Would they still pass without the cache setting?** If so, leave it out unless you can identify a missing requirement.
 
-Try `no-sheep demo` with the **0.2.0-dev** CLI. The built-in simulation measures three edits and removes the extra setting for a second measurement. Compare the totals and history writes. The same assessment code used by the gate checks the observations. The exercise reads no project files and supplies no proof for your patch.
+Try [`no-sheep demo` with 0.2.0-dev](../start/#try-the-demo-with-020-dev). The built-in simulation measures three edits. Removing `futureCache` leaves both totals and the history count unchanged. The same assessment code used by the gate checks the observations. The exercise reads no project files and supplies no proof for your patch.
 
-With the development CLI, run `no-sheep plan` in a terminal before staging to draft the scope, an existing example, the expected improvement and behavior to preserve. Each prompted answer supports up to 4094 UTF-8 bytes; edit JSON for longer or multiline observations. Save and inspect the emitted JSON in owner-controlled storage, then run `no-sheep plan <plan.json>` to pin it. Keep the pin and trusted test harness outside the patch author's control. That harness can then use `no-sheep gate` to compare the baseline, the selected change and smaller variants. Use the actual observations, not an agent’s claim that tests passed.
+## Check a real change
 
-If the smaller variant meets the plan, the gate stops. An unexpected failure also stops it: a crash does not prove the extra code is necessary. The gate never changes your files or grants approval.
+Both **0.1.0** and **0.2.0-dev** accept a [plan file and measurements](https://github.com/shyamsridhar123/no-sheep/blob/main/CONTRIBUTING.md#pdd-gate). The interactive draft is a development feature.
+
+1. **Draft the plan.** Before staging, record the scope, a local example, the expected improvement and the behavior to preserve. With 0.2.0-dev, `no-sheep plan` prompts for these in a terminal. Each answer supports up to 4094 UTF-8 bytes. Edit the JSON for longer or multiline observations.
+2. **Pin the baseline.** Inspect the JSON and save it in owner-controlled storage. Run `no-sheep plan <plan.json>` before staging. Keep the pin and trusted harness outside the patch author’s control.
+3. **Measure the alternatives.** Have the harness supply actual observations to `no-sheep gate` for the baseline, the selected change and smaller variants.
+
+If the smaller variant meets the plan, the gate stops. An unexpected failure also stops it. A crash cannot establish that extra code is necessary. The CLI checks supplied measurements and never runs the proposed code. Stop on any nonzero exit. Exit 3 means the gate is blocked. Even a satisfied plan leaves the [review decision](../review/) to you.
 
 **What if a later commit adds that cache setting?** The local gate cannot force another run. In the [protected PDD rehearsal](https://github.com/shyamsridhar123/no-sheep/blob/main/CONTRIBUTING.md#protected-pdd), `confirm` must reject a successful `check` for the previous commit, even on the same branch. This is local validation in a disposable repository, not GitHub branch protection or release approval.
 

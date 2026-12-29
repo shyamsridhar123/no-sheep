@@ -1,5 +1,6 @@
 import guide from '../anti-slop-field-guide.md?raw';
 import pilot from '../PILOT.md?raw';
+import editor from '../integrations/vscode/README.md?raw';
 
 function section(source, from, to) {
   const start = source.indexOf(from);
@@ -9,6 +10,7 @@ function section(source, from, to) {
 }
 
 export function guideSection(from, to) {
+  if (from === 'editor') return section(editor, '## Before you start', '## Contributor checks');
   if (from === 'pilot') {
     // Only the task briefs and protocol belong on the site, not the evaluator key.
     const tasks = section(pilot, '## Six task briefs', '## Evaluator key');

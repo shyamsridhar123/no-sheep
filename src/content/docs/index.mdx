@@ -6,7 +6,7 @@ description: Experimental — comparative effectiveness unverified. No-Sheep wor
 template: splash
 hero:
   title: Catch the code <span>you didn’t ask for.</span>
-  tagline: <strong>No-Sheep</strong> is a local Git tool and a review brief for coding agents. Match each added line to your request. What breaks if you remove it?
+  tagline: <strong>No-Sheep</strong> is a local Git tool and a review brief for coding agents. Pick one added line. Which caller needs it? What breaks if you remove it?
   actions:
     - text: Try it on a change
       link: '#playbooks'
@@ -65,20 +65,28 @@ import OrderDiff from '../../components/OrderDiff.astro';
     <div>
       <div class="eyebrow"><Icon name="open-book" /> Playbooks</div>
       <h2 id="task-heading">What are you working on?</h2>
-      <p>Paste the brief into your editor. No-Sheep’s optional CLI pairs your request with a staged diff for review.</p>
+      <p>Use the brief without installing anything, or review a Git change locally. The CLI and editor preview leave your files alone during review.</p>
     </div>
     <nav aria-label="Task playbooks">
+      <a href="./start/">
+        <Icon name="laptop" /><strong>A staged change</strong>
+        <span>Install v0.1.0 and review your diff, or try the invoice demo with 0.2.0-dev.</span><b>CLI quickstart <Icon name="right-arrow" class="forward" /></b>
+      </a>
       <a href="./implement/" id="prevent">
         <Icon name="pencil" /><strong>A new request</strong>
         <span>Show your agent a nearby example and name what must stay unchanged.</span><b>Implement <Icon name="right-arrow" class="forward" /></b>
       </a>
       <a href="./review/">
         <Icon name="code-branch" /><strong>A code diff</strong>
-        <span>Ask for a review without edits. A correct patch can have zero findings.</span><b>Review only <Icon name="right-arrow" class="forward" /></b>
+        <span>Check the caller and decide what to remove, keep or ask about.</span><b>Review only <Icon name="right-arrow" class="forward" /></b>
+      </a>
+      <a href="./editor/">
+        <Icon name="vscode" /><strong>A diff in VS Code</strong>
+        <span>Inspect the staged or committed lines in a read-only snapshot.</span><b>Editor preview <Icon name="right-arrow" class="forward" /></b>
       </a>
       <a href="./pilot/">
         <Icon name="list-format" /><strong>A team trial</strong>
-        <span>Compare work with and without the brief using independent reviewers.</span><b>Plan a pilot <Icon name="right-arrow" class="forward" /></b>
+        <span>Read the comparison protocol and its limits before interpreting results.</span><b>Plan a pilot <Icon name="right-arrow" class="forward" /></b>
       </a>
     </nav>
   </section>

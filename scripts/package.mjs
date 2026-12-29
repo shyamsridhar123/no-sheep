@@ -53,6 +53,8 @@ function snapshot(root, revision) {
 
 export function bundleReadme(root, { version, revision, host }) {
   const source = readFileSync(join(root, guide), 'utf8');
+  const review = source.match(/<a id="first-review"><\/a>([\s\S]*?)<a id="invoice-demo"><\/a>([\s\S]*?)<a id="client-setup"><\/a>/);
+  if (!review) throw Error('Missing first review or invoice demo');
   const setup = source.match(/<a id="client-setup"><\/a>([\s\S]*?)<a id="prevent"><\/a>/)?.[1].trim();
   if (!setup?.includes('Experimental — comparative effectiveness unverified.') || !setup.includes('--result')) {
     throw Error('Missing experimental setup or review handoff');
@@ -67,18 +69,15 @@ Built from \`${revision}\`.${version.endsWith('-dev') ? ' Development build only
 ## Release notes
 
 **Experimental — comparative effectiveness unverified.** ${scope}
-The staged review now shows how to return a decision with \`--result\`. It never applies a proposed edit.
+Use \`--result\` to check a local reviewer reply. The CLI never applies a proposed edit.
 
 Use the [agent brief](${brief}) on its own, or use Git and the bundled CLI for a staged review.
 No Rust, Node or account is required for local review. The CLI checks evidence, not reviewer judgment.
 Verify the revision and archive SHA-256 against a trusted source before running the CLI. The included manifest is not a signature.
 
-## First review
+Put the verified executable on PATH outside your project.
 
-Put the verified executable on PATH. Try \`no-sheep --version\` and \`no-sheep demo\` outside Git.
-The demo measures built-in examples only. For a real change, inspect \`git diff --cached\` first.
-Then run \`no-sheep review --staged --intent "Format totals without changing history"\` with your request.
-No files staged? Check \`git status --short\`. A pending review still needs a caller check, even with zero questions.
+${review[1].trim()}${version === '0.2.0-dev' ? '\n\n' + review[2].trim() : ''}
 
 [Field guide and examples](${guide}) · [Rule catalog](${catalog}) · [Offline explorer](anti-slop-explorer.html)
 

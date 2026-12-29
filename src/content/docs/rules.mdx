@@ -1,11 +1,14 @@
 ---
 title: Rule reference
+description: Look up NS01–NS12, compare examples and check when a caller needs the original behavior.
 tableOfContents: false
 ---
 import catalog from '../../../anti-slop-catalog.json';
 import Rule from '../../components/Rule.astro';
 
-These candidate rules are questions for review. A justified exception takes precedence over a shorter diff. [Filter the rules](../explorer/).
+Each candidate rule asks a question about a change. Check the exception and the caller before recommending a deletion. All twelve rules remain on Hold. [Filter by symptom](../explorer/) or [see NS01 in a review](../review/#review).
+
+In either CLI version, run `no-sheep explain NS04` with the ID you want to check. The CLI uses its bundled catalog. A quiet review can still miss a relevant rule.
 
 <ol class="rule-index" role="list">
 {catalog.framework.rules.map(rule => <li><a href={'#' + rule.id.toLowerCase()}><span>{rule.id}</span> {rule.title}</a></li>)}

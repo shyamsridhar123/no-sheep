@@ -8,6 +8,7 @@ export const required = {
   'site.spec.js': [
     ...widths.flatMap(width => [
       `site navigation ${width}`, `site keyboard family ${width}`, `deep link, exact brief and portable files ${width}`,
+      `first review and editor setup ${width}`,
       `order decisions ${width}`,
     ]),
     'sheep motion is optional', 'scroll from the fence to the proposed write', 'sheep follow reading progress across the docs',

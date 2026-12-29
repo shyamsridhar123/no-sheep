@@ -163,7 +163,7 @@ test('packages just HEAD blobs and a new locked host build; the extracted files 
     assert.ok(!existsSync(path));
     cli('install', client, '--apply');
     assert.match(readFileSync(path, 'utf8'), /NO-SHEEP\.md/);
-    const packet = JSON.parse(cli('review', '--staged', '--intent', 'Format the total without changing history', '--json'));
+    const packet = JSON.parse(cli('review', '--staged', '--intent', 'Format totals without changing history', '--json'));
     assert.equal(packet.status, 'pending_review');
     assert.deepEqual(packet.files, ['order.txt']);
     assert.match(cli('uninstall', client), /Preview only/);
@@ -262,7 +262,10 @@ test('bundle README distinguishes development and release versions regardless of
   }
   const warning = 'Development build only.';
   assert.ok(bundleReadme('.', { ...build, version: '0.1.0-dev' }).includes(warning));
-  assert.ok(!bundleReadme('.', { ...build, version: '0.1.0' }).includes(warning));
+  const published = bundleReadme('.', { ...build, version: '0.1.0' });
+  assert.ok(!published.includes(warning));
+  assert.ok(!published.includes('no-sheep demo'));
+  assert.ok(published.includes('no-sheep review --staged --intent'));
 });
 
 test('versioned local bundle: extracted CLI completes a manual handoff and rejects a stale reply', t => {
@@ -299,7 +302,8 @@ test('versioned local bundle: extracted CLI completes a manual handoff and rejec
   pack({}, /overwrite/, '--bundle');
   const example = JSON.parse(setup.split('```json\n')[1].split('```')[0]);
   const reply = join(dir, 'private reply.json');
-  const intent = 'Format the total without changing history';
+  const intent = 'Format totals without changing history';
+  assert.ok(setup.includes(`--intent "${intent}" --json --result`));
   for (const [client, file] of [['codex', 'AGENTS.md'], ['claude', 'CLAUDE.md']]) {
     const project = join(dir, client);
     execFileSync('git', ['init', '-q', project], { env });
