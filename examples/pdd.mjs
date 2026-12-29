@@ -1,6 +1,7 @@
 // Optional adapter for a trusted test process, not code to load from a proposed change.
 // No-Sheep selects the blobs and decides the gate. Only the caller knows how to measure them.
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, readlinkSync, statSync } from 'node:fs';
 import { delimiter, isAbsolute, join, parse, resolve } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
@@ -363,6 +364,12 @@ export async function prove({
         throw Error('Inconsistent PDD measurements');
       }
       summary.measurements = report.measurements;
+    }
+    if (request && Object.hasOwn(request, 'measurementId')) {
+      if (request.measurementId !== null) throw Error('Unexpected measurements before submission');
+      // As in pr-evidence, the selected repository determines the Git object format.
+      summary.measurementId = createHash(pin.length === 40 ? 'sha1' : 'sha256')
+        .update('blob ' + Buffer.byteLength(input) + '\0').update(input).digest('hex');
     }
     if (request && !isDeepStrictEqual(report, { ...request, status, blockers, ...summary })) {
       throw Error('PDD gate selection changed');

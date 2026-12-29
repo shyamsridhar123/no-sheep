@@ -97,7 +97,11 @@ async function readGate(selection, signal) {
   if (options.has('plan.json')) throw Error('Select plan.json and any matching evidence files together.');
   const { text, status } = await run(selection.cli, [...args, '--pin', pin], selection.cwd, signal);
   const report = JSON.parse(text);
+  const bound = (file, id) => options.has(file) ? id === null :
+    typeof id === 'string' && id.length === pin.length && /^[a-f0-9]+$/.test(id);
   if (report?.version !== 1 || report.planId !== pin || report.scope !== selection.scope ||
+      !bound('proof.json', report.measurementId) || !bound('review.json', report.reviewId) ||
+      !bound('verification.json', report.policy?.recordId) ||
       !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(report.evidenceId) ||
       report.status !== status || !Array.isArray(report.blockers) ||
       (status === 'blocked') !== Boolean(report.blockers.length) ||

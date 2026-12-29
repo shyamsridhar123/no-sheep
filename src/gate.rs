@@ -477,6 +477,7 @@ impl Gate<'_> {
             vec![]
         };
         let review_id = response.as_deref().map(crate::blob_id).transpose()?;
+        let measurement_id = proof.as_deref().map(crate::blob_id).transpose()?;
         let review_status = if let Some(bytes) = response {
             decision::validate(&bytes, &packet, &change)?["status"].clone()
         } else {
@@ -544,6 +545,7 @@ impl Gate<'_> {
                 "scope":packet["scope"], "from":change.from, "to":change.to, "baseTip":change.base_tip,
                 "files":change.files, "blobs":change.blobs, "reviewStatus":review_status, "reviewId":review_id,
                 "probes":probes, "blockers":blockers, "policy":policy, "measurements":measurements,
+                "measurementId":measurement_id,
             });
             if handoff {
                 report["reviewPacket"] = packet;

@@ -60,7 +60,7 @@ code --new-window --disable-extensions --extensionDevelopmentPath /path/to/No-Sh
 
 With the development CLI, run **No-Sheep: Review Change Locally** and choose **Check a staged proof plan** or **Check a committed proof plan against a local base**. Enter the original owner-held plan pin. Select `plan.json` and any matching `proof.json` (measurements), `review.json` (reviewer decision) and `verification.json` (formal results) together. Use trusted local files with those exact names. The extension passes only the files you select to the CLI.
 
-The tree separates measurements, reported formal results and blockers. Open **Proof report and smaller variants** for the full local JSON snapshot. Opening a row reruns the gate and clears a changed result. A missing L4 result stays unproven. The editor does not run a verifier, authenticate a reviewer or publish a check.
+The tree separates measurements, reported formal results and blockers. Open **Proof report and smaller variants** for the full local JSON snapshot. Opening a row reruns the gate and checks the plan pin, selection and identities of all supplied files. Replacing measurements, a reviewer reply or a verification record invalidates the snapshot even if the verdict stays the same. A missing L4 result stays unproven. The editor does not run a verifier, authenticate a reviewer or publish a check.
 
 ## Freshness and failure
 

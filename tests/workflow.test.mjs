@@ -717,7 +717,10 @@ test('NS-513: inspect the exact request before measuring and the generated proof
   assert.deepEqual(calls.slice(1), ['A', 'B', { version: 1, planId: pin, evidenceId: request.evidenceId,
     observations: [{ id: 'title', before: 'A', after: 'B' }, { id: 'length', before: '1', after: '1' }], reductions: [] }]);
   assert.equal(request.measurements, 'missing');
-  assert.deepEqual(report, { ...request, status: 'satisfied', measurements: 'passed', blockers: [] });
+  assert.equal(request.measurementId, null);
+  write('.git/measured.json', JSON.stringify(calls.at(-1)));
+  const measurementId = git('hash-object', '--no-filters', '.git/measured.json').trim();
+  assert.deepEqual(report, { ...request, status: 'satisfied', measurements: 'passed', measurementId, blockers: [] });
 
   if (process.platform === 'win32') {
     const tools = mkdtempSync(join(tmpdir(), 'no-sheep tools;quoted-'));

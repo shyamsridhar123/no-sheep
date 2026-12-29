@@ -352,6 +352,20 @@ test('proof plan view separates measurements from formal outcomes and refuses st
   assert.equal(next.report.reviewStatus, first.report.reviewStatus);
   assert.notEqual(next.report.reviewId, first.report.reviewId);
   await assert.rejects(adapter.assertCurrent(first), /changed/);
+  const proofFile = join(f.cwd, '.git', 'proof.json');
+  const measured = { ...f.selection, gate: { pin, files: [plan, proofFile] } };
+  function observe(after) {
+    writeFileSync(proofFile, JSON.stringify({ version: 1, planId: pin, evidenceId: request.evidenceId,
+      observations: [{ id: 'writes', before: '0', after }], reductions: [] }));
+  }
+  observe('1');
+  const one = await adapter.readReview(measured);
+  await adapter.assertCurrent(one);
+  observe('2');
+  const two = await adapter.readReview(measured);
+  assert.deepEqual(two.report.blockers, one.report.blockers);
+  assert.notEqual(two.report.measurementId, one.report.measurementId);
+  await assert.rejects(adapter.assertCurrent(one), /changed/);
   assert.deepEqual(f.state(), before);
   f.git('reset', '--quiet', 'HEAD', '--', f.path);
   await ui.open(ui.nodes()[0]);
