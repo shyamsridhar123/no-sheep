@@ -1307,23 +1307,57 @@ test('external evidence cannot replace a required replay with passing measuremen
   write(path, 'new\n');
   git('add', path);
   const { evidenceId } = JSON.parse(run(process.execPath, [adapter, '--preview', cli, plan, pin], 3));
-  write(records, JSON.stringify({ pin, rows: ['old','new'].map(label => ({
+  const rows = ['old','new'].map(label => ({
     files: { [path]: hash(label + '\n') }, observations: { label, lf: 'yes' },
-  })) }));
+  }));
+  write(records, JSON.stringify({ pin, rows }));
   const args = [adapter, cli, plan, pin, records, '--result', '.git/review.json'];
   write('.git/review.json', JSON.stringify({ version: 1, evidenceId, outcome: 'no_findings', reviewedScope: 'labels' }));
   const missing = JSON.parse(run(process.execPath, args, 3));
   assert.equal(missing.reported, 'unproven');
+  assert.equal(missing.measurements, 'passed');
+  assert.deepEqual(missing.blockers, [{ code: 'formal_unproven', obligation: 'newline' }]);
+  const broken = structuredClone(rows);
+  broken[1].observations.lf = 'no';
+  write(records, JSON.stringify({ pin, rows: broken }));
+  const regression = JSON.parse(run(process.execPath, args, 3));
+  assert.equal(regression.measurements, 'failed');
+  assert.deepEqual(regression.blockers, [{ code: 'regression', check: 'lf' }, ...missing.blockers]);
+  write(records, JSON.stringify({ pin, rows }));
   const record = { version: 1, planId: pin, evidenceId, results: [
     { id: 'newline', status: 'proved', artifactSha256: hash('synthetic proof'), replaySha256: hash('synthetic replay') },
   ] };
-  write('.git/verification.json', JSON.stringify(record));
   const complete = [...args, '--verification', '.git/verification.json'];
+  write('.git/verification.json', JSON.stringify({ ...record, results: [
+    { id: 'newline', status: 'refuted', artifactSha256: hash('synthetic counterexample') },
+  ] }));
+  const refuted = JSON.parse(run(process.execPath, complete, 3));
+  assert.equal(refuted.measurements, 'passed');
+  assert.deepEqual(refuted.blockers, [{ code: 'formal_refuted', obligation: 'newline' }]);
+  write('.git/verification.json', JSON.stringify(record));
   const report = JSON.parse(run(process.execPath, complete));
   assert.equal(report.status, 'satisfied');
   assert.equal(report.measurements, 'passed');
   assert.equal(report.reported, 'proved');
   run(process.execPath, [...complete, '--verification', '.git/verification.json'], 1, /Usage/);
+  // Change the original handoff during the first blob read. The frozen input
+  // must be used by both calls, and the changed original must prevent output.
+  write('replace.mjs', `
+    import cp from 'node:child_process';
+    import fs from 'node:fs';
+    import { resolve } from 'node:path';
+    import { syncBuiltinESMExports } from 'node:module';
+    const file = resolve('.git/review.json'), exec = cp.execFileSync;
+    cp.execFileSync = (exe, argv, options) => {
+      if (argv.includes('cat-file')) {
+        const reply = JSON.parse(fs.readFileSync(file));
+        fs.writeFileSync(file, JSON.stringify({ ...reply, reviewedScope: 'changed' }));
+      }
+      return exec(exe, argv, options);
+    };
+    syncBuiltinESMExports();
+  `);
+  assert.equal(run(process.execPath, ['--import', './replace.mjs', ...complete], 1, /Changed handoff/), '');
 });
 
 test('external evidence distinguishes absent paths from empty files across a replacement', t => {

@@ -1,7 +1,7 @@
 // Run from the target repository. Only the owner supplies the CLI, plan, pin and records.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { lstatSync, mkdirSync, readFileSync, realpathSync } from 'node:fs';
+import { lstatSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { outside, scratch, trustedGit } from '../scripts/protected-git.mjs';
 import { prove } from './pdd.mjs';
@@ -44,6 +44,16 @@ function measurements(records, pin) {
   };
 }
 
+// Both CLI invocations must read the same reply and verifier record, even with
+// an older CLI that only returns a reviewer outcome. Recheck before publishing.
+function handoff(path) {
+  const stat = lstatSync(path);
+  if (!stat.isFile() || stat.size > 1024 * 1024) throw Error('Expected a regular handoff file up to 1 MiB');
+  const bytes = readFileSync(path);
+  if (bytes.length !== stat.size) throw Error('Changed handoff');
+  return bytes;
+}
+
 try {
   const args = process.argv.slice(2);
   const mode = ['--plan', '--preview'].includes(args[0]) ? args.shift() : 'check';
@@ -81,7 +91,16 @@ try {
     // Windows may search the parent's current directory even with an explicit child cwd.
     process.chdir(cwd);
     if (measure) {
-      const report = await prove({ ...options, ...extra }, measure);
+      const frozen = Object.entries(extra).map(([key, path]) => {
+        const bytes = handoff(path);
+        options[key] = join(work.root, key + '.json');
+        writeFileSync(options[key], bytes, { flag: 'wx', mode: 0o600 });
+        return { path, bytes };
+      });
+      const report = await prove(options, measure);
+      for (const { path, bytes } of frozen) {
+        if (!handoff(path).equals(bytes)) throw Error('Changed handoff');
+      }
       console.log(JSON.stringify({ status: report.status, evidenceId: report.evidenceId, blockers: report.blockers,
         measurements: report.measurements, level: report.policy?.level, reported: report.policy?.reported }));
       if (report.status !== 'satisfied') process.exitCode = 3;
