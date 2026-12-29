@@ -92,7 +92,7 @@ function baseline(t, { field = 'label', requireReview, policy } = {}) {
     assert.deepEqual(summary, { status: 'blocked', route });
     assert.ok(Array.isArray(blockers) && blockers.length === 1);
     assert.ok(typeof blockers[0].code === 'string' && blockers[0].code);
-    assert.ok(Object.keys(blockers[0]).every(k => ['code', 'check', 'probe', 'path', 'line', 'side'].includes(k)),
+    assert.ok(Object.keys(blockers[0]).every(k => ['code', 'check', 'obligation', 'probe', 'path', 'line', 'side'].includes(k)),
       'expected only the obligation and location');
     return blockers[0];
   }
@@ -137,19 +137,34 @@ test('NS-513: formal results, replay and owner artifacts stay bound through conf
     writeFileSync(join(owner, 'proof-' + hash), data);
     return hash;
   };
-  const { owner, job, local } = fixture(t, { policy: dir => ({ level: 4, obligations: [
+  const { owner, job, local, supervise } = fixture(t, { policy: dir => ({ level: 4, obligations: [
     { id: 'reader', claim: 'PRIVATE legacy labels', contractSha256: store(dir, 'PRIVATE contract') },
+    { id: 'PRIVATE-alt', claim: 'PRIVATE other claim', contractSha256: store(dir, 'PRIVATE other contract') },
   ] }) });
   const { planId, evidenceId } = await local();
   assert.equal(job().check('owner').code, 'missing_review');
   writeFileSync(join(owner, 'review.json'), JSON.stringify({ version: 1, evidenceId, outcome: 'no_findings',
     reviewedScope: 'PRIVATE both readers' }));
-  assert.equal(job().check('owner').code, 'formal_unproven');
+  assert.deepEqual(supervise('owner'), { code: 'formal_unproven', obligation: 0 });
   const artifactSha256 = store(owner, 'PRIVATE synthetic result');
   const replaySha256 = store(owner, 'PRIVATE synthetic replay');
   const verification = join(owner, 'verification.json');
   writeFileSync(verification, JSON.stringify({ version: 1, planId, evidenceId,
-    results: [{ id: 'reader', status: 'proved', artifactSha256, replaySha256 }] }));
+    results: [{ id: 'PRIVATE-alt', status: 'refuted', artifactSha256 }] }));
+  assert.deepEqual(supervise('owner'), { code: 'formal_refuted', obligation: 1 });
+  writeFileSync(verification, JSON.stringify({ version: 1, planId, evidenceId,
+    results: ['reader','PRIVATE-alt'].map(id => ({ id, status: 'proved', artifactSha256, replaySha256 })) }));
+  const contract = join(owner, 'proof-' + store(owner, 'PRIVATE contract'));
+  for (const phase of ['check','supervise']) {
+    const earlier = job();
+    earlier.check();
+    if (phase === 'check') rmSync(contract);
+    else appendFileSync(contract, 'changed');
+    if (phase === 'check') assert.equal(job().check('owner').code, 'invalid_input');
+    else assert.equal(supervise('owner').code, 'changed_artifact');
+    store(owner, 'PRIVATE contract');
+    assert.equal(earlier.confirm('owner').code, 'superseded_job');
+  }
   const current = job();
   current.check();
   current.confirm();

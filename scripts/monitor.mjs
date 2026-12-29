@@ -70,7 +70,7 @@ async function review([name, assignment]) {
   if (name === 'release') files.push('PILOT.md');
   else files.push(...rustFiles, 'examples/pdd.mjs','examples/windows-job.rs','scripts/build-windows-job.mjs',
     'tests/review/gate.rs','tests/revision.test.mjs','tests/monitor.test.mjs','tests/pr-evidence.test.mjs',
-    'src/gate/demo.rs','scripts/package_editor.py',
+    'src/gate/demo.rs','src/gate/admission.rs','src/gate/policy.rs','scripts/verify-admission.mjs','scripts/package_editor.py',
     'integrations/vscode/extension.cjs','integrations/vscode/review.cjs','tests/editor.test.mjs',
     'scripts/protect.mjs','scripts/supervise.mjs','tests/supervise.test.mjs','scripts/protected-git.mjs','scripts/measure.mjs','tests/protect.test.mjs','tests/protected-git.test.mjs','tests/measure.test.mjs',
     'playwright.config.js','scripts/explorer.mjs','anti-slop-explorer.html','astro.config.mjs','src/filter.js',

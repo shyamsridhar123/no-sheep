@@ -336,7 +336,22 @@ test('proof plan view separates measurements from formal outcomes and refuses st
   assert.match(ui.host.view.message, /PDD L4 · blocked · measurements missing · formal report unproven/);
   assert.ok(ui.nodes().some(n => n.label === 'history · unproven'));
   await ui.open(ui.nodes()[0]);
-  assert.equal(JSON.parse(ui.host.opened.at(-1).document.text).planId, pin);
+  const request = JSON.parse(ui.host.opened.at(-1).document.text);
+  assert.equal(request.planId, pin);
+  const reviewFile = join(f.cwd, '.git', 'review.json');
+  const gate = { pin, files: [plan, reviewFile] };
+  function decide(reviewedScope) {
+    writeFileSync(reviewFile, JSON.stringify({ version: 1, outcome: 'no_findings',
+      evidenceId: request.evidenceId, reviewedScope }));
+  }
+  decide('First scope');
+  const first = await adapter.readReview({ ...f.selection, gate });
+  await adapter.assertCurrent(first);
+  decide('Different scope, same outcome');
+  const next = await adapter.readReview({ ...f.selection, gate });
+  assert.equal(next.report.reviewStatus, first.report.reviewStatus);
+  assert.notEqual(next.report.reviewId, first.report.reviewId);
+  await assert.rejects(adapter.assertCurrent(first), /changed/);
   assert.deepEqual(f.state(), before);
   f.git('reset', '--quiet', 'HEAD', '--', f.path);
   await ui.open(ui.nodes()[0]);

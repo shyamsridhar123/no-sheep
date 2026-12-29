@@ -22,10 +22,11 @@ export function outcome(child) {
     try {
       const response = JSON.parse(child.stdout);
       const { route, blockers: [item] } = response;
-      const { code, check, probe, side, line, path } = item;
-      const safe = blocked(code, { check, probe, side, line, path }, route);
+      const { code, check, obligation, probe, side, line, path } = item;
+      const safe = blocked(code, { check, obligation, probe, side, line, path }, route);
       if (['author', 'owner'].includes(route) && typeof code === 'string' && /^[a-z_]{1,40}$/.test(code) &&
           [check, probe, line].every(n => n === undefined || (Number.isSafeInteger(n) && n >= 0)) &&
+          (obligation === undefined || (Number.isInteger(obligation) && obligation >= 0 && obligation < 16)) &&
           [undefined, 'old', 'new'].includes(side) && (path === undefined ||
             (typeof path === 'string' && path.length <= 1024 && !/\p{C}|\p{Zl}|\p{Zp}/u.test(path))) &&
           child.stdout.equals(Buffer.from(JSON.stringify(safe) + '\n'))) return response;

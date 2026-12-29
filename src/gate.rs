@@ -476,6 +476,7 @@ impl Gate<'_> {
         } else {
             vec![]
         };
+        let review_id = response.as_deref().map(crate::blob_id).transpose()?;
         let review_status = if let Some(bytes) = response {
             decision::validate(&bytes, &packet, &change)?["status"].clone()
         } else {
@@ -541,7 +542,7 @@ impl Gate<'_> {
             let mut report = json!({
                 "version":1, "status":status, "planId":self.pin, "evidenceId":packet["evidenceId"],
                 "scope":packet["scope"], "from":change.from, "to":change.to, "baseTip":change.base_tip,
-                "files":change.files, "blobs":change.blobs, "reviewStatus":review_status,
+                "files":change.files, "blobs":change.blobs, "reviewStatus":review_status, "reviewId":review_id,
                 "probes":probes, "blockers":blockers, "policy":policy, "measurements":measurements,
             });
             if handoff {
