@@ -43,7 +43,26 @@ No download or account required. [Copy the brief](no-sheep-agent.md) and try one
 
 **One-command install from a trusted checkout** (Python 3.9+ standard library, no Rust or Node): run `python3 -I scripts/install.py` on Linux or `python -I scripts/install.py` on Windows. This downloads the **published 0.1.0 CLI**, not the new development commands below. The [installer](scripts/install.py) checks the pinned archive digest, source revision, OS, architecture, version and executable digest before replacing a known binary. It never runs archive code. Use `--archive PATH` with an already downloaded tarball for offline installation.
 
-Put `~/.local/bin` on PATH (Windows: `%USERPROFILE%\.local\bin`), or select a trusted, user-owned directory already on PATH with `--bin-dir DIR`. Check `no-sheep --version` outside Git. To upgrade or roll back, use a reviewed installer containing both version pins and pass `--version VERSION`. Only 0.1.0 is pinned today. Repeat with `--uninstall` and the same directory to remove the known CLI, not project instructions. Modified files are refused. Keep the archive for the offline guide and explorer.
+If Windows opens the Store or says Python was not found, try `py -3 -I scripts/install.py` with the Python launcher. If neither command works, use the verified prebuilt archive above. Put `~/.local/bin` on PATH (Windows `%USERPROFILE%\.local\bin`), or use `--bin-dir DIR` with a trusted directory already on PATH.
+
+### Your first review · published and development CLI
+
+Check `no-sheep --version`. In your Git repository, inspect the staged changes and substitute your own request below. No `init`, account or agent is required.
+
+```sh
+git diff --cached
+no-sheep review --staged --intent "Format totals without changing history"
+```
+
+- **Nothing selected?** Run `git status --short` and `git diff`. A saved edit is outside the review until you stage it. For a committed branch, use `--base main` instead of `--staged`.
+- **Review pending?** Compare each addition with the request, even when there are zero questions. If you remove the line, what changes for a caller? In the [order example](#keep-the-last-line), render twice and count history writes.
+- **A question points to a line?** Open that caller and check the exception before cutting code. See [how to return a decision](#try-one-review) or [preview a reviewer handoff](#ask-a-reviewer-in-one-command).
+
+**No diff handy?** Use the [worked example](#keep-the-last-line). With **0.2.0-dev** you can also run `no-sheep demo` anywhere. Pick one of three invoice edits and see what happens over two redraws. The demo measures built-in data, leaves your files alone and never starts an agent. Use `no-sheep review --help` to move to your own change.
+
+### Upgrade or build from source
+
+To upgrade or roll back, use a reviewed installer containing both version pins and pass `--version VERSION`. Only 0.1.0 is pinned today. Repeat with `--uninstall` and the same directory to remove the known CLI, not project instructions. Modified files are refused. Keep the archive for the offline guide and explorer.
 
 To build from source instead, run `cargo build --locked --release` in this checkout. Put `target/release/no-sheep` (`.exe` on Windows) on your PATH. Run `no-sheep --version` to check which version you are about to use, even outside Git. Use a trusted Git installation and worktree. Review works without `init`. Default review runs locally without a model. Only the explicit reviewer mode below sends the selected change to an external client. Neither mode stages changes or applies fixes.
 
@@ -151,7 +170,7 @@ Check that the displayed revisions still match the PR. The checker rechecks its 
 
 ### Review in your editor
 
-The optional [VS Code development prototype](integrations/vscode/README.md) shows the same CLI JSON, questions and validated local reviewer replies. Select a location to open its exact index or commit source, including deleted lines, beside the rule and evidence. The view rechecks the selection before navigation and opens read-only snapshots. Launch it explicitly from source and close the development window to remove it. It adds no model calls, uploads or project edits; it is not a published extension or part of the CLI bundle (NS-713).
+The optional [VS Code preview](integrations/vscode/README.md) shows the same CLI JSON, questions and validated local reviewer replies. Select a location to open its exact index or commit source, including deleted lines, beside the rule and evidence. The view rechecks the selection before navigation and opens read-only snapshots. Use a locally built VSIX or launch from source. There is no Marketplace release, model call, upload or automatic project edit.
 
 ### Optional client setup
 

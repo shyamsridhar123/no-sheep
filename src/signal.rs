@@ -1,5 +1,6 @@
 //! Patch-local questions, not evidence of a contract or safe removal.
 use serde_json::{Value, json};
+use std::collections::HashSet;
 
 const MAX_QUOTED_BYTES: usize = 160;
 pub const ADDITIONAL_LIMIT: usize = 32;
@@ -20,6 +21,12 @@ impl Active {
             comment: active("NS09"),
         }
     }
+}
+
+pub const EXTENSIONS: [&str; 4] = [".js", ".ts", ".mjs", ".cjs"];
+
+pub fn eligible(path: &str) -> bool {
+    EXTENSIONS.iter().any(|suffix| path.ends_with(suffix))
 }
 
 pub fn questions(
@@ -43,7 +50,7 @@ pub fn questions(
     for (path, section) in files
         .iter()
         .zip(sections)
-        .filter(|(path, _)| path.ends_with(".js") || path.ends_with(".ts"))
+        .filter(|(path, _)| eligible(path))
     {
         match in_file(path, section, &mut remaining, &active, gated) {
             Some(found) => questions.extend(found),
@@ -80,25 +87,72 @@ fn block_gap(line: &str) -> Option<&str> {
     (text.is_empty() || text.starts_with("//")).then_some(&line[..1])
 }
 
-fn new_side<'a>(hunk: &'a str, ambiguous: &mut bool) -> Option<(usize, Vec<&'a str>)> {
+fn statement_end(text: &str) -> bool {
+    text.ends_with([';', ')', '}', '{'])
+}
+
+fn new_side<'a>(
+    hunk: &'a str,
+    ambiguous: &mut bool,
+    uncertain_scope: &mut bool,
+    replaced: &mut HashSet<usize>,
+) -> Option<(usize, Vec<&'a str>)> {
     let (header, body) = hunk.split_once('\n')?;
     let (old, new) = header
         .strip_prefix('-')?
         .split_once(" @@")?
         .0
         .split_once(" +")?;
-    let (_, old_count) = range(old)?;
+    let (old_start, old_count) = range(old)?;
     let (start, count) = range(new)?;
     let mut old_len = 0;
     let mut lines = Vec::new();
+    // Compare declarations only within one hunk and never carry a binding
+    // across a possible change of scope. Uncertain matches retain the question.
+    let mut old_scope = Scope::default();
+    let mut new_scope = Scope::default();
+    let mut reliable = !*uncertain_scope;
+    let mut shared_prefix = true;
+    let mut statement = old_start == 1;
     for line in body.lines() {
+        // An unchanged header can span several lines. Carry shared context
+        // through its parentheses, but never infer it from equal depths alone.
+        let code = line.get(1..)?.trim();
+        let shared = line.starts_with(' ')
+            && (shared_prefix
+                || (old_scope.outer() && new_scope.outer() && !code.starts_with('{')));
+        if reliable && line.starts_with([' ', '-']) {
+            match old_scope.line(&line[1..], statement && line.starts_with('-'), shared) {
+                Some(code) if !code.is_empty() => statement = statement_end(code),
+                Some(_) => {}
+                None => reliable = false,
+            }
+        }
         match line.as_bytes().first()? {
-            // A replaced or moved function isn't necessarily new.
             b'-' => {
-                *ambiguous |= line.contains("function");
                 old_len += 1;
+                if old_scope.crossed {
+                    reliable = false;
+                }
             }
             b' ' | b'+' => {
+                if reliable
+                    && new_scope.outer()
+                    && !old_scope.names.is_empty()
+                    && let Some((_, declaration)) = added_helper(line)
+                    && old_scope.names.contains(binding(declaration))
+                {
+                    replaced.insert(lines.len());
+                }
+                if reliable && !new_scope.advance(&line[1..], shared) {
+                    reliable = false;
+                }
+                if line.starts_with('+') && new_scope.crossed
+                    || line.starts_with(' ') && old_scope.crossed != new_scope.crossed
+                {
+                    // The two sides no longer share an enclosing scope.
+                    reliable = false;
+                }
                 // An export in another hunk can expose this helper. Don't issue
                 // questions in ambiguous module, comment or string context.
                 if line.contains("export")
@@ -112,11 +166,142 @@ fn new_side<'a>(hunk: &'a str, ambiguous: &mut bool) -> Option<(usize, Vec<&'a s
                 old_len += usize::from(line.starts_with(' '));
                 lines.push(block_gap(line)?);
             }
-            b'\\' if line == "\\ No newline at end of file" => (),
+            b'\\' if line == "\\ No newline at end of file" => continue,
             _ => return None,
         }
+        // A brace on a line of its own belongs to the preceding header.
+        // Blank lines and line comments do not make changed headers equal.
+        if !code.is_empty() && !code.starts_with("//") {
+            shared_prefix = shared || (old_scope.complete && new_scope.complete);
+        }
     }
+    // Git omits lines between hunks. Never use the gap as evidence that
+    // two different enclosing scopes have become the same scope again.
+    *uncertain_scope = !reliable || !shared_prefix || !old_scope.outer() || !new_scope.outer();
     (lines.len() == count && old_len == old_count).then_some((start, lines))
+}
+
+fn js_space(ch: char) -> bool {
+    ch.is_whitespace() || ch == '\u{feff}'
+}
+
+fn binding(text: &str) -> &str {
+    text.trim_start_matches(js_space)
+        .split(|c| js_space(c) || matches!(c, '(' | '=' | ':' | ',' | ';'))
+        .next()
+        .unwrap_or_default()
+}
+
+fn declaration(mut text: &str) -> Option<(&str, &str)> {
+    let keyword = loop {
+        let (word, rest) = text.trim_start_matches(js_space).split_once(js_space)?;
+        text = rest.trim_start_matches(js_space);
+        if !matches!(word, "export" | "default" | "async") {
+            break word;
+        }
+    };
+    matches!(keyword, "function" | "const" | "let" | "var").then_some((keyword, text))
+}
+
+fn regex_start(prefix: &str) -> bool {
+    let prefix = prefix.trim_end_matches(js_space);
+    prefix.ends_with(['=', '(', '[', ',', ':', '?'])
+        || prefix.ends_with("=>")
+        || ["return", "throw", "case"].iter().any(|keyword| {
+            prefix.strip_suffix(keyword).is_some_and(|before| {
+                // A property such as obj.return may be followed by division.
+                let before = before.trim_end_matches(js_space);
+                before.is_empty() || before.ends_with(['{', '}', ';', ')', ':'])
+            })
+        })
+}
+
+#[derive(Default)]
+struct Scope<'a> {
+    crossed: bool,
+    complete: bool,
+    names: HashSet<&'a str>,
+    depth: usize,
+    quoted: Option<char>,
+}
+
+impl<'a> Scope<'a> {
+    fn outer(&self) -> bool {
+        self.depth == 0 && self.quoted.is_none()
+    }
+
+    fn advance(&mut self, text: &'a str, shared: bool) -> bool {
+        self.line(text, false, shared).is_some()
+    }
+
+    // Record an outer declaration before entering its body. Deleted nested
+    // declarations, string contents and block comments cannot replace a helper.
+    fn line(&mut self, text: &'a str, statement: bool, shared: bool) -> Option<&'a str> {
+        self.crossed = false;
+        let mut list = false;
+        if statement
+            && self.outer()
+            && let Some((kind, rest)) = declaration(text)
+        {
+            self.names.insert(binding(rest));
+            list = kind != "function";
+        }
+        let mut code = text;
+        let mut chars = text.char_indices().peekable();
+        while let Some((i, ch)) = chars.next() {
+            if let Some(quote) = self.quoted {
+                if ch == quote {
+                    self.quoted = None;
+                } else if ch == '\\' {
+                    chars.next();
+                }
+                continue;
+            }
+            match ch {
+                '\'' | '"' => self.quoted = Some(ch),
+                '/' if chars.next_if(|(_, c)| *c == '/').is_some() => {
+                    code = &text[..i];
+                    break;
+                }
+                // At an expression start the slash opens a regex literal.
+                // Only an unescaped slash outside a character class ends it.
+                '/' if regex_start(&text[..i]) => {
+                    let mut class = false;
+                    loop {
+                        match chars.next()?.1 {
+                            '\\' => {
+                                chars.next()?;
+                            }
+                            '[' => class = true,
+                            ']' => class = false,
+                            '/' if !class => break,
+                            _ => {}
+                        }
+                    }
+                }
+                // Other slash positions may require a parser to resolve division.
+                '/' => return None,
+                '{' if shared && self.depth == 0 => self.names.clear(),
+                '(' | '[' | '{' => self.depth += 1,
+                ')' | ']' | '}' if self.depth == 0 => {
+                    self.crossed = true;
+                    self.names.clear();
+                }
+                ')' | ']' | '}' => self.depth -= 1,
+                ',' if list && self.depth == 0 => {
+                    self.names.insert(binding(&text[i + 1..]));
+                }
+                ';' if self.depth == 0 => list = false,
+                '<' => list = false,
+                _ => {}
+            }
+        }
+        let code = code.trim_end();
+        if !code.is_empty() {
+            self.complete = self.outer() && code.ends_with([';', '}']);
+        }
+        Some(code)
+    }
 }
 
 fn in_file(
@@ -129,8 +314,23 @@ fn in_file(
     let mut result = Vec::new();
     let mut budget = *remaining;
     let mut ambiguous = false;
+    let mut matched_replacement = false;
+    // Removing the two delimiters of an example can span separate hunks,
+    // even when the helper itself changed in a third hunk. Keep the question.
+    let mut uncertain_old_context = section
+        .lines()
+        .filter_map(|line| line.strip_prefix('-'))
+        .any(|text| {
+            text.contains('`') || text.contains("/*") || text.contains("*/") || text.ends_with('\\')
+        });
     for hunk in section.split("\n@@ ").skip(1) {
-        let (start, lines) = new_side(hunk, &mut ambiguous)?;
+        let mut replaced = HashSet::new();
+        let (start, lines) = new_side(
+            hunk,
+            &mut ambiguous,
+            &mut uncertain_old_context,
+            &mut replaced,
+        )?;
         for i in 0..lines.len() {
             if !lines[i].starts_with('+') {
                 continue;
@@ -138,7 +338,14 @@ fn in_file(
             // Recognize the shape before applying the continuation guard. Review
             // skips uncertain matches; a gate must not count them as absent.
             let previous = lines[..i].last().map_or("", |s| s[1..].trim());
-            let boundary = previous.is_empty() || previous.ends_with([';', ')', '}', '{']);
+            let boundary = previous.is_empty()
+                || if previous.contains("//") {
+                    Scope::default()
+                        .line(previous, false, false)
+                        .is_some_and(statement_end)
+                } else {
+                    statement_end(previous)
+                };
             if budget > 0
                 && let Some(candidate) = around_call(path, start + i, &lines[i..], active)
             {
@@ -174,6 +381,10 @@ fn in_file(
                 }
                 continue;
             }
+            if replaced.contains(&i) {
+                matched_replacement = true;
+                continue;
+            }
             result.push(json!({
                 "rule": rule, "path": path, "line": start + i,
                 "precedent": format!("{path}:{} {call}", start + j),
@@ -186,7 +397,7 @@ fn in_file(
         }
         // An export alone is fine. A discarded match, even in another hunk,
         // cannot be treated as a complete scan by the gate.
-        if ambiguous && !result.is_empty() {
+        if ambiguous && (matched_replacement || !result.is_empty()) {
             return None;
         }
     }
@@ -373,14 +584,46 @@ fn statement(s: &str) -> &str {
     s.trim().trim_end_matches(';').trim_end()
 }
 
+fn added_helper(line: &str) -> Option<(&str, &str)> {
+    let (kind, rest) = line
+        .strip_prefix('+')?
+        .trim_start_matches(js_space)
+        .split_once(js_space)?;
+    matches!(kind, "const" | "function").then_some((kind, rest.trim_start_matches(js_space)))
+}
+
 fn wrapper<'a>(lines: &[&'a str], ts: bool) -> Option<(&'a str, &'a str, &'a str, usize)> {
-    let (name, rest) = lines[0].strip_prefix("+function ")?.split_once('(')?;
-    let (param, rest) = rest.split_once(')')?;
+    let (kind, declaration) = added_helper(lines[0])?;
+    let (name, param, expression, last) = if kind == "const" {
+        // A newline can continue the expression. Require an explicit end here.
+        let (name, rhs) = declaration.trim_end().strip_suffix(';')?.split_once('=')?;
+        let (input, expr) = rhs.split_once("=>")?;
+        let input = input.trim();
+        let param = input
+            .strip_prefix('(')
+            .and_then(|s| s.strip_suffix(')'))
+            .unwrap_or(input);
+        (name.trim(), param, expr.trim(), 0)
+    } else {
+        function_body(declaration, lines)?
+    };
+    let (target, arg) = call(expression)?;
+    let receiver = target.split('.').next()?;
     let param = match param.split_once(':') {
         Some((p, ty)) if ts && matches!(ty.trim(), "string" | "number" | "boolean") => p.trim(),
         Some(_) => return None,
         None => param,
     };
+    (identifier(name) && param == arg && name != arg && receiver != name && receiver != arg)
+        .then_some((name, target, arg, last))
+}
+
+fn function_body<'a>(
+    declaration: &'a str,
+    lines: &[&'a str],
+) -> Option<(&'a str, &'a str, &'a str, usize)> {
+    let (name, rest) = declaration.split_once('(')?;
+    let (param, rest) = rest.split_once(')')?;
     let body = rest.trim().strip_prefix('{')?;
     let (body, last) = if body.is_empty() {
         if lines.get(2)?.strip_prefix('+')?.trim() != "}" {
@@ -390,10 +633,7 @@ fn wrapper<'a>(lines: &[&'a str], ts: bool) -> Option<(&'a str, &'a str, &'a str
     } else {
         (body.strip_suffix('}')?, 0)
     };
-    let (target, arg) = call(statement(body).strip_prefix("return ")?)?;
-    let receiver = target.split('.').next()?;
-    (identifier(name) && param == arg && name != arg && receiver != name && receiver != arg)
-        .then_some((name, target, arg, last))
+    Some((name, param, statement(body).strip_prefix("return ")?, last))
 }
 
 fn direct<'a>(line: &'a str, target: &str) -> Option<&'a str> {
@@ -884,6 +1124,429 @@ mod tests {
                 .is_empty(),
                 "{context}"
             );
+        }
+    }
+
+    #[test]
+    fn a_nested_or_distant_deletion_does_not_hide_a_new_helper() {
+        for hunk in [
+            "@@ -1,4 +1,4 @@\n function oldJob() {\n-  const dispatch = legacy;\n }\n send(invoice);\n+const dispatch = x => send(x);",
+            "@@ -1,4 +1,2 @@\n-function oldJob() {\n-const dispatch = legacy;\n-}\n send(invoice);\n+const dispatch = x => send(x);",
+            "@@ -1,3 +1,2 @@\n-function oldJob() {\n-const dispatch = legacy; }\n send(invoice);\n+const dispatch = x => send(x);",
+            "@@ -1,2 +1 @@\n-const dispatch = legacy;\n oldJob();\n@@ -50 +49,2 @@\n send(invoice);\n+const dispatch = x => send(x);",
+        ] {
+            for gated in [false, true] {
+                let qs = questions(
+                    &["billing.js".into()],
+                    &patch("billing.js", hunk),
+                    crate::catalog().unwrap(),
+                    gated,
+                )
+                .unwrap();
+                assert_eq!(qs.len(), 1, "{hunk}");
+                assert_eq!(qs[0]["rule"], "NS04");
+            }
+        }
+    }
+
+    #[test]
+    fn split_hunks_do_not_restore_an_uncertain_scope() {
+        for (header, expected) in [
+            (
+                "@@ -1,2 +1,2 @@\n-function job() {\n+if (ready) {\n   work();",
+                1,
+            ),
+            ("@@ -1,2 +1,2 @@\n-old();\n+newJob();\n function job() {", 0),
+        ] {
+            let changes = "   send(invoice);\n-  const dispatch = old;\n+  const dispatch = x => send(x);\n }";
+            for diff in [
+                format!("{header}\n@@ -17,3 +17,3 @@\n{changes}"),
+                format!("{}\n{changes}", header.replace("-1,2 +1,2", "-1,5 +1,5")),
+            ] {
+                for gated in [false, true] {
+                    let result = questions(
+                        &["billing.js".into()],
+                        &patch("billing.js", &diff),
+                        crate::catalog().unwrap(),
+                        gated,
+                    )
+                    .unwrap();
+                    assert_eq!(result.len(), expected, "{diff}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_regular_expression_is_not_a_line_comment_or_a_continuation() {
+        for prefix in [
+            r"const separator = /\/\//;",
+            r"const sep = /[//]/g;",
+            r"const sep = /\/\//; // path",
+            r"function pattern() { return /[//]/; }",
+            r"function pattern() { return/\/\//; } // literal",
+            r"const pattern = () => /[//]/;",
+        ] {
+            let diff = format!("@@ -1,2 +1,3 @@\n {prefix}\n+// send(item);\n send(item);");
+            for gated in [false, true] {
+                let result = questions(
+                    &["billing.js".into()],
+                    &patch("billing.js", &diff),
+                    crate::catalog().unwrap(),
+                    gated,
+                )
+                .unwrap();
+                assert_eq!(result[0]["rule"], "NS09");
+            }
+        }
+        for prefix in [
+            r"const sep = /\/\// + // ;",
+            "const half = total / amount + // ;",
+            r"return /[//]/ + // ;",
+            "const ratio = obj.return / amount + // ;",
+        ] {
+            let diff = patch(
+                "billing.js",
+                &format!("@@ -1,2 +1,3 @@\n {prefix}\n+// send(item);\n send(item);"),
+            );
+            let files = ["billing.js".into()];
+            let catalog = crate::catalog().unwrap();
+            assert!(questions(&files, &diff, catalog, false).unwrap().is_empty());
+            assert!(questions(&files, &diff, catalog, true).is_err());
+        }
+    }
+
+    #[test]
+    fn shared_braces_need_a_finished_statement_on_both_sides() {
+        for (before, after, expected) in [
+            ("function job()", "recordRun();", 1),
+            ("recordRun();", "if (ready)", 1),
+            ("function job() // ;", "if (ready) // ;", 1),
+            ("function job()", "if (ready) // }", 1),
+            ("old(); // before", "recordRun(); // after", 0),
+        ] {
+            let diff = format!(
+                "@@ -1,5 +1,5 @@\n-{before}\n+{after}\n {{\n   send(invoice);\n-  const dispatch = old;\n+  const dispatch = x => send(x);\n }}"
+            );
+            for gated in [false, true] {
+                let qs = questions(
+                    &["billing.js".into()],
+                    &patch("billing.js", &diff),
+                    crate::catalog().unwrap(),
+                    gated,
+                )
+                .unwrap();
+                assert_eq!(qs.len(), expected, "{diff}");
+            }
+        }
+    }
+
+    #[test]
+    fn shared_multiline_headers_and_one_sided_exits_are_distinct() {
+        for (hunk, count) in [
+            (
+                "@@ -1,5 +1,5 @@\n-function job()\n+if (ready)\n {\n   send(invoice);\n-  const dispatch = old;\n+  const dispatch = x => send(x);\n }",
+                1,
+            ),
+            (
+                "@@ -1,5 +1,5 @@\n function job(\n invoice) {\n   send(invoice);\n-  function dispatch(x) { return old(x); }\n+  function dispatch(x) { return send(x); }\n }",
+                0,
+            ),
+            (
+                "@@ -1,4 +1,4 @@\n function job() {\n   send(invoice);\n-}\n-const dispatch = old;\n+  const dispatch = x => send(x);\n+}",
+                1,
+            ),
+            (
+                "@@ -1,4 +1,4 @@\n function job() {\n   send(invoice);\n-  const dispatch = old;\n-}\n+}\n+const dispatch = x => send(x);",
+                1,
+            ),
+            (
+                "@@ -1,4 +1,4 @@\n function job() {\n   send(invoice);\n-  const dispatch = old;\n+  const dispatch = x => send(x);\n }",
+                0,
+            ),
+        ] {
+            for gated in [false, true] {
+                let result = questions(
+                    &["invoice.js".into()],
+                    &patch("invoice.js", hunk),
+                    crate::catalog().unwrap(),
+                    gated,
+                )
+                .unwrap();
+                assert_eq!(result.len(), count, "{hunk}");
+            }
+        }
+    }
+
+    #[test]
+    fn changed_enclosing_blocks_cannot_prove_helper_identity() {
+        for (opening, context, expected) in [
+            (
+                "-function job() {\n+if (ready) {",
+                "const label = 'ready';",
+                1,
+            ),
+            ("-function job() {\n+if (ready) {", "const label = '}';", 1),
+            (" function job() {", "const label = '{';", 0),
+        ] {
+            let hunk = format!(
+                "@@ -1,5 +1,5 @@\n{opening}\n   {context}\n   send(invoice);\n-  const dispatch = old;\n+  const dispatch = x => send(x);\n }}"
+            );
+            for gated in [false, true] {
+                let result = questions(
+                    &["invoice.js".into()],
+                    &patch("invoice.js", &hunk),
+                    crate::catalog().unwrap(),
+                    gated,
+                )
+                .unwrap();
+                assert_eq!(result.len(), expected, "{hunk}");
+            }
+        }
+    }
+
+    #[test]
+    fn quoted_slashes_and_new_loop_headers_preserve_binding_scope() {
+        let file = "billing.js";
+        let catalog = crate::catalog().unwrap();
+        for gated in [false, true] {
+            for prefix in [
+                "const url = \"https://example.invalid\";",
+                "const url = '//'; // reason",
+            ] {
+                let hunk = format!(
+                    "@@ -1,3 +1,3 @@\n send(invoice);\n {prefix}\n-const dispatch = old;\n+const dispatch = x => send(x);"
+                );
+                let result = questions(&[file.into()], &patch(file, &hunk), catalog, gated);
+                assert!(result.unwrap().is_empty(), "{prefix}");
+            }
+            for removed in ["dispatch", "other"] {
+                let hunk = format!(
+                    "@@ -1,2 +1,5 @@\n-const {removed} = old;\n send(invoice);\n+for (\n+\n+  const dispatch = x => send(x);\n+  active(); tick()) run(dispatch);"
+                );
+                let result =
+                    questions(&[file.into()], &patch(file, &hunk), catalog, gated).unwrap();
+                assert_eq!(result.len(), 1, "{removed}");
+                assert_eq!(result[0]["line"], 4);
+            }
+        }
+    }
+
+    #[test]
+    fn context_nesting_and_indented_bindings_use_the_same_obligations() {
+        for (hunk, expected) in [
+            (
+                "@@ -1,6 +1,7 @@\n for (\n ;\n-function dispatch(x) { return old(x); };\n+condition;\n )\n tick();\n send(invoice);\n+const dispatch = x => send(x);",
+                1,
+            ),
+            (
+                "@@ -1,3 +1,4 @@\n function job() {\n   send(invoice);\n+  const dispatch = x => send(x);\n }",
+                1,
+            ),
+            (
+                "@@ -1,3 +1,4 @@\n function job() {\n \tsend(invoice);\n+\tfunction dispatch(x) { return send(x); }\n }",
+                1,
+            ),
+            (
+                "@@ -1,4 +1,4 @@\n function job() {\n   send(invoice);\n-  const dispatch = old;\n+  const dispatch = x => send(x);\n }",
+                0,
+            ),
+            (
+                "@@ -1,4 +1,4 @@\n function job() {\n-  const dispatch = old;\n }\n send(invoice);\n+const dispatch = x => send(x);",
+                1,
+            ),
+        ] {
+            for gated in [false, true] {
+                let result = questions(
+                    &["invoice.mjs".into()],
+                    &patch("invoice.mjs", hunk),
+                    crate::catalog().unwrap(),
+                    gated,
+                )
+                .unwrap();
+                assert_eq!(result.len(), expected, "{hunk}");
+            }
+        }
+    }
+
+    #[test]
+    fn loop_bindings_and_semicolonless_calls_respect_declaration_boundaries() {
+        for (hunk, expected) in [
+            (
+                "@@ -1,4 +1,5 @@\n for (\n-const dispatch of invoices\n+const item of invoices\n ) notify();\n send(invoice);\n+const dispatch = x => send(x);",
+                1,
+            ),
+            (
+                "@@ -1,5 +1,6 @@\n for (\n-let dispatch = 0;\n+let item = 0;\n false;\n ) notify();\n send(invoice);\n+const dispatch = x => send(x);",
+                1,
+            ),
+            (
+                "@@ -1,4 +1,2 @@\n send(invoice)\n-function dispatch(x) {\n-  return send(x);\n-}\n+function dispatch(x) { return send(x); }",
+                0,
+            ),
+            (
+                "@@ -1,2 +1,2 @@\n send(invoice)\n-const dispatch = x => old(x);\n+const dispatch = x => send(x);",
+                0,
+            ),
+        ] {
+            for gated in [false, true] {
+                let qs = questions(
+                    &["billing.js".into()],
+                    &patch("billing.js", hunk),
+                    crate::catalog().unwrap(),
+                    gated,
+                )
+                .unwrap();
+                assert_eq!(qs.len(), expected, "{hunk}");
+                if expected == 1 {
+                    assert_eq!(qs[0]["rule"], "NS04");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn deleted_delimiters_and_expression_context_do_not_hide_a_new_helper() {
+        let mut hunks = Vec::new();
+        for (start, end) in [("/*", "*/"), ("const sample = `", "`;")] {
+            hunks.push(format!("@@ -1,2 +1 @@\n-{start}\n unrelated\n@@ -20,2 +19,2 @@\n send(invoice);\n-const dispatch = legacy;\n+const dispatch = x => send(x);\n@@ -45,2 +44 @@\n unrelated\n-{end}"));
+        }
+        for (prefix, suffix) in [
+            ("const handler =", ";"),
+            ("const list = [", "];"),
+            ("use(", ");"),
+            ("const handler =\n // next expression", ";"),
+        ] {
+            let count = prefix.lines().count() + 4;
+            let context = prefix.replace('\n', "\n ");
+            hunks.push(format!("@@ -1,{} +1,{count} @@\n {context}\n-function dispatch(x) {{ return old(x); }}\n+replacement\n {suffix}\n send(invoice);\n+const dispatch = x => send(x);", count-1));
+        }
+        for hunk in hunks {
+            for gated in [false, true] {
+                let qs = questions(
+                    &["billing.js".into()],
+                    &patch("billing.js", &hunk),
+                    crate::catalog().unwrap(),
+                    gated,
+                )
+                .unwrap();
+                assert_eq!(qs.len(), 1, "{hunk}");
+                assert_eq!(qs[0]["rule"], "NS04");
+            }
+        }
+    }
+
+    #[test]
+    fn a_possible_replacement_in_ambiguous_context_still_blocks_the_gate() {
+        for hunk in [
+            "@@ -1,4 +1,4 @@\n const text = `\n-const dispatch = legacy;\n `;\n send(invoice);\n+const dispatch = x => send(x);",
+            "@@ -20,3 +20,3 @@\n-const dispatch = legacy;\n */\n send(invoice);\n+const dispatch = x => send(x);",
+            "@@ -1,4 +1,4 @@\n /*\n-const dispatch = legacy;\n */\n send(invoice);\n+const dispatch = x => send(x);",
+        ] {
+            let files = ["billing.js".into()];
+            let diff = patch("billing.js", hunk);
+            let catalog = crate::catalog().unwrap();
+            assert!(questions(&files, &diff, catalog, false).unwrap().is_empty());
+            assert!(questions(&files, &diff, catalog, true).is_err(), "{hunk}");
+        }
+    }
+
+    #[test]
+    fn deleted_text_is_not_a_binding_but_a_reformatted_function_is() {
+        for (old, expected) in [
+            ("/*\nconst dispatch = legacy;\n*/", 1),
+            (
+                "function oldJob() {\nconst end = /\\}/;\nconst dispatch = legacy;\nconst start = /\\{/;\n}",
+                1,
+            ),
+            (
+                "const sample = `outer ${`inner\nconst dispatch = legacy;\n`}`;",
+                1,
+            ),
+            ("const note = `\nconst dispatch = legacy;\n`;", 1),
+            ("const note = 'line\\\nconst dispatch = legacy;\\\nend';", 1),
+            ("function dispatch(x) {\n  return send(x);\n}", 0),
+            (
+                "function dispatch(x) {\n  // }\n  if (x) { log('}'); }\n  return send(x);\n}",
+                0,
+            ),
+            (
+                "function outer() {\n  function dispatch(x) {\n    return old(x);\n  }\n}",
+                1,
+            ),
+        ] {
+            let count = old.lines().count() + 1;
+            let deletion = old.replace('\n', "\n-");
+            let hunk = format!(
+                "@@ -1,{count} +1,2 @@\n send(invoice);\n-{deletion}\n+function dispatch(x) {{ return send(x); }}"
+            );
+            for gated in [false, true] {
+                let questions = questions(
+                    &["billing.js".into()],
+                    &patch("billing.js", &hunk),
+                    crate::catalog().unwrap(),
+                    gated,
+                )
+                .unwrap();
+                assert_eq!(questions.len(), expected, "{old}");
+            }
+        }
+    }
+
+    #[test]
+    fn only_declarators_count_as_replaced_names() {
+        for (removed, expected) in [
+            ("function\tdispatch(x) { return old(x); }", 0),
+            ("const\tdispatch = x => old(x);", 0),
+            ("let backup, dispatch = x => old(x);", 0),
+            ("var dispatch;", 0),
+            ("let dispatch, backup;", 0),
+            ("const backup = make(a, b), dispatch = old;", 0),
+            ("const backup = make(a, dispatch);", 1),
+            ("const backup = [a, dispatch];", 1),
+            ("const backup = 'a, dispatch';", 1),
+            ("const backup = {a, dispatch};", 1),
+        ] {
+            let hunk = format!(
+                "@@ -1,2 +1,2 @@\n send(invoice);\n-{removed}\n+const dispatch = x => send(x);"
+            );
+            for gated in [false, true] {
+                let qs = questions(
+                    &["billing.js".into()],
+                    &patch("billing.js", &hunk),
+                    crate::catalog().unwrap(),
+                    gated,
+                )
+                .unwrap();
+                assert_eq!(qs.len(), expected, "{removed}");
+            }
+        }
+    }
+
+    #[test]
+    fn replacing_one_helper_or_deleting_a_callback_keeps_unrelated_questions() {
+        let catalog = json!({"framework":{"rules":[{"id":"NS04"},{"id":"NS07"},{"id":"NS09"}]}});
+        for removed in [
+            "items.map(x => x.id);",
+            "const dispatch = x => old(x);",
+            "function dispatch(x) { return old(x); }",
+        ] {
+            let diff = patch(
+                "billing.mjs",
+                &format!(
+                    "@@ -1,4 +1,8 @@\n-{removed}\n send(item);\n+const dispatch = x => send(x);\n+const deliver = x => send(x);\n+// log(item);\n log(item);\n+try {{\n notify(item);\n+}} catch (e) {{ throw e; }}"
+                ),
+            );
+            for gated in [false, true] {
+                let qs = questions(&["billing.mjs".into()], &diff, &catalog, gated).unwrap();
+                let rules: Vec<_> = qs.iter().map(|q| q["rule"].as_str().unwrap()).collect();
+                if removed.starts_with("items") {
+                    assert_eq!(rules, ["NS04", "NS04", "NS09", "NS07"]);
+                } else {
+                    assert_eq!(rules, ["NS04", "NS09", "NS07"]);
+                    assert_eq!(qs[0]["line"], 3);
+                }
+            }
         }
     }
 

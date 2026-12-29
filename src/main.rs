@@ -16,7 +16,7 @@ use std::{
     process::{Command, ExitCode, Stdio},
 };
 
-const USAGE: &str = "usage: no-sheep init [--agent (codex | claude) [--apply]] | verify | explain <rule-id> | check <catalog-path> | --version\n       no-sheep review   (interactive scope and intent; no model)\n       no-sheep review (--staged | --base <ref> | --pr-event <file>) [--intent <request>] [--json]\n           [--result <file> | --preview-reviewer (codex | claude)\n            | --reviewer (codex | claude) --allow-disclosure (<disclosure-id> | <evidence-id> | current)]\n       Reviewer mode requires --intent and sends the patch and metadata to the selected client.\n       no-sheep plan   (interactive draft JSON on stdout; inspect and pin separately)\n       no-sheep plan <plan.json>   (prints the pre-change plan ID)\n       no-sheep gate (--staged | --base <ref> | --pr-event <file>) --plan <plan.json> --pin <plan-id>\n           [--proof <file|->] [--result <file>] [--json]   (exit 3 if blocked; never runs tests)\n           --json --review-packet   (initial request only; includes private patch if review needed)\n       no-sheep (install | uninstall) (codex | claude) [--apply]";
+const USAGE: &str = "usage: no-sheep demo   (offline example, no repository required)\n       no-sheep init [--agent (codex | claude) [--apply]] | verify | explain <rule-id> | check <catalog-path> | --version\n       no-sheep review   (interactive scope and intent; no model)\n       no-sheep review (--staged | --base <ref> | --pr-event <file>) [--intent <request>] [--json]\n           [--result <file> | --preview-reviewer (codex | claude)\n            | --reviewer (codex | claude) --allow-disclosure (<disclosure-id> | <evidence-id> | current)]\n       Reviewer mode requires --intent and sends the patch and metadata to the selected client.\n       no-sheep plan   (interactive draft JSON on stdout; inspect and pin separately)\n       no-sheep plan <plan.json>   (prints the pre-change plan ID)\n       no-sheep gate (--staged | --base <ref> | --pr-event <file>) --plan <plan.json> --pin <plan-id>\n           [--proof <file|->] [--result <file>] [--json]   (exit 3 if blocked; never runs tests)\n           --json --review-packet   (initial request only; includes private patch if review needed)\n       no-sheep (install | uninstall) (codex | claude) [--apply]";
 const CATALOG: &[u8] = include_bytes!("../anti-slop-catalog.json");
 const BRIEF: &[u8] = include_bytes!("../no-sheep-agent.md");
 const MAX_GIT_BYTES: u64 = 2 * 1024 * 1024;
@@ -204,6 +204,15 @@ fn run(args: &[std::ffi::OsString]) -> Result<ExitCode, String> {
             println!("{USAGE}");
             Ok(())
         }
+        [cmd, flag] if cmd == "review" && (flag == "--help" || flag == "-h") => {
+            println!("{}", review::HELP);
+            Ok(())
+        }
+        [cmd, flag] if cmd == "review" && flag == "--local-extensions" => {
+            println!("{}", signal::EXTENSIONS.join("\n"));
+            Ok(())
+        }
+        [cmd] if cmd == "demo" => gate::demo::run(interactive() && io::stdout().is_terminal()),
         [cmd] if cmd == "--version" => {
             println!("no-sheep {}", env!("CARGO_PKG_VERSION"));
             Ok(())

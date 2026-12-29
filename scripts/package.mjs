@@ -73,6 +73,13 @@ Use the [agent brief](${brief}) on its own, or use Git and the bundled CLI for a
 No Rust, Node or account is required for local review. The CLI checks evidence, not reviewer judgment.
 Verify the revision and archive SHA-256 against a trusted source before running the CLI. The included manifest is not a signature.
 
+## First review
+
+Put the verified executable on PATH. Try \`no-sheep --version\` and \`no-sheep demo\` outside Git.
+The demo measures built-in examples only. For a real change, inspect \`git diff --cached\` first.
+Then run \`no-sheep review --staged --intent "Format totals without changing history"\` with your request.
+No files staged? Check \`git status --short\`. A pending review still needs a caller check, even with zero questions.
+
 [Field guide and examples](${guide}) · [Rule catalog](${catalog}) · [Offline explorer](anti-slop-explorer.html)
 
 Keep these files together for offline use. The research notes and inventory are optional background.

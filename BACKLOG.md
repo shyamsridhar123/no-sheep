@@ -1,6 +1,6 @@
 # No-Sheep backlog
 
-**Next · [v0.2.0](#v020):** Review a real change inside the developer’s existing workflow. Show what a smaller patch preserves and prove exactly where it improves on the original.
+**Next · [v0.2.0](#v020)** — [First useful review](#ns-714). Can a new developer select the intended change, make a keep, cut or ask decision and name a caller check within five minutes? [Record the first attempt](#ns-604) before drawing a conclusion.
 
 <a id="p0-checkpoint"></a>
 
@@ -242,7 +242,7 @@ Proof-Driven Development (PDD) is mandatory for every backlog item, including ne
 | [4 · Adapt](#ns-401) | Tailor the rules, verify the offline explorer and share the framework | NS-401–404 |
 | [5 · Tooling and documentation](#ns-405) | Validate one catalog and publish consistent views for review | NS-405–407 |
 | [6 · Delivery and marketing](#ns-601) | Help a visitor try one change and show the decision to a team | NS-601–605 |
-| [7 · v0.2.0](#v020) | Review in place and prove a specific quality improvement | NS-701–713 |
+| [7 · v0.2.0](#v020) | Review in place and prove a specific quality improvement | NS-701–719 |
 
 The v0.2.0 queue uses local IDs. Its P0 proof work starts with [NS-701](#ns-701); the developer workflow starts with [NS-705](#ns-705). Neither requires running a pilot.
 
@@ -802,9 +802,49 @@ Checks here record local implementation, not sign-off. See [how to rehearse the 
 
 - [x] After NS-709–710, prototype an opt-in view that navigates to the same file, line, rule and evidence as the CLI. Reuse its JSON, not a second review engine. Test changed files, unavailable CLI and removal. No hidden uploads or edits.
 
-**Evidence:** The [source-only VS Code prototype](integrations/vscode/README.md) consumes the existing version 1 packet and optional validated reviewer result. It opens read-only index or commit snapshots, including old-side findings, with the CLI's rule explanation. [Disposable tests](tests/editor.test.mjs) compare exact JSON, paths and lines; preserve changed worktree bytes; reject index/ref/reply drift and unavailable or malformed CLI output; check the 8 MiB boundary, cancellation, late editor opens and removal. Lifecycle regressions cover overlapping navigation, cancelled or failed startup cleanup, retries with an undismissed error and snapshot diff tabs. Cancellation at every dialog stops subsequent prompts. Windows fixtures retain the selected Git despite workspace `git.exe` and `git.com` decoys. Blank intent matches the CLI's Unicode whitespace definition; nonblank text and reply bindings retain their original bytes. A fresh activation cannot reuse an earlier snapshot URI. No CLI schema, rule logic or dependency changed.
+**Evidence:** The [original VS Code prototype](integrations/vscode/README.md) consumes the existing version 1 packet and optional validated reviewer result. It opens read-only index or commit snapshots, including old-side findings, with the CLI's rule explanation. [Disposable tests](tests/editor.test.mjs) compare exact JSON, paths and lines; preserve changed worktree bytes; reject index/ref/reply drift and unavailable or malformed CLI output; check the 8 MiB boundary, cancellation, late editor opens and removal. Lifecycle regressions cover overlapping navigation, cancelled or failed startup cleanup, retries with an undismissed error and snapshot diff tabs. Cancellation at every dialog stops subsequent prompts. Windows fixtures retain the selected Git despite workspace `git.exe` and `git.com` decoys. Blank intent matches the CLI's Unicode whitespace definition; nonblank text and reply bindings retain their original bytes. A fresh activation cannot reuse an earlier snapshot URI. No CLI schema, rule logic or dependency changed.
 
 **Native rehearsal · December 27, 2026.** VS Code 1.150.0 on Windows x64 displayed exact synthetic CLI evidence and selected lines, blocked typing in snapshot documents, navigated a deleted file, cleared stale tabs and reported a missing CLI. Concurrent navigation kept source and evidence paired; clearing closed snapshots on either side of a diff while preserving an unrelated local editor. The selected Git ignored a workspace executable decoy, and a whitespace-only request matched the CLI's unknown-intent packet. Dialog answers were scripted. This verifies the native extension host, not a human walkthrough or Linux editor UI. There is no published extension; close the development window to remove it. Formal research, hosted enforcement, release decisions and macOS distribution retain their separate requirements.
+
+### First useful review · development follow-up
+
+This queue follows the [December 22 checkpoint](#p0-checkpoint). The earlier count covers its original 30 entries. The five-minute target still needs an uncoached human attempt under [NS-604](#ns-604). The example, editor tests and measurements below are development checks.
+
+<a id="ns-714"></a>
+
+#### NS-714 · First review on the installed version
+
+- [x] Put the [version check and explicit staged review](README.md#try-the-local-cli) before optional setup. Include the Windows launcher fallback, a prebuilt path and a worked example. The [installer rehearsal](tests/install_bundle.py) checks a staged selection before and after upgrade and rollback.
+
+<a id="ns-715"></a>
+
+#### NS-715 · Explain the next review action
+
+- [x] Separate empty staged and base selections, missing intent, no eligible files, quiet patches, questions and reviewer decisions. [Terminal checks](tests/review.rs) keep unstaged changes out of evidence. [Editor checks](tests/editor.test.mjs) exercise recovery without writing workspace files.
+
+<a id="ns-716"></a>
+
+#### NS-716 · Compare three edits locally
+
+- [x] Run [the demo](src/gate/demo.rs) without Git, a client or a custom harness. Measure two redraws, remove the cache setting and pass observations to the same assessment function as the gate. The result applies only to the built-in exercise. It supplies no measurement for a user's patch.
+
+<a id="ns-717"></a>
+
+#### NS-717 · Review the handoff before sending
+
+- [x] Summarize the client, scope, file count, input size and possible cost before the complete input. [Client doubles](tests/reviewer.rs) require a fresh matching preview when using a disclosure ID. Keep local file replies available.
+
+<a id="ns-718"></a>
+
+#### NS-718 · Recognize private module forwarders
+
+- [x] Reproduce a silent forwarding helper in a JavaScript module. Cover simple arrow functions and CommonJS alongside unchanged calls. [Paired cases](tests/review.rs) leave public exports, argument transformations and continued expressions alone. A question still needs a caller check. Recollect affected evidence before using the [gate](tests/review/gate.rs).
+
+<a id="ns-719"></a>
+
+#### NS-719 · Package a local editor preview
+
+- [x] Build an [unsigned VSIX](integrations/vscode/README.md) from committed files, verify the allowed package contents and use an isolated profile for installation and removal. Keep the CLI separate. No publication or new hosted integration.
 
 ## Scope
 

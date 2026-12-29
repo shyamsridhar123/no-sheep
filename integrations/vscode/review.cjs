@@ -25,9 +25,32 @@ async function run(command, args, cwd, signal) {
     return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(stdout);
   } catch (error) {
     if (signal?.aborted) throw Error('Review cancelled.');
+    // Only the optional suffix query may fall back on a legacy usage exit.
+    if (error.code === 2 && args[0] === 'review' && args[1] === '--local-extensions') return null;
     if (error.code === 'ENOENT') throw Error('CLI or Git unavailable. Select a working local executable and start a new review.');
     throw Error('Evidence unavailable: command failed, timed out, or exceeded the 8 MiB UTF-8 output limit. Check the same selection in the CLI.');
   }
+}
+
+async function coverage({ selection: { cli, cwd }, packet: { files } }, signal) {
+  const output = await run(cli, ['review', '--local-extensions'], cwd, signal);
+  let suffixes;
+  if (output === null) {
+    const version = await run(cli, ['--version'], cwd, signal);
+    if (!/^no-sheep (?:0\.1\.0(?:-dev)?|0\.2\.0-dev)$/.test(version.trim())) {
+      return 'File eligibility unavailable.';
+    }
+    suffixes = ['.js', '.ts'];
+  } else {
+    const list = output.trim().split(/\r?\n/);
+    if (list.length > 64 || list.some(ext => !/^\.[a-z0-9]+$/.test(ext))) {
+      return 'File eligibility unavailable.';
+    }
+    suffixes = list;
+  }
+  const count = files.filter(path => suffixes.some(ext => path.endsWith(ext))).length;
+  return count ? `${count} of ${files.length} eligible for local questions.`
+    : `No eligible files (0 of ${files.length}).`;
 }
 
 function parse(text) {
@@ -113,4 +136,4 @@ async function location(review, index, signal) {
   return { source, rule, item, side, revision };
 }
 
-module.exports = { readReview, assertCurrent, location, statuses };
+module.exports = { readReview, assertCurrent, location, statuses, coverage };

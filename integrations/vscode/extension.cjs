@@ -1,6 +1,6 @@
 const vscode = require('vscode');
 const { randomUUID } = require('node:crypto');
-const { readReview, assertCurrent, location, statuses } = require('./review.cjs');
+const { readReview, assertCurrent, location, statuses, coverage } = require('./review.cjs');
 
 const scheme = 'no-sheep-review';
 const display = text => JSON.stringify(text).slice(1, -1)
@@ -111,8 +111,23 @@ function activate(context) {
       const loaded = await readReview({ cli: binaries[0].fsPath, git: git[0].fsPath, cwd: folder.uri.fsPath,
         scope: choice.scope, base, intent, result }, controller.signal);
       if (token !== generation) return;
+      const eligibility = loaded.report.status === 'pending_review'
+        ? await coverage(loaded, controller.signal) : '';
+      if (token !== generation) return;
       review = loaded;
       tree.message = statuses[review.report.status];
+      if (review.report.status === 'no_changes') {
+        tree.message += choice.scope === 'staged'
+          ? '. Check git status --short and git diff for unstaged edits.'
+          : '. Check the selected base and committed HEAD.';
+      } else if (review.report.status === 'pending_review') {
+        tree.message += `. ${eligibility} `;
+        tree.message += !review.packet.intent
+          ? 'What must change for the caller? Repeat with the request.'
+          : review.locations.length
+            ? 'Open a question to inspect the selected line and rule.'
+            : 'Open the selected patch and check one caller against the request.';
+      }
       tree.description = 'Snapshot · not approval';
       nodes = [node('Review JSON (snapshot)', 'evidence'), node('Selected patch (snapshot)', 'patch'),
         ...review.locations.map((item, index) => node(`${item.rule} · ${display(item.path)}:${item.line} (${item.side ?? 'new'})`, 'location', index))];

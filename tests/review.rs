@@ -299,6 +299,113 @@ fn requires_exactly_one_scope_and_option_values() {
 }
 
 #[test]
+fn first_review_distinguishes_empty_quiet_and_partial_coverage() {
+    let repo = Repo::new();
+    repo.write("total.js", "display(total);\n");
+    repo.commit();
+    repo.write("total.js", "display(format(total));\n");
+    let staged = || {
+        repo.run(
+            "",
+            CLI,
+            &["review", "--staged", "--intent", "Format totals"],
+            0,
+        )
+    };
+    let empty = staged();
+    assert!(empty.contains("Nothing is staged") && empty.contains("git status --short"));
+    let base = repo.run("", CLI, &["review", "--base", "main"], 0);
+    assert!(base.contains("common ancestor") && !base.contains("git status"));
+    repo.write("notes.md", "Show cents\n");
+    repo.git(&["add", "notes.md"]);
+    let docs = staged();
+    assert!(docs.contains("No eligible files") && docs.contains("pending_review"));
+    repo.git(&["add", "total.js"]);
+    repo.write("total.js", "UNSTAGED\n");
+    let index = fs::read(repo.0.join(".git/index")).unwrap();
+    let mixed = staged();
+    assert!(mixed.contains("1 of 2 files eligible") && mixed.contains("Check one caller"));
+    assert!(mixed.find("Check one caller").unwrap() < mixed.find("Evidence:").unwrap());
+    assert!(!mixed.contains("UNSTAGED") && mixed.contains("display(format(total))"));
+    let no_intent = repo.run("", CLI, &["review", "--staged"], 0);
+    assert!(no_intent.contains("What must change") && no_intent.contains("Not supplied"));
+    assert_eq!(fs::read(repo.0.join(".git/index")).unwrap(), index);
+    let json = repo.packet("", &["--staged", "--intent", "Format totals"]);
+    assert_eq!(json["questions"], json!([]));
+    assert!(mixed.contains(json["evidenceId"].as_str().unwrap()));
+}
+
+#[test]
+fn demo_and_review_help_work_outside_git_without_setup() {
+    let repo = Repo::empty();
+    let help = repo.run("", CLI, &["review", "--help"], 0);
+    assert!(help.contains("review --staged") && help.contains("pending_review"));
+    let suffixes = repo.run("", CLI, &["review", "--local-extensions"], 0);
+    assert_eq!(
+        suffixes.lines().collect::<Vec<_>>(),
+        [".js", ".ts", ".mjs", ".cjs"]
+    );
+    repo.run("", CLI, &["review", "--local-extensions", "--staged"], 2);
+    let demo = repo.run("", CLI, &["demo"], 0);
+    for line in [
+        "Simulation",
+        "1. 3.50 / 3.50 · 2 writes · blocked (regression)",
+        "2. 3.50 / 3.50 · 0 writes · blocked (unjustified)",
+        "Without futureCache · 3.50 / 3.50 · 0 writes",
+        "3. 3.50 / 3.50 · 0 writes · satisfied for this plan",
+        "once on open",
+        "ask",
+    ] {
+        assert!(demo.contains(line), "{line}: {demo}");
+    }
+    repo.run("", CLI, &["demo", "--staged"], 2);
+    assert_eq!(fs::read_dir(&repo.0).unwrap().count(), 0);
+}
+
+#[test]
+fn private_module_forwarders_have_a_question_but_justified_neighbors_do_not() {
+    let repo = Repo::new();
+    let direct = "sendInvoice(invoice);\n";
+    let files = [
+        (
+            "private.mjs",
+            "function dispatch(x) { return sendInvoice(x); }",
+        ),
+        ("private.cjs", "const dispatch = x => sendInvoice(x);"),
+        ("public.mjs", "export const dispatch = x => sendInvoice(x);"),
+        (
+            "public.cjs",
+            "const dispatch = x => sendInvoice(x);\nmodule.exports = dispatch;",
+        ),
+        (
+            "adapt.js",
+            "const dispatch = x => sendInvoice(normalize(x));",
+        ),
+        (
+            "later.ts",
+            "const dispatch = x => sendInvoice(x)\n  .then(track);",
+        ),
+        ("other.js", "const dispatch = x => sendInvoice(invoice);"),
+    ];
+    for (path, _) in files {
+        repo.write(path, direct);
+    }
+    repo.commit();
+    for (path, addition) in files {
+        repo.write(path, &format!("{direct}{addition}\n"));
+    }
+    repo.git(&["add", "-A"]);
+    let packet = repo.packet("", &["--staged"]);
+    let questions = packet["questions"].as_array().unwrap();
+    assert_eq!(questions.len(), 2, "{questions:?}");
+    for (q, name) in questions.iter().zip(["private.cjs", "private.mjs"]) {
+        assert_eq!(q["rule"], "NS04");
+        assert_eq!(q["path"], name);
+        assert_eq!(q["line"], 2);
+    }
+}
+
+#[test]
 fn local_signal_is_a_question_not_an_automatic_verdict() {
     let repo = Repo::new();
     let path = "orders/page.ts";

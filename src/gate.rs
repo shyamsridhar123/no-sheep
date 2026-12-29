@@ -579,6 +579,8 @@ fn reason(blocker: &Value) -> String {
     }
 }
 
+pub mod demo;
+
 #[cfg(test)]
 mod draft_tests {
     use super::*;
