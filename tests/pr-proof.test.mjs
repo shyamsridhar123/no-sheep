@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { copyFileSync, linkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { binding, preflight } from '../scripts/pr-proof.mjs';
 
 test('the local Verus check pins the production predicate and refuses CI even with an empty marker', () => {
@@ -48,8 +50,37 @@ function fixture() {
   const current = () => Buffer.from(JSON.stringify(owner));
   const get = path => structuredClone(responses.get(path));
   const check = () => preflight(57, current, get);
-  return { owner, proposal, run, runs, jobs, review, reviews, proof, checks, current, get, check };
+  return { owner, proposal, run, runs, jobs, review, reviews, proof, checks, responses, current, get, check };
 }
+
+test('NS-515: another PR sharing the head cannot hide this PR’s newest run', async () => {
+  const f = fixture();
+  const newer = { ...f.run, id: 38, run_number: 4, display_title: 'Verify PR 570 at base ' + f.owner.base };
+  f.runs.workflow_runs.unshift(newer);
+  f.runs.total_count++;
+  assert.equal((await f.check()).status, 'matched');
+  newer.display_title = 'Verify PR 57 at base ' + 'e'.repeat(40);
+  assert.equal((await f.check()).code, 'verification');
+  newer.display_title = f.run.display_title;
+  newer.conclusion = 'failure';
+  assert.equal((await f.check()).code, 'verification');
+  newer.status = 'queued';
+  assert.equal((await f.check()).code, 'pending');
+});
+
+test('NS-515: skipped fork packaging leaves both verification jobs and overall success mandatory', async () => {
+  const f = fixture();
+  f.proposal.head.repo = { id: 100 };
+  f.jobs.jobs.push({ name: 'host-candidate', status: 'completed', conclusion: 'skipped' });
+  f.jobs.total_count++;
+  assert.equal((await preflight(57, () => null, f.get)).code, 'owner_required');
+  assert.equal((await f.check()).status, 'matched');
+  for (const target of [f.run, ...f.jobs.jobs.slice(0, 2)]) {
+    target.conclusion = 'skipped';
+    assert.equal((await f.check()).code, 'verification');
+    target.conclusion = 'success';
+  }
+});
 
 test('NS-515: require current verification, independent approval and a fresh publisher check', async () => {
   const f = fixture();
@@ -130,4 +161,57 @@ test('NS-515: workflow identity and headless refusal stay explicit', () => {
     assert.equal(JSON.parse(result.stdout).code, code);
     assert.doesNotMatch(result.stdout, /PRIVATE/);
   }
+});
+
+test('NS-515: the offline CLI refuses paginated reviews, HTTP errors and untrusted owner files privately', t => {
+  const root = mkdtempSync(join(tmpdir(), 'no-sheep pr proof-'));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 3 }));
+  const scripts = join(root, 'checkout', 'scripts');
+  mkdirSync(scripts, { recursive: true });
+  for (const name of ['entry.mjs', 'protect.mjs', 'pr-proof.mjs']) {
+    copyFileSync(new URL('../scripts/' + name, import.meta.url), join(scripts, name));
+  }
+  // Exercise the actual file and HTTP adapters. Only fetch is replaced.
+  writeFileSync(join(root, 'offline.mjs'), `
+    import { readFileSync } from 'node:fs';
+    const { replies, fault } = JSON.parse(readFileSync(0));
+    globalThis.fetch = async (url, options) => {
+      if (options.redirect !== 'error' || options.body || options.headers.authorization) throw Error('PRIVATE');
+      const path = url.replace('https://api.github.com/repos/shyamsridhar123/no-sheep/', '');
+      if (path.includes('/reviews?')) {
+        if (fault === 'offline') throw Error('PRIVATE');
+        if (fault === 'http') return Response.json(replies[path], { status: 403 });
+        if (fault === 'partial') return Response.json(replies[path], { headers: { Link: '<PRIVATE>; rel="next"' } });
+      }
+      return Response.json(replies[path]);
+    };
+  `);
+  const { current, responses } = fixture();
+  const exact = current().toString().padEnd(4096);
+  const owner = join(root, 'owner.json');
+  function run(path, fault, expected = 'unavailable') {
+    const result = spawnSync(process.execPath, ['--import', './offline.mjs', 'checkout/scripts/pr-proof.mjs', '57', path], {
+      cwd: root, encoding: 'utf8', timeout: 10_000, env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot },
+      input: JSON.stringify({ replies: Object.fromEntries(responses), fault }),
+    });
+    assert.ifError(result.error);
+    assert.equal(result.status, expected === 'matched' ? 0 : 3);
+    assert.equal(result.stderr, '');
+    assert.ok(!result.stdout.includes(root) && !/PRIVATE|c{64}|d{32}/.test(result.stdout));
+    const report = JSON.parse(result.stdout);
+    assert.equal(report.code ?? report.status, expected);
+  }
+  writeFileSync(owner, exact);
+  run(owner, undefined, 'matched');
+  for (const fault of ['partial', 'http', 'offline']) run(owner, fault);
+  const inside = join(root, 'checkout', 'state.json');
+  writeFileSync(inside, exact);
+  run(inside);
+  writeFileSync(owner, exact + ' ');
+  run(owner);
+  writeFileSync(owner, 'PRIVATE');
+  run(owner);
+  writeFileSync(owner, exact);
+  linkSync(owner, join(root, 'copy.json'));
+  run(owner);
 });

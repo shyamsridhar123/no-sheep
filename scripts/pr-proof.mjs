@@ -40,11 +40,14 @@ async function sample(pr, owner, get) {
   }
 
   const runs = await get('actions/workflows/' + workflowId + '/runs?event=pull_request&head_sha=' + head.sha + '&per_page=100');
-  // Never search backwards for an older success. A new run supersedes a green
-  // one even before its jobs have started. Reruns must cover both platforms.
+  // A head may be shared across PRs. Exclude only identifiable other PRs.
+  // A newer run with a stale base or unknown title must still block this PR.
   const verify = block('verification', 'Complete a full Verify candidate run for the current PR base and head.');
   if (!complete(runs, runs.workflow_runs) || !runs.workflow_runs.every(r => positive(r.run_number))) return verify;
-  const [run, prior] = runs.workflow_runs.toSorted((a, b) => b.run_number - a.run_number);
+  const [run, prior] = runs.workflow_runs.filter(candidate => {
+    const match = /^Verify PR ([1-9][0-9]*) at base [a-f0-9]{40}$/.exec(candidate.display_title);
+    return !match || match[1] === String(pr);
+  }).sort((a, b) => b.run_number - a.run_number);
   if (!run || run.run_number === prior?.run_number || !positive(run.id) || !positive(run.run_attempt) ||
       run.repository?.id !== repositoryId || run.workflow_id !== workflowId || run.event !== 'pull_request' ||
       run.path !== '.github/workflows/verify.yml' || run.head_sha !== head.sha ||
@@ -54,11 +57,12 @@ async function sample(pr, owner, get) {
   }
   if (!passed(run)) return { ...verify, run: run.id };
   const jobs = await get('actions/runs/' + run.id + '/jobs?filter=latest&per_page=100');
-  if (!complete(jobs, jobs.jobs) || !jobs.jobs.every(passed)) return verify;
+  // Forks skip packaging. The overall workflow and both verification jobs must pass.
+  if (!complete(jobs, jobs.jobs)) return verify;
   for (const name of ['verify', 'verify-windows']) {
     const matches = jobs.jobs.filter(job => job.name === name);
     const job = matches[0];
-    if (matches.length !== 1 || job.run_id !== run.id || job.run_attempt !== run.run_attempt ||
+    if (matches.length !== 1 || !passed(job) || job.run_id !== run.id || job.run_attempt !== run.run_attempt ||
         job.head_sha !== head.sha || !Array.isArray(job.steps)) return verify;
     const steps = job.steps.filter(step => step.name === 'Check catalog, offline drift, production site and browser behavior' +
       (name === 'verify' ? '' : ' on Windows'));
@@ -111,7 +115,9 @@ async function main([number, file, ...extra]) {
   if (file && inCI()) return block('local_only', 'Keep private state on the owner host outside CI.');
   function current() {
     if (!file) return null;
-    const rel = relative(resolve(import.meta.dirname, '..'), realpathSync.native(file));
+    // Expand Windows short names on both sides before checking containment.
+    const root = realpathSync.native(resolve(import.meta.dirname, '..'));
+    const rel = relative(root, realpathSync.native(file));
     if (!isAbsolute(rel) && !rel.startsWith('..' + sep)) throw Error();
     return read(file, 4096);
   }
