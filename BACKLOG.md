@@ -205,6 +205,7 @@ At `22c086b` the operator had to carry job identity, process status and completi
 The maintainer chose to proceed without hosted enforcement. The [ADR-004](docs/adr/004-protected-pdd-enforcement.md) owner decisions and [activation checks](CONTRIBUTING.md#ns-515) still apply before making a hosted check mandatory.
 
 - [x] [Simulation](docs/release/0.2.0-quality.md#p0-development-simulation) · Reject mismatched, delayed, withdrawn and unavailable results and accept a fresh matching job in memory.
+- [x] [Read-only preflight](CONTRIBUTING.md#ns-515) · Check both verification jobs, the assigned review and the publisher binding twice before reporting a match. Require the core regression cases in the existing verification command.
 
 **Hosted activation remains deferred.**
 

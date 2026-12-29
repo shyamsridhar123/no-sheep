@@ -1,21 +1,48 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { steps, hasEvidence } from '../scripts/build-plan.mjs';
 import RequiredChecks, { required } from './required.js';
+import { requiredProof } from './required-proof.mjs';
 
-test('the local Verus check pins the production predicate and refuses CI even with an empty marker', () => {
-  const digest = createHash('sha256').update(readFileSync('src/gate/admission.rs')).digest('hex');
-  const driver = 'scripts/verify-admission.mjs';
-  assert.ok(readFileSync(driver, 'utf8').includes("digest !== '" + digest + "'"));
-  const attempt = spawnSync(process.execPath, [driver, process.execPath], {
-    env: { ...process.env, CI: '' }, encoding: 'utf8', timeout: 10_000,
-  });
-  assert.equal(attempt.status, 1);
-  assert.match(attempt.stderr, /Local use only/);
+test('the verification command requires each proof test exactly once in its own file', t => {
+  const cwd = mkdtempSync(join(tmpdir(), 'no-sheep required-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true, maxRetries: 3 }));
+  const [, node, ...args] = steps.find(([name]) => name === 'Protected PDD (disposable fixtures)');
+  const summary = join(cwd, 'summary');
+  const env = { ...process.env, GITHUB_ACTIONS: 'true', GITHUB_STEP_SUMMARY: summary };
+  delete env.NODE_TEST_CONTEXT;
+  mkdirSync(join(cwd, 'tests'));
+  copyFileSync('tests/required-proof.mjs', join(cwd, 'tests/required-proof.mjs'));
+  const [file, name] = requiredProof[0];
+  const normal = 'test(' + JSON.stringify(name) + ', () => {});';
+  function exercise(first) {
+    writeFileSync(summary, '');
+    for (const path of args.filter(arg => arg.endsWith('.test.mjs'))) {
+      const body = requiredProof.slice(1).filter(([id]) => path === 'tests/' + id + '.test.mjs')
+        .map(([, title]) => 'test(' + JSON.stringify(title) + ', () => {});');
+      // A passing namesake elsewhere must never count.
+      if (path === 'tests/measure.test.mjs') body.push(normal);
+      if (path === 'tests/' + file + '.test.mjs') body.push(first);
+      writeFileSync(join(cwd, path), ["import test from 'node:test';", ...body].join('\n'));
+    }
+    const result = spawnSync(node, args, { cwd, env, encoding: 'utf8', timeout: 20_000 });
+    assert.ifError(result.error);
+    return { ...result, summary: readFileSync(summary, 'utf8') };
+  }
+  const ok = exercise(normal);
+  assert.equal(ok.status, 0, ok.stderr);
+  assert.match(ok.summary, /required PDD regression tests passed/);
+  for (const variant of ['', normal + normal, normal.replace('test(', 'test.skip('),
+    normal.replace('() => {}', "t => t.todo('')"), normal.replace('{}', "{ throw Error('failed') }")]) {
+    const result = exercise(variant);
+    assert.equal(result.status, 1, variant);
+    assert.equal(JSON.parse(result.stderr).test, name);
+    assert.ok(result.summary.includes(name));
+  }
 });
 
 test('a namesake cannot replace a required browser check', t => {

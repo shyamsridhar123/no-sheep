@@ -127,6 +127,8 @@ Use the owner’s retained pin and current full commit IDs. The supervisor measu
 
 [ADR-004](docs/adr/004-protected-pdd-enforcement.md) permits local validation only. This does not enable GitHub branch protection or authorize a merge or release.
 
+**Contributing to No-Sheep?** Push your branch and open a PR as usual. The existing Linux and Windows verification jobs check that the required proof regression tests actually ran. No extra command, model, account or proof upload is required. For an optional [headless status check](CONTRIBUTING.md#ns-515), run `node scripts/pr-proof.mjs PR_NUMBER` in a trusted checkout. It prints one JSON result with the next action. Only an owner-controlled check can match independent evidence.
+
 ### Try one review
 
 **Development build (0.2.0-dev):** Run `no-sheep review` in a terminal. Choose `staged` or `base`, supply a local ref for the latter, and describe what must change and what must stay the same. A blank answer cancels. This local preview never stages files or starts a reviewer. For scripts and the published CLI, use explicit arguments below.

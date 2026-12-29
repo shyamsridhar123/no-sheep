@@ -1,0 +1,43 @@
+import { appendFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+// Match the test and its source, as for the required browser checks. Node also
+// emits test:pass for skipped and TODO tests, even with an empty reason.
+export const requiredProof = [
+  ['protect', 'NS-513: match the local gate on committed v1 compatibility, surplus settings and regressions'],
+  ['protect', 'NS-513: formal results, replay and owner artifacts stay bound through confirmation'],
+  ['protect', 'NS-513: pin exact plan, harness and CLI bytes before any execution'],
+  ['protect', 'NS-513: a different commit with the same tree invalidates check and confirm at either tip'],
+  ['protect', 'NS-514: a failed newer attempt supersedes an older job even if review bytes return'],
+  ['protect', 'NS-514: mandatory review must match through the final confirmation sample'],
+  ['protect', 'NS-514: a delayed confirmation cannot overtake a newer registration on the same head'],
+  ['supervise', 'NS-514: only exact output and a clean exit can complete a phase'],
+  ['pr-proof', 'the local Verus check pins the production predicate and refuses CI even with an empty marker'],
+  ['pr-proof', 'NS-515: require current verification, independent approval and a fresh publisher check'],
+  ['pr-proof', 'NS-515: resample both tips, review, check and owner registration before reporting a match'],
+];
+
+export default async function* proofReporter(events) {
+  const results = new Map();
+  for await (const { type, data } of events) {
+    if (type !== 'test:pass' && type !== 'test:fail') continue;
+    const test = requiredProof.find(([file, name]) => name === data.name &&
+      data.file === resolve('tests', file + '.test.mjs') && data.nesting === 0);
+    if (!test) continue;
+    results.set(test, !results.has(test) && type === 'test:pass' && data.details.type === 'test' &&
+      !Object.hasOwn(data, 'skip') && !Object.hasOwn(data, 'todo'));
+  }
+  const missing = requiredProof.find(test => !results.get(test));
+  const { GITHUB_ACTIONS, GITHUB_STEP_SUMMARY } = process.env;
+  if (GITHUB_ACTIONS === 'true' && GITHUB_STEP_SUMMARY) {
+    const summary = missing ? 'Restore and pass `tests/' + missing[0] + '.test.mjs` — ' + missing[1] :
+      'All ' + requiredProof.length + ' required PDD regression tests passed. Independent PR proof remains unconfirmed.';
+    appendFileSync(GITHUB_STEP_SUMMARY, '### Proof checks\n\n' + summary + '\n');
+  }
+  if (missing) {
+    process.exitCode = 1;
+    const [file, name] = missing;
+    yield JSON.stringify({ status: 'blocked', code: 'required_proof_test', path: 'tests/' + file + '.test.mjs',
+      test: name, next: 'Restore this test and make it pass exactly once without skip or TODO.' }) + '\n';
+  }
+}

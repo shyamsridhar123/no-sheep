@@ -1,0 +1,133 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { binding, preflight } from '../scripts/pr-proof.mjs';
+
+test('the local Verus check pins the production predicate and refuses CI even with an empty marker', () => {
+  const digest = createHash('sha256').update(readFileSync('src/gate/admission.rs')).digest('hex');
+  const driver = 'scripts/verify-admission.mjs';
+  assert.ok(readFileSync(driver, 'utf8').includes("digest !== '" + digest + "'"));
+  const attempt = spawnSync(process.execPath, [driver, process.execPath], {
+    env: { ...process.env, CI: '' }, encoding: 'utf8', timeout: 10_000,
+  });
+  assert.equal(attempt.status, 1);
+  assert.match(attempt.stderr, /Local use only/);
+});
+
+const success = { status: 'completed', conclusion: 'success' };
+const step = 'Check catalog, offline drift, production site and browser behavior';
+const head = 'b'.repeat(40);
+function fixture() {
+  const owner = { pr: 57, baseRef: 'main', base: 'a'.repeat(40), head, policy: 'c'.repeat(64),
+    job: 'd'.repeat(32), publisher: 7, reviewer: 17 };
+  const repo = { id: 1498500765 };
+  const proposal = { number: 57, state: 'open', draft: false, user: { id: 5 }, body: 'PRIVATE',
+    base: { repo, ref: 'main', sha: owner.base }, head: { sha: head } };
+  const run = { ...success, id: 37, run_number: 3, run_attempt: 1, repository: repo, workflow_id: 456729570,
+    path: '.github/workflows/verify.yml', event: 'pull_request', head_sha: head,
+    display_title: 'Verify PR 57 at base ' + owner.base };
+  const runs = { total_count: 1, workflow_runs: [run] };
+  const jobs = { total_count: 2, jobs: ['verify', 'verify-windows'].map((name, i) => ({
+    ...success, name, run_id: 37, run_attempt: 1, head_sha: head,
+    steps: [{ ...success, name: step + (i ? ' on Windows' : '') }, { name: 'diagnostics', conclusion: 'skipped' }],
+  })) };
+  const review = { id: 27, user: { id: 17, type: 'User' }, state: 'APPROVED', commit_id: head };
+  const reviews = [review, { ...review, id: 28, state: 'COMMENTED' }];
+  const proof = { ...success, id: 47, name: 'No-Sheep PDD', head_sha: head, app: { id: 7 },
+    external_id: '1abcb3a68c6d79c6dd5084809fbe03e24907c1faf69399f5a9e38f0f022fa9ff' };
+  const checks = { total_count: 1, check_runs: [proof] };
+  const responses = new Map([
+    ['pulls/57', proposal],
+    ['actions/workflows/456729570/runs?event=pull_request&head_sha=' + head + '&per_page=100', runs],
+    ['actions/runs/37/jobs?filter=latest&per_page=100', jobs],
+    ['pulls/57/reviews?per_page=100', reviews],
+    ['commits/' + head + '/check-runs?check_name=No-Sheep%20PDD&filter=latest&per_page=100', checks],
+  ]);
+  const current = () => Buffer.from(JSON.stringify(owner));
+  const get = path => structuredClone(responses.get(path));
+  const check = () => preflight(57, current, get);
+  return { owner, proposal, run, runs, jobs, review, reviews, proof, checks, current, get, check };
+}
+
+test('NS-515: require current verification, independent approval and a fresh publisher check', async () => {
+  const f = fixture();
+  const matched = await f.check();
+  assert.deepEqual(matched, { status: 'matched', pr: 57, baseRef: 'main', base: f.owner.base, head,
+    run: 37, attempt: 1, review: 27, check: 47 });
+  assert.equal((await preflight(57, () => null, f.get)).code, 'owner_required');
+  for (const change of [
+    f => f.proposal.number++, f => f.proposal.base.repo.id++, f => f.proposal.draft = true,
+    f => f.proposal.base.ref = 'other', f => f.proposal.base.sha = 'e'.repeat(40),
+    f => f.proposal.head.sha = 'f'.repeat(40), f => f.owner.pr++, f => f.owner.policy = '0'.repeat(64),
+    f => f.owner.job = '1'.repeat(32), f => f.owner.publisher++, f => f.owner.reviewer++, f => f.owner.withdrawn = true,
+    f => f.proposal.user.id = 17, f => f.review.user.type = 'Bot', f => f.review.commit_id = f.owner.base,
+    f => f.reviews.splice(0), f => f.review.id++, f => f.review.state = 'DISMISSED',
+    f => f.reviews.push({ ...f.review, state: 'CHANGES_REQUESTED' }),
+    f => f.run.workflow_id++, f => f.run.display_title = 'other', f => f.run.event = 'push',
+    f => f.run.head_sha = f.owner.base, f => f.run.run_attempt++, f => f.jobs.jobs[1].run_id++,
+    f => f.jobs.jobs[0].steps.shift(), f => f.jobs.jobs[0].steps.push(f.jobs.jobs[0].steps[0]),
+    f => f.jobs.jobs[1].name = 'verify', f => f.jobs.total_count++, f => f.runs.total_count++,
+    f => f.proof.app.id = 15368, f => f.proof.name = 'evidence', f => f.proof.head_sha = f.owner.base,
+    f => f.checks.check_runs.pop(), f => f.checks.check_runs.push(f.proof), f => f.proof.external_id = 'PRIVATE',
+  ]) {
+    const changed = fixture();
+    change(changed);
+    const result = await changed.check();
+    assert.equal(result.status, 'blocked', String(change));
+    assert.ok(result.next);
+    assert.doesNotMatch(JSON.stringify(result), /PRIVATE|[a-f0-9]{32}/);
+  }
+  for (const conclusion of ['neutral', 'skipped', 'timed_out', 'cancelled', 'failure', null]) {
+    for (const target of [f.run, f.jobs.jobs[0], f.jobs.jobs[1].steps[0], f.proof]) {
+      target.conclusion = conclusion;
+      assert.equal((await f.check()).status, 'blocked', conclusion);
+      target.conclusion = 'success';
+    }
+  }
+  f.runs.workflow_runs.push({ ...f.run, run_number: 4, status: 'queued' });
+  f.runs.total_count++;
+  assert.equal((await f.check()).code, 'pending');
+});
+
+test('NS-515: resample both tips, review, check and owner registration before reporting a match', async () => {
+  for (const update of [f => f.proposal.base.sha = 'e'.repeat(40), f => f.proposal.head.sha = 'f'.repeat(40),
+    f => f.review.state = 'DISMISSED', f => f.proof.id++, f => f.owner.job = 'e'.repeat(32),
+    f => f.run.conclusion = 'cancelled']) {
+    const f = fixture();
+    const result = await preflight(57, f.current, path => {
+      const response = f.get(path);
+      if (path.startsWith('commits/')) update(f);
+      return response;
+    });
+    assert.equal(result.status, 'blocked', String(update));
+  }
+  const f = fixture();
+  const outage = await preflight(57, f.current, path => {
+    if (path.startsWith('commits/')) throw Error('PRIVATE');
+    return f.get(path);
+  });
+  assert.equal(outage.code, 'unavailable');
+  assert.doesNotMatch(JSON.stringify(outage), /PRIVATE/);
+  // Recovery belongs to the scheduler. The previous publisher result must fail for the new job.
+  f.owner.job = 'e'.repeat(32);
+  assert.equal((await f.check()).code, 'proof');
+  f.proof.external_id = binding(f.owner, f.review, f.run);
+  assert.equal((await f.check()).status, 'matched');
+});
+
+test('NS-515: workflow identity and headless refusal stay explicit', () => {
+  const workflow = readFileSync(new URL('../.github/workflows/verify.yml', import.meta.url), 'utf8');
+  assert.ok(workflow.includes("format('Verify PR {0} at base {1}', github.event.number, github.event.pull_request.base.sha)"));
+  for (const suffix of ['', ' on Windows']) assert.ok(workflow.includes('- name: ' + step + suffix + '\n'));
+  for (const [args, code, exit] of [[[], 'usage', 2], [['1e1'], 'usage', 2], [['57', 'PRIVATE'], 'local_only', 3]]) {
+    const result = spawnSync(process.execPath, ['scripts/pr-proof.mjs', ...args], {
+      env: { ...process.env, CI: '' }, encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    assert.equal(result.status, exit);
+    assert.equal(result.stderr, '');
+    assert.equal(JSON.parse(result.stdout).code, code);
+    assert.doesNotMatch(result.stdout, /PRIVATE/);
+  }
+});

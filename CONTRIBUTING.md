@@ -281,7 +281,35 @@ The runner requires the frozen base to be an ancestor of the local head. It cann
 
 **Not active.** [ADR-004](docs/adr/004-protected-pdd-enforcement.md) approves the design and local rehearsal only. The repository owner must separately authorize hosted execution and any branch settings changes. The existing advisory PR job is not a proof publisher.
 
+#### What runs on a normal PR
+
+Open or update the PR as usual. Both verification jobs run the existing disposable tests once. The [proof reporter](tests/required-proof.mjs) requires each named regression to pass once in its own test file. Missing, duplicate, failed, skipped and TODO cases fail verification. The Actions summary and a JSON diagnostic identify the first affected test. Run the usual `npm run verify` to reproduce locally. No wizard, proof template, private file or model is part of this workflow.
+
+For an optional read-only check from a trusted checkout, replace `PR_NUMBER` with the number of an open No-Sheep PR.
+
+```sh
+node scripts/pr-proof.mjs PR_NUMBER
+```
+
+The [preflight](scripts/pr-proof.mjs) emits one JSON line. Exit 2 means usage. Exit 3 means blocked, with a stable `code` and one `next` action. A pending run returns its run ID. After verification, the public call returns `owner_required` with the base, head and run identity. Stop there. Authors never supply their own approval or proof. Existing CLI flags, stdin, offline operation and exit codes are unchanged.
+
+#### Owner integration for local rehearsal
+
+Only a trusted scheduler outside CI can supply the optional second argument, a path to its current private state. Keep this file outside the proposed repository. The scheduler generates it from its live registration, never from a PR, an author submission or a completed receipt. Use one regular, singly linked UTF-8 JSON file of at most 4096 bytes with exactly these fields.
+
+| Fields | Source |
+| --- | --- |
+| `pr`, `baseRef`, `base`, `head` | Positive PR number, target branch name and full lowercase base and head commit IDs |
+| `policy`, `job` | Owner's current frozen policy pin and fresh attempt ID, respectively 64 and 32 lowercase hex digits |
+| `publisher`, `reviewer` | Numeric GitHub App and independent maintainer user IDs selected by the owner |
+
+Require the latest full `Verify candidate` PR run for this head. Its title records the original PR and base. Linux and Windows must both have run the verification step successfully on that attempt. The assigned reviewer's latest decision must approve this head. After successful independent confirmation the dedicated App would publish `No-Sheep PDD` on this head with the [binding](scripts/pr-proof.mjs) as its `external_id`. The binding includes the repository, selection, policy, job, publisher, reviewer, approval ID and verification run and attempt. Keep the inputs private. The digest alone cannot authenticate a publisher.
+
+The preflight reads public GitHub metadata without credentials, prompts, Git writes or retries. It refuses incomplete or paginated responses, redirects and errors, with a 20-second request budget. A matching first sample triggers a second read of GitHub and the private state. Only two matches and unchanged owner bytes yield exit 0 and `status: matched`. This is a sampled observation. It cannot lock a merge, establish reviewer permissions, guarantee a fresh owner file, or detect changes restored between samples. The scheduler must invalidate its state on withdrawal, interruption or outage and issue a new job on recovery. Never reuse a match. The [offline tests](tests/pr-proof.test.mjs) exercise these decisions with synthetic API replies. No publisher or automatic merge is installed.
+
 The local controller and supervisor refuse the [same CI markers as signing](scripts/entry.mjs), even when a variable is empty. A refusal stops before the controller reads owner inputs or registers an attempt. Missing markers cannot establish who controls a machine. Use the disposable [controller](tests/protect.test.mjs) and [supervisor](tests/supervise.test.mjs) tests to check this boundary. A controller upgrade requires a fresh owner freeze.
+
+#### Activation checks
 
 First identify the independent reviewer and the owner-controlled runner and publisher. Record prior settings and a rollback owner privately. After authorization, demonstrate the following on an isolated test branch, checking actual merge eligibility without merging. Keep raw evidence private.
 
