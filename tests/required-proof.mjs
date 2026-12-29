@@ -24,8 +24,20 @@ export const requiredProof = [
 export default async function* proofReporter(events) {
   const results = new Map();
   const incomplete = new Set();
+  let unsupported = false;
   for await (const { type, data } of events) {
     if (type !== 'test:pass' && type !== 'test:fail') continue;
+    const test = data.nesting === 0 && requiredProof.find(([file, name]) => name === data.name &&
+      data.file === resolve('tests', file + '.test.mjs'));
+    // An empty, unrelated file can emit a top-level file event without IDs.
+    if (data.nesting === 0 && !test) continue;
+    if (!Number.isSafeInteger(data.nesting) || data.nesting < 0 ||
+        typeof data.entryFile !== 'string' || !data.entryFile ||
+        !Number.isSafeInteger(data.testId) || data.testId <= 0 ||
+        !Number.isSafeInteger(data.parentId) || (test ? data.parentId !== 0 : data.parentId <= 0)) {
+      unsupported = true;
+      continue;
+    }
     // Descendants finish first. Test IDs are local to the entry file, even
     // when a subtest is defined in a shared helper.
     const key = id => data.entryFile + '\0' + id;
@@ -35,22 +47,25 @@ export default async function* proofReporter(events) {
       if (!passed) incomplete.add(key(data.parentId));
       continue;
     }
-    const test = requiredProof.find(([file, name]) => name === data.name &&
-      data.file === resolve('tests', file + '.test.mjs') && data.nesting === 0);
-    if (!test) continue;
-    results.set(test, !results.has(test) && passed && data.details.type === 'test');
+    results.set(test, !results.has(test) && passed && data.details?.type === 'test' && data.entryFile === data.file);
   }
   const missing = requiredProof.find(test => !results.get(test));
   const { GITHUB_ACTIONS, GITHUB_STEP_SUMMARY } = process.env;
+  let failure;
+  if (unsupported) {
+    failure = { code: 'proof_test_metadata', next: 'Use Node 24.21.0 as in CI. Test ancestry metadata is incomplete.' };
+  } else if (missing) {
+    const [file, name] = missing;
+    failure = { code: 'required_proof_test', path: 'tests/' + file + '.test.mjs',
+      test: name, next: 'Restore this test and make it pass exactly once without skip or TODO.' };
+  }
   if (GITHUB_ACTIONS === 'true' && GITHUB_STEP_SUMMARY) {
-    const summary = missing ? 'Restore and pass `tests/' + missing[0] + '.test.mjs` — ' + missing[1] :
-      'All ' + requiredProof.length + ' required PDD regression tests passed. Independent PR proof remains unconfirmed.';
+    const summary = failure?.test ? 'Restore and pass `' + failure.path + '` — ' + failure.test :
+      failure?.next ?? 'All ' + requiredProof.length + ' required PDD regression tests passed. Independent PR proof remains unconfirmed.';
     appendFileSync(GITHUB_STEP_SUMMARY, '### Proof checks\n\n' + summary + '\n');
   }
-  if (missing) {
+  if (failure) {
     process.exitCode = 1;
-    const [file, name] = missing;
-    yield JSON.stringify({ status: 'blocked', code: 'required_proof_test', path: 'tests/' + file + '.test.mjs',
-      test: name, next: 'Restore this test and make it pass exactly once without skip or TODO.' }) + '\n';
+    yield JSON.stringify({ status: 'blocked', ...failure }) + '\n';
   }
 }

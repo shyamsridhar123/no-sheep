@@ -285,6 +285,8 @@ The runner requires the frozen base to be an ancestor of the local head. It cann
 
 Open or update the PR as usual. Both verification jobs run the existing disposable tests once. The [proof reporter](tests/required-proof.mjs) requires each named regression to pass once in its own test file. Failed, skipped and TODO subtests also block their required parent. The Actions summary and a JSON diagnostic identify the first missing, duplicated or unsuccessful test. Run the usual `npm run verify` to reproduce locally. No wizard, proof template, private file or model is part of this workflow.
 
+Use Node 24.21.0 to match CI. If the test runner omits the file or parent and child identifiers needed to track subtests, verification stops with `proof_test_metadata`. The standalone CLI still needs no Node installation.
+
 For an optional read-only check from a trusted checkout, replace `PR_NUMBER` with the number of an open No-Sheep PR.
 
 ```sh

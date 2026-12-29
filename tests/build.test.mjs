@@ -19,7 +19,7 @@ test('the verification command requires each proof test exactly once in its own 
   copyFileSync('tests/required-proof.mjs', join(cwd, 'tests/required-proof.mjs'));
   const [file, name] = requiredProof[0];
   const normal = 'test(' + JSON.stringify(name) + ', () => {});';
-  function exercise(first) {
+  function exercise(first, omit) {
     writeFileSync(summary, '');
     for (const path of args.filter(arg => arg.endsWith('.test.mjs'))) {
       const body = requiredProof.slice(1).filter(([id]) => path === 'tests/' + id + '.test.mjs')
@@ -29,7 +29,7 @@ test('the verification command requires each proof test exactly once in its own 
       if (path === 'tests/' + file + '.test.mjs') body.push(first);
       writeFileSync(join(cwd, path), ["import test from 'node:test';", ...body].join('\n'));
     }
-    const result = spawnSync(node, args, { cwd, env, encoding: 'utf8', timeout: 20_000 });
+    const result = spawnSync(node, args, { cwd, env: { ...env, OMIT: omit }, encoding: 'utf8', timeout: 20_000 });
     assert.ifError(result.error);
     return { ...result, summary: readFileSync(summary, 'utf8') };
   }
@@ -45,6 +45,26 @@ test('the verification command requires each proof test exactly once in its own 
     assert.equal(result.status, 1, variant);
     assert.equal(JSON.parse(result.stderr).test, name);
     assert.ok(result.summary.includes(name));
+  }
+  // Keep the real stream, but simulate Node releases without ancestry metadata.
+  copyFileSync(join(cwd, 'tests/required-proof.mjs'), join(cwd, 'tests/original.mjs'));
+  writeFileSync(join(cwd, 'tests/required-proof.mjs'), `
+    import report from './original.mjs';
+    export default async function* filter(events) {
+      async function* legacy() {
+        for await (const event of events) {
+          if (event.type === 'test:pass' && event.data.nesting === 1) delete event.data[process.env.OMIT];
+          yield event;
+        }
+      }
+      yield* report(legacy());
+    }
+  `);
+  for (const field of ['entryFile', 'testId', 'parentId']) {
+    const result = exercise(nested, field);
+    assert.equal(result.status, 1, field);
+    assert.equal(JSON.parse(result.stderr).code, 'proof_test_metadata');
+    assert.match(result.summary, /Node 24\.21\.0/);
   }
 });
 
