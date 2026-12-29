@@ -294,6 +294,7 @@ impl<'a> Review<'a> {
         let mut plan = None;
         let mut pin = None;
         let mut proof = None;
+        let mut verification = None;
         let mut review_packet = false;
         let value = |s: &'a OsString| {
             s.to_str()
@@ -307,6 +308,9 @@ impl<'a> Review<'a> {
                 "--plan" if gated && plan.is_none() => plan = Some(Path::new(value(args.next()?)?)),
                 "--pin" if gated && pin.is_none() => pin = Some(value(args.next()?)?),
                 "--review-packet" if gated && !review_packet => review_packet = true,
+                "--verification" if gated && verification.is_none() => {
+                    verification = Some(Path::new(value(args.next()?)?))
+                }
                 "--proof" if gated && proof.is_none() => {
                     proof = Some(Path::new(value(args.next()?)?))
                 }
@@ -344,6 +348,7 @@ impl<'a> Review<'a> {
                 plan: plan?,
                 pin: pin?,
                 proof,
+                verification,
                 review_packet,
             })
         } else {

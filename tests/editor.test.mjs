@@ -316,6 +316,64 @@ function editor(t, f, reviewAdapter) {
   return { host, vscode, commands, contexts, providers, run, nodes, open, remove };
 }
 
+test('proof plan view separates measurements from formal outcomes and refuses stale selection', async t => {
+  const f = fixture(t), ui = editor(t, f);
+  f.git('reset', '--quiet', 'HEAD', '--', f.path);
+  const plan = join(f.cwd, '.git', 'plan.json');
+  writeFileSync(plan, JSON.stringify({ version: 1, intent, precedent: f.path,
+    files: [{ path: f.path, why: 'Display order' }],
+    checks: [{ id: 'total', before: '3.5', expected: '3.50' }, { id: 'writes', before: '0', expected: '0' }],
+    policy: { level: 4, obligations: [{ id: 'history', claim: 'No writes', contractSha256: 'a'.repeat(64) }] },
+  }));
+  const pin = execFileSync(cli, ['plan', plan], { cwd: f.cwd, env: f.env, encoding: 'utf8' }).trim();
+  f.git('add', '--', f.path);
+  const before = f.state();
+  ui.host.choices = [2];
+  ui.host.inputs = [pin];
+  ui.host.dialogs.push([{ scheme: 'file', fsPath: plan }]);
+  await ui.run('noSheep.review');
+  assert.deepEqual(ui.host.errors, []);
+  assert.match(ui.host.view.message, /PDD L4 · blocked · measurements missing · formal report unproven/);
+  assert.ok(ui.nodes().some(n => n.label === 'history · unproven'));
+  await ui.open(ui.nodes()[0]);
+  const request = JSON.parse(ui.host.opened.at(-1).document.text);
+  assert.equal(request.planId, pin);
+  const reviewFile = join(f.cwd, '.git', 'review.json');
+  const gate = { pin, files: [plan, reviewFile] };
+  function decide(reviewedScope) {
+    writeFileSync(reviewFile, JSON.stringify({ version: 1, outcome: 'no_findings',
+      evidenceId: request.evidenceId, reviewedScope }));
+  }
+  decide('First scope');
+  const first = await adapter.readReview({ ...f.selection, gate });
+  await adapter.assertCurrent(first);
+  decide('Different scope, same outcome');
+  const next = await adapter.readReview({ ...f.selection, gate });
+  assert.equal(next.report.reviewStatus, first.report.reviewStatus);
+  assert.notEqual(next.report.reviewId, first.report.reviewId);
+  await assert.rejects(adapter.assertCurrent(first), /changed/);
+  const proofFile = join(f.cwd, '.git', 'proof.json');
+  const measured = { ...f.selection, gate: { pin, files: [plan, proofFile] } };
+  function observe(after) {
+    writeFileSync(proofFile, JSON.stringify({ version: 1, planId: pin, evidenceId: request.evidenceId,
+      observations: [{ id: 'writes', before: '0', after }], reductions: [] }));
+  }
+  observe('1');
+  const one = await adapter.readReview(measured);
+  await adapter.assertCurrent(one);
+  observe('2');
+  const two = await adapter.readReview(measured);
+  assert.deepEqual(two.report.blockers, one.report.blockers);
+  assert.notEqual(two.report.measurementId, one.report.measurementId);
+  await assert.rejects(adapter.assertCurrent(one), /changed/);
+  assert.deepEqual(f.state(), before);
+  f.git('reset', '--quiet', 'HEAD', '--', f.path);
+  await ui.open(ui.nodes()[0]);
+  assert.equal(ui.nodes().length, 0);
+  assert.equal(ui.host.tabs.length, 0);
+  assert.match(ui.host.errors.at(-1), /changed/);
+});
+
 test('NS-715 eligibility uses the selected CLI without changing the review packet', async t => {
   const f = fixture(t);
   const packet = { files: ['bill.mjs', 'bill.cjs', 'a.ts', 'b.js', 'notes.md'] };

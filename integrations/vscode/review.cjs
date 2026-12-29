@@ -1,5 +1,5 @@
 const { execFile } = require('node:child_process');
-const { isAbsolute } = require('node:path');
+const { basename, isAbsolute } = require('node:path');
 const { isDeepStrictEqual, promisify } = require('node:util');
 
 const execute = promisify(execFile);
@@ -22,9 +22,13 @@ async function run(command, args, cwd, signal) {
       env: { ...process.env, GIT_NO_REPLACE_OBJECTS: '1', GIT_NO_LAZY_FETCH: '1',
         GIT_ALLOW_PROTOCOL: '', GIT_OPTIONAL_LOCKS: '0', GIT_TERMINAL_PROMPT: '0' },
     });
-    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(stdout);
+    const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(stdout);
+    return args[0] === 'gate' ? { text, status: 'satisfied' } : text;
   } catch (error) {
     if (signal?.aborted) throw Error('Review cancelled.');
+    if (args[0] === 'gate' && error.code === 3 && !error.killed && !error.signal && !error.stderr?.length) {
+      return { text: new TextDecoder('utf-8', { fatal: true }).decode(error.stdout), status: 'blocked' };
+    }
     // Only the optional suffix query may fall back on a legacy usage exit.
     if (error.code === 2 && args[0] === 'review' && args[1] === '--local-extensions') return null;
     if (error.code === 'ENOENT') throw Error('CLI or Git unavailable. Select a working local executable and start a new review.');
@@ -68,17 +72,56 @@ function flags(selection) {
   if (!native(selection.cli) || !native(selection.git) || !isAbsolute(selection.cwd)) {
     throw Error('Select absolute paths to the native CLI and Git executables, and a local Git folder.');
   }
-  const args = ['review'];
+  const args = [selection.gate ? 'gate' : 'review'];
   if (selection.scope === 'staged') args.push('--staged');
   else if (selection.scope === 'base' && typeof selection.base === 'string' && selection.base.trim()) args.push('--base', selection.base);
   else throw Error('Choose an explicit staged or local base selection.');
   // Match Rust's White_Space definition; JavaScript trim also removes BOM but misses NEL.
-  if (selection.intent && /\P{White_Space}/u.test(selection.intent)) args.push('--intent', selection.intent);
+  if (!selection.gate && selection.intent && /\P{White_Space}/u.test(selection.intent)) args.push('--intent', selection.intent);
   args.push('--json');
   return args;
 }
 
+async function readGate(selection, signal) {
+  const args = flags(selection);
+  const { pin, files } = selection.gate;
+  if (!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(pin)) throw Error('Supply the original plan pin.');
+  const options = new Map([['plan.json','--plan'], ['proof.json','--proof'],
+    ['review.json','--result'], ['verification.json','--verification']]);
+  for (const path of files) {
+    const name = basename(path);
+    if (!isAbsolute(path) || !options.has(name)) throw Error('Unexpected or duplicate gate file.');
+    args.push(options.get(name), path);
+    options.delete(name);
+  }
+  if (options.has('plan.json')) throw Error('Select plan.json and any matching evidence files together.');
+  const { text, status } = await run(selection.cli, [...args, '--pin', pin], selection.cwd, signal);
+  const report = JSON.parse(text);
+  const bound = (file, id) => options.has(file) ? id === null :
+    typeof id === 'string' && id.length === pin.length && /^[a-f0-9]+$/.test(id);
+  if (report?.version !== 1 || report.planId !== pin || report.scope !== selection.scope ||
+      !bound('proof.json', report.measurementId) || !bound('review.json', report.reviewId) ||
+      !bound('verification.json', report.policy?.recordId) ||
+      !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(report.evidenceId) ||
+      report.status !== status || !Array.isArray(report.blockers) ||
+      (status === 'blocked') !== Boolean(report.blockers.length) ||
+      !report.blockers.every(item => typeof item?.code === 'string') ||
+      ![1,2,3,4].includes(report.policy?.level) || !Array.isArray(report.policy.obligations) ||
+      (report.policy.level === 4) !== Boolean(report.policy.obligations.length) ||
+      !report.policy.obligations.every(o => typeof o?.id === 'string' &&
+        ['proved','refuted','unproven'].includes(o.reported) &&
+        (status !== 'satisfied' || o.reported === 'proved')) ||
+      !['not_required','proved','refuted','unproven'].includes(report.policy.reported) ||
+      !['missing','passed','failed'].includes(report.measurements) ||
+      (status === 'satisfied' && (report.measurements !== 'passed' ||
+        report.policy.reported !== (report.policy.level === 4 ? 'proved' : 'not_required')))) {
+    throw Error('Inconsistent gate report. Use the development CLI and check the selection.');
+  }
+  return { selection, report };
+}
+
 async function readReview(selection, signal) {
+  if (selection.gate) return readGate(selection, signal);
   const args = flags(selection);
   const invoke = async extra => parse(await run(selection.cli, [...args, ...extra], selection.cwd, signal));
   const packet = await invoke([]);

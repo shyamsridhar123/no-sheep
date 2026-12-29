@@ -42,6 +42,21 @@ export function read(file, limit = 1024 * 1024, optional = false) {
   return bytes;
 }
 
+// Only owner files named by content, never a path or command supplied by a result.
+// These bytes are opaque. Authenticity and independent replay are owner duties.
+function artifact(owner, id) {
+  requireThat(typeof id === 'string' && /^[a-f0-9]{64}$/.test(id), 'invalid_artifact');
+  const bytes = read(join(owner, 'proof-' + id));
+  requireThat(bytes.length > 0 && hash(bytes) === id, 'changed_artifact');
+}
+
+function contracts(owner, plan) {
+  const policy = JSON.parse(utf8.decode(plan)).policy;
+  if (policy?.level !== 4) return;
+  requireThat(Array.isArray(policy.obligations) && policy.obligations.length <= 16, 'invalid_plan');
+  for (const row of policy.obligations) artifact(owner, row.contractSha256);
+}
+
 // Retain the original policy pin separately. Hash the whole installed controller,
 // not just the harness or the catalog embedded in the CLI. Never load a branch copy.
 function inputs(repo, owner) {
@@ -65,7 +80,7 @@ export function blocked(code, location = {}, route = 'owner') {
   return { status: 'blocked', route, blockers: [{ code, ...location }] };
 }
 
-const requests = ['missing_proof', 'missing_review', 'unresolved_questions'];
+const requests = ['missing_proof', 'missing_review', 'unresolved_questions', 'formal_unproven', 'formal_refuted'];
 
 // Owner refusals such as a timeout or unreadable input aren't gate obligations.
 export function isObligation({ route, blockers: [item] }) {
@@ -79,8 +94,15 @@ function feedback({ blockers, files, probes }, plan, review) {
   const actionable = b => ['out_of_scope', 'unmet_check', 'regression', 'unjustified'].includes(b.code) ||
     (b.code === 'open_review' && b.outcome === 'findings');
   // The gate withholds probes and review packets until the author fixes scope.
-  const b = blockers.find(item => !requests.includes(item.code) && !actionable(item)) ?? blockers[0];
+  const b = blockers.find(item => !requests.includes(item.code) && !actionable(item)) ??
+    blockers.find(item => !['missing_proof', 'formal_unproven'].includes(item.code)) ??
+    blockers.find(item => item.code === 'formal_unproven') ?? blockers[0];
   const location = {};
+  if (b.obligation !== undefined) {
+    const index = JSON.parse(plan).policy.obligations.findIndex(o => o.id === b.obligation);
+    requireThat(index >= 0 && index < 16, 'invalid_obligation');
+    location.obligation = index;
+  }
   if (b.check !== undefined) location.check = JSON.parse(plan).checks.findIndex(c => c.id === b.check);
   if (b.probe !== undefined) location.probe = b.probe;
   const task = b.code === 'unresolved_questions' ? probes.find(t => t.kind === 'alternative') : probes[b.probe];
@@ -137,7 +159,7 @@ async function measure(view, paths, bundle, planId, review) {
 
 // Freeze and measurement use the same isolated Git view. Launch the exact bytes
 // inspected above, never executables or configuration from the proposed checkout.
-async function evaluate(repo, policy, head, bundle, review) {
+async function evaluate(repo, policy, head, bundle, review, verification) {
   const { selection } = await import('./protected-git.mjs');
   const view = selection(repo, policy.baseRef, policy.base, head, remaining());
   try {
@@ -153,6 +175,10 @@ async function evaluate(repo, policy, head, bundle, review) {
       return { bytes: JSON.stringify({ ...policy, base: view.base, planId }) + '\n', verify: view.verify };
     }
     const paths = { cli, plan };
+    if (verification) {
+      paths.verification = join(view.cwd, 'verification.json');
+      writeFileSync(paths.verification, verification, create);
+    }
     if (review) {
       paths.result = join(view.cwd, 'review.json');
       writeFileSync(paths.result, review, create);
@@ -174,12 +200,25 @@ export function installation(dir, store) {
   function unchanged() {
     requireThat(realpathSync.native(dir) === repo && realpathSync.native(store) === owner &&
       digest(inputs(repo, owner).identity) === identity, 'changed_input');
+    contracts(owner, bundle.plan);
   }
   return { repo, owner, bundle, unchanged };
 }
 
 const policyFor = (repo, bundle, baseRef) => ({ version: 1, repository: hash(repo), ...bundle.identity, baseRef });
 const readReview = owner => read(join(owner, 'review.json'), 1024 * 1024, true);
+function readVerification(owner) {
+  const record = read(join(owner, 'verification.json'), 1024 * 1024, true);
+  if (record) {
+    const { results } = JSON.parse(utf8.decode(record));
+    requireThat(Array.isArray(results) && results.length <= 16, 'invalid_verification');
+    for (const row of results) {
+      if (row.status === 'proved' || row.status === 'refuted') artifact(owner, row.artifactSha256);
+      if (row.status === 'proved') artifact(owner, row.replaySha256);
+    }
+  }
+  return record;
+}
 
 // One private owner directory is one decision stream. Order by registration,
 // not by when measurements finish. Older receipts stay private for audit only.
@@ -203,8 +242,8 @@ export function frozenInputs({ repo, owner, bundle }, pin, base) {
   return frozen;
 }
 
-function jobBinding(job, pin, base, head, review) {
-  return digest([job, pin, base, head, review && hash(review)]);
+function jobBinding(job, pin, base, head, review, verification) {
+  return digest([job, pin, base, head, review && hash(review), verification && hash(verification)]);
 }
 
 // The policy pin covers the original installation, not the current files. Sample
@@ -213,7 +252,7 @@ export function verifyAttempt({ owner, unchanged }, { job, pin, base, head, bind
   function checkInputs() {
     unchanged();
     requireThat(hash(read(join(owner, 'policy.json'))) === pin &&
-      jobBinding(job, pin, base, head, readReview(owner)) === binding, 'changed_input');
+      jobBinding(job, pin, base, head, readReview(owner), readVerification(owner)) === binding, 'changed_input');
   }
   checkInputs();
   verifyTips();
@@ -262,9 +301,12 @@ async function main([op, dir, store, refOrPin, base, head, job, ...extra]) {
     renameSync(next, join(owner, 'active-attempt'));
   }
 
-  // Even an unreadable decision must supersede a previous successful attempt.
+  // Check external evidence only after registration. A failed newer attempt
+  // supersedes the old receipt even if missing bytes are restored later.
+  contracts(owner, bundle.plan);
   const review = readReview(owner);
-  const binding = jobBinding(job, refOrPin, base, head, review);
+  const verification = readVerification(owner);
+  const binding = jobBinding(job, refOrPin, base, head, review, verification);
   let previous;
   if (op === 'confirm') {
     previous = read(completed, receiptSize, true);
@@ -273,7 +315,7 @@ async function main([op, dir, store, refOrPin, base, head, job, ...extra]) {
     requireCurrent(owner, refOrPin, job);
   }
 
-  const result = await evaluate(repo, frozen, head, bundle, review);
+  const result = await evaluate(repo, frozen, head, bundle, review, verification);
   function verify(receipt) {
     verifyAttempt(installed, { job, pin: refOrPin, base, head, binding, receipt }, result.verify);
     remaining();

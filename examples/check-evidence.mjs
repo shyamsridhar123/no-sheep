@@ -1,7 +1,7 @@
 // Run from the target repository. Only the owner supplies the CLI, plan, pin and records.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { lstatSync, mkdirSync, readFileSync, realpathSync } from 'node:fs';
+import { lstatSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { outside, scratch, trustedGit } from '../scripts/protected-git.mjs';
 import { prove } from './pdd.mjs';
@@ -44,14 +44,31 @@ function measurements(records, pin) {
   };
 }
 
+// Both CLI invocations must read the same reply and verifier record, even with
+// an older CLI that only returns a reviewer outcome. Recheck before publishing.
+function handoff(path) {
+  const stat = lstatSync(path);
+  if (!stat.isFile() || stat.size > 1024 * 1024) throw Error('Expected a regular handoff file up to 1 MiB');
+  const bytes = readFileSync(path);
+  if (bytes.length !== stat.size) throw Error('Changed handoff');
+  return bytes;
+}
+
 try {
   const args = process.argv.slice(2);
   const mode = ['--plan', '--preview'].includes(args[0]) ? args.shift() : 'check';
   const [cli, plan, pin, records] = args;
   const count = { '--plan': 2, '--preview': 3, check: 4 };
-  if (args.length !== count[mode] || !isAbsolute(cli) || args.some(arg => !arg)) {
-    throw Error('Usage: node check-evidence.mjs ABSOLUTE_CLI PLAN PIN RECORDS | --plan ABSOLUTE_CLI PLAN | --preview ABSOLUTE_CLI PLAN PIN');
+  const usage = 'Usage: node check-evidence.mjs ABSOLUTE_CLI PLAN PIN RECORDS [--result FILE] [--verification FILE] | --plan ABSOLUTE_CLI PLAN | --preview ABSOLUTE_CLI PLAN PIN';
+  const extra = {};
+  if (mode === 'check') {
+    for (let i = count.check; i < args.length; i += 2) {
+      const key = args[i] === '--result' ? 'result' : args[i] === '--verification' ? 'verification' : null;
+      if (!key || Object.hasOwn(extra, key) || !args[i + 1] || args[i + 1].startsWith('--')) throw Error(usage);
+      extra[key] = resolve(args[i + 1]);
+    }
   }
+  if (args.length !== count[mode] + 2 * Object.keys(extra).length || !isAbsolute(cli) || args.some(arg => !arg)) throw Error(usage);
   const repo = realpathSync.native(process.cwd());
   const metadata = lstatSync(join(repo, '.git'), { throwIfNoEntry: false });
   if (!metadata?.isDirectory() && !metadata?.isFile()) throw Error('Expected the repository root');
@@ -74,8 +91,18 @@ try {
     // Windows may search the parent's current directory even with an explicit child cwd.
     process.chdir(cwd);
     if (measure) {
+      const frozen = Object.entries(extra).map(([key, path]) => {
+        const bytes = handoff(path);
+        options[key] = join(work.root, key + '.json');
+        writeFileSync(options[key], bytes, { flag: 'wx', mode: 0o600 });
+        return { path, bytes };
+      });
       const report = await prove(options, measure);
-      console.log(JSON.stringify({ status: report.status, evidenceId: report.evidenceId, blockers: report.blockers }));
+      for (const { path, bytes } of frozen) {
+        if (!handoff(path).equals(bytes)) throw Error('Changed handoff');
+      }
+      console.log(JSON.stringify({ status: report.status, evidenceId: report.evidenceId, blockers: report.blockers,
+        measurements: report.measurements, level: report.policy?.level, reported: report.policy?.reported }));
       if (report.status !== 'satisfied') process.exitCode = 3;
     } else {
       const command = mode === '--plan' ? ['plan', options.plan]

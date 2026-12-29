@@ -56,6 +56,12 @@ code --new-window --disable-extensions --extensionDevelopmentPath /path/to/No-Sh
 
 **No changes selected** is an empty comparison. Check `git status --short` and stage the intended edits or switch to the correct base. **Ask**, **Keep**, **No findings** and **Findings** are structurally validated reviewer responses. None grants approval.
 
+## Inspect a proof plan
+
+With the development CLI, run **No-Sheep: Review Change Locally** and choose **Check a staged proof plan** or **Check a committed proof plan against a local base**. Enter the original owner-held plan pin. Select `plan.json` and any matching `proof.json` (measurements), `review.json` (reviewer decision) and `verification.json` (formal results) together. Use trusted local files with those exact names. The extension passes only the files you select to the CLI.
+
+The tree separates measurements, reported formal results and blockers. Open **Proof report and smaller variants** for the full local JSON snapshot. Opening a row reruns the gate and checks the plan pin, selection and identities of all supplied files. Replacing measurements, a reviewer reply or a verification record invalidates the snapshot even if the verdict stays the same. A missing L4 result stays unproven. The editor does not run a verifier, authenticate a reviewer or publish a check.
+
 ## Freshness and failure
 
 Each navigation reruns the same local selection and any result validation. Source navigation checks again after reading the Git snapshot. A changed index, HEAD, base, intent, instruction identity or reviewer reply invalidates the view. Start a new review. Unstaged edits and unsaved buffers do not change a staged selection; the source tab deliberately shows the selected bytes.

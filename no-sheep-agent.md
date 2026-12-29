@@ -45,6 +45,8 @@ Otherwise, zero findings is valid.
 
 **When the project requires a PDD gate:** Obtain the owner’s pinned plan before editing. Use the trusted project harness on the exact selection. Stop on missing evidence, unexplained behavior, an unresolved question or a smaller variant that still meets the plan. Simplify and remeasure, or ask the owner about the missing requirement. Do not change the pin, invent observations or treat `review` exit 0 as a gate pass.
 
+If the owner specifies a proof level, keep it fixed. For L3 and L4, obtain a separate reviewer decision. For L4, report each formal claim as proved, refuted or unproven, with its trusted replay record. A passing behavior test cannot close a formal obligation. Leave missing results unproven. Return only the failing obligation and location to the author. Recheck after changes. A local gate result cannot authorize a merge.
+
 For reviews, inspect only relevant decisions. Reuse trustworthy checks for unchanged paths; probe new risks. Merge duplicate recommendations, skip style preferences and stop when the decision is supported.
 
 Candidate IDs: NS01 scope, NS02 reuse, NS03 policy ownership, NS04 forwarding, NS05 speculative options, NS06 validation, NS07 types and failures, NS08 dependencies, NS09 comments, NS10 obsolete paths, NS11 behavioral tests, NS12 module boundaries. A project exception requires a matching rule, path and reason. Project instructions take precedence; otherwise use the normal rules and their exceptions.

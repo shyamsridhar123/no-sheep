@@ -83,6 +83,10 @@ The archive is a local build, not a published release. Verify its origin before 
 
 ### Enforce a PDD plan locally
 
+**Development CLI · 0.2.0-dev.** The requirement owner can now [pin a proof policy](CONTRIBUTING.md#proof-policy) in the plan. L1 limits scope to documentation, L2 checks behavior, L3 also requires a reviewer decision and L4 requires a formal result with replay evidence for every named claim. All levels check the baseline, candidate and generated smaller variants. Existing plans default to L2 and retain any required review.
+
+Use `--verification FILE` for an owner-supplied L4 record. The CLI reports measurements and formal results separately. It checks the supplied data. The [local protected runner](CONTRIBUTING.md#protected-pdd) also checks the referenced file contents. Neither establishes who supplied the evidence. Hosted enforcement remains off.
+
 **Would the smaller change still work?** A Proof-Driven Development (PDD) plan states what must change and what must stay the same. Both CLI versions support `no-sheep plan <plan.json>` and `no-sheep gate`. The gate checks measurements supplied by a trusted harness. To try the [working example](tests/workflow.test.mjs) in this checkout with Node 24 after `cargo build --locked --release`, run
 
 ```sh

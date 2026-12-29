@@ -846,6 +846,10 @@ This queue follows the [December 22 checkpoint](#p0-checkpoint). The earlier cou
 
 - [x] Build an [unsigned VSIX](integrations/vscode/README.md) from committed files, verify the allowed package contents and use an isolated profile for installation and removal. Keep the CLI separate. No publication or new hosted integration.
 
+### Proof policy follow-up
+
+The development [gate policy](CONTRIBUTING.md#proof-policy) adds owner-selected levels, matching review and formal records, private artifact checks through confirmation, and local editor inspection. The [Verus check](scripts/verify-admission.mjs) covers only the new admission predicate. Its seven altered copies are separate from the seven NS-516 controls. This work does not close [NS-515](#ns-515), the [production evaluator proof](#ns-702) or either [real recommendation comparison](#ns-703).
+
 ## Scope
 
 The [PDD Kit review](pdd-kit-review.md) informs the prevention brief. [Antithesis](antithesis-review.md) and the [deterministic testing comparison](hydo-openthesis-comparison.md) are background reading. Revisit them only if a real simplification case requires reproducing a specific behavior. Runtime infrastructure and aggregate slop scores are outside the release plan.

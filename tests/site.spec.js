@@ -131,6 +131,11 @@ for (const width of [320, 1280]) {
       await main.getByRole('link',{name:'Review without the extension'}).click();
       await expect(main).toContainText('--preview-reviewer codex');
       await expect(main).toContainText('Stop here to keep it local.');
+      await page.goto('./pdd/');
+      await expect(main).toContainText('--verification FILE');
+      await main.getByRole('link',{name:'VS Code proof view'}).click();
+      await expect(page.locator(':target')).toHaveText('Inspect a proof plan');
+      await expect(main).toContainText('Check a staged proof plan');
     });
 
     test(`deep link, exact brief and portable files ${width}`, async ({page}, testInfo)=>{

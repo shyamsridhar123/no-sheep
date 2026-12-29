@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import {
   appendFileSync, copyFileSync, cpSync, existsSync, linkSync, mkdirSync, mkdtempSync,
   readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync,
@@ -28,7 +28,7 @@ function measure(files) {
   return { modern: read({ version: 2, caption: 'PRIVATE Recent' }), legacy: read({ version: 1, label: 'AB' }) };
 }
 
-function baseline(t, { field = 'label', requireReview } = {}) {
+function baseline(t, { field = 'label', requireReview, policy } = {}) {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), 'no-sheep protect-')));
   t.after(() => {
     assert.equal(realpathSync(dir), dir);
@@ -55,7 +55,7 @@ function baseline(t, { field = 'label', requireReview } = {}) {
   copyFileSync(cliSource, cli);
   writeFileSync(harness, `export ${measure}\n`);
   writeFileSync(plan, JSON.stringify({
-    version: 1, intent: 'PRIVATE: read v2 captions without dropping v1 labels.', requireReview,
+    version: 1, intent: 'PRIVATE: read v2 captions without dropping v1 labels.', requireReview, policy: policy?.(owner),
     precedent: 'labels.json', files: [{ path: 'labels.json', why: 'PRIVATE field mapping' }],
     checks: [
       { id: 'modern', before: '', expected: 'PRIVATE Recent' },
@@ -92,7 +92,7 @@ function baseline(t, { field = 'label', requireReview } = {}) {
     assert.deepEqual(summary, { status: 'blocked', route });
     assert.ok(Array.isArray(blockers) && blockers.length === 1);
     assert.ok(typeof blockers[0].code === 'string' && blockers[0].code);
-    assert.ok(Object.keys(blockers[0]).every(k => ['code', 'check', 'probe', 'path', 'line', 'side'].includes(k)),
+    assert.ok(Object.keys(blockers[0]).every(k => ['code', 'check', 'obligation', 'probe', 'path', 'line', 'side'].includes(k)),
       'expected only the obligation and location');
     return blockers[0];
   }
@@ -130,6 +130,52 @@ function fixture(t, options) {
   }
   return { ...f, pin, local, commit, job, supervise, completions };
 }
+
+test('NS-513: formal results, replay and owner artifacts stay bound through confirmation', async t => {
+  const store = (owner, data) => {
+    const hash = createHash('sha256').update(data).digest('hex');
+    writeFileSync(join(owner, 'proof-' + hash), data);
+    return hash;
+  };
+  const { owner, job, local, supervise } = fixture(t, { policy: dir => ({ level: 4, obligations: [
+    { id: 'reader', claim: 'PRIVATE legacy labels', contractSha256: store(dir, 'PRIVATE contract') },
+    { id: 'PRIVATE-alt', claim: 'PRIVATE other claim', contractSha256: store(dir, 'PRIVATE other contract') },
+  ] }) });
+  const { planId, evidenceId } = await local();
+  assert.equal(job().check('owner').code, 'missing_review');
+  writeFileSync(join(owner, 'review.json'), JSON.stringify({ version: 1, evidenceId, outcome: 'no_findings',
+    reviewedScope: 'PRIVATE both readers' }));
+  assert.deepEqual(supervise('owner'), { code: 'formal_unproven', obligation: 0 });
+  const artifactSha256 = store(owner, 'PRIVATE synthetic result');
+  const replaySha256 = store(owner, 'PRIVATE synthetic replay');
+  const verification = join(owner, 'verification.json');
+  writeFileSync(verification, JSON.stringify({ version: 1, planId, evidenceId,
+    results: [{ id: 'PRIVATE-alt', status: 'refuted', artifactSha256 }] }));
+  assert.deepEqual(supervise('owner'), { code: 'formal_refuted', obligation: 1 });
+  writeFileSync(verification, JSON.stringify({ version: 1, planId, evidenceId,
+    results: ['reader','PRIVATE-alt'].map(id => ({ id, status: 'proved', artifactSha256, replaySha256 })) }));
+  const contract = join(owner, 'proof-' + store(owner, 'PRIVATE contract'));
+  for (const phase of ['check','supervise']) {
+    const earlier = job();
+    earlier.check();
+    if (phase === 'check') rmSync(contract);
+    else appendFileSync(contract, 'changed');
+    if (phase === 'check') assert.equal(job().check('owner').code, 'invalid_input');
+    else assert.equal(supervise('owner').code, 'changed_artifact');
+    store(owner, 'PRIVATE contract');
+    assert.equal(earlier.confirm('owner').code, 'superseded_job');
+  }
+  const current = job();
+  current.check();
+  current.confirm();
+  appendFileSync(join(owner, 'proof-' + replaySha256), 'edited');
+  assert.equal(current.confirm('owner').code, 'changed_artifact');
+  store(owner, 'PRIVATE synthetic replay');
+  appendFileSync(verification, '\n');
+  assert.equal(current.confirm('owner').code, 'stale_job');
+  rmSync(verification);
+  assert.equal(current.confirm('owner').code, 'stale_job');
+});
 
 test('NS-513: match the local gate on committed v1 compatibility, surplus settings and regressions', async t => {
   const { repo, write, git, local, commit, job } = fixture(t);

@@ -1,6 +1,7 @@
 // Optional adapter for a trusted test process, not code to load from a proposed change.
 // No-Sheep selects the blobs and decides the gate. Only the caller knows how to measure them.
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, readlinkSync, statSync } from 'node:fs';
 import { delimiter, isAbsolute, join, parse, resolve } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
@@ -295,7 +296,7 @@ function keyOmissions(text, wanted) {
 }
 
 export async function prove({
-  cli = 'no-sheep', cwd, env = process.env, plan, pin, scope, result, timeoutMs, onRequest, onProof, reviewPacket,
+  cli = 'no-sheep', cwd, env = process.env, plan, pin, scope, result, verification, timeoutMs, onRequest, onProof, reviewPacket,
 }, measure, alternative) {
   const timed = timeoutMs !== undefined;
   if (timed && (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 2 ** 31 - 1)) {
@@ -337,6 +338,8 @@ export async function prove({
 
   const args = ['gate', ...scope, '--plan', plan, '--pin', pin, '--json'];
   if (result !== undefined) args.push('--result', result);
+  if (verification !== undefined) args.push('--verification', verification);
+  const formal = item => item.code === 'formal_unproven' || item.code === 'formal_refuted';
   const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
   async function gate(input, request) {
     const extra = input ? ['--proof', '-'] : reviewPacket === true && result === undefined ? ['--review-packet'] : [];
@@ -352,8 +355,23 @@ export async function prove({
         (request ? blockers.some(b => b.code === 'missing_proof') : run.status !== 3)) {
       throw Error('Unexpected gate response');
     }
-    // Only status and blockers may change when the CLI receives the observations.
-    if (request && !isDeepStrictEqual(report, { ...request, status, blockers })) {
+    // An older CLI has no measurement summary. All selection and formal fields stay fixed.
+    const summary = {};
+    if (request && Object.hasOwn(request, 'measurements')) {
+      const expected = blockers.some(item => !formal(item)) ? 'failed' : 'passed';
+      if (request.measurements !== 'missing' || report.measurements !== expected ||
+          !isDeepStrictEqual(request.blockers.filter(formal), blockers.filter(formal))) {
+        throw Error('Inconsistent PDD measurements');
+      }
+      summary.measurements = report.measurements;
+    }
+    if (request && Object.hasOwn(request, 'measurementId')) {
+      if (request.measurementId !== null) throw Error('Unexpected measurements before submission');
+      // As in pr-evidence, the selected repository determines the Git object format.
+      summary.measurementId = createHash(pin.length === 40 ? 'sha1' : 'sha256')
+        .update('blob ' + Buffer.byteLength(input) + '\0').update(input).digest('hex');
+    }
+    if (request && !isDeepStrictEqual(report, { ...request, status, blockers, ...summary })) {
       throw Error('PDD gate selection changed');
     }
     remaining();
@@ -373,7 +391,13 @@ export async function prove({
   for (const { before, after } of blobs) {
     if (before === after || ![before, after].every(id => id === null || oid(id))) throw Error('Invalid blob ID');
   }
-  const ready = isDeepStrictEqual(request.blockers, [{ code: 'missing_proof' }]);
+  // A failed or outstanding formal obligation must not hide a measured regression.
+  // Keep the original blocker list intact for comparison and the caller's report.
+  const ready = isDeepStrictEqual(request.blockers.filter(item => !formal(item)), [{ code: 'missing_proof' }]);
+  if (ready && request.blockers.some(formal) &&
+      (request.policy?.level !== 4 || request.measurements !== 'missing' || result === undefined)) {
+    throw Error('Unexpected formal gate response');
+  }
   const reviewOK = result === undefined ? reviewStatus === 'pending_review' : ['keep', 'no_findings'].includes(reviewStatus);
   if (ready && (!files.length || !reviewOK || (reviewStatus !== 'keep' && probes.some(p => p.kind === 'alternative')))) {
     throw Error('Unexpected gate response');

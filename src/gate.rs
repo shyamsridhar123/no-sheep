@@ -19,6 +19,9 @@ use std::{
 
 const MAX_PROBES: usize = 64;
 
+mod admission;
+mod policy;
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct Plan {
@@ -29,6 +32,8 @@ struct Plan {
     checks: Vec<Named<Check>>,
     #[serde(default)]
     require_review: bool,
+    #[serde(default = "policy::legacy")]
+    policy: Named<policy::Policy>,
 }
 
 #[derive(Deserialize)]
@@ -117,6 +122,7 @@ fn read_plan(bytes: &[u8]) -> Result<Plan, String> {
     if preserve == 0 || preserve == plan.checks.len() {
         return Err("plan needs a counterexample (before != expected) and a preservation check (before == expected)".into());
     }
+    plan.policy.0.validate(&plan)?;
     Ok(plan)
 }
 
@@ -429,6 +435,7 @@ pub struct Gate<'a> {
     pub plan: &'a Path,
     pub pin: &'a str,
     pub proof: Option<&'a Path>,
+    pub verification: Option<&'a Path>,
     pub review_packet: bool,
 }
 
@@ -442,6 +449,10 @@ impl Gate<'_> {
             Some(path) => Some(review::input(path, "proof")?),
             None => None,
         };
+        let verification = self
+            .verification
+            .map(|p| review::input(p, "verification"))
+            .transpose()?;
         let response = selection.read_result()?;
         let bytes = review::input(self.plan, "PDD plan")?;
         let spec = read_plan(&bytes)?;
@@ -465,6 +476,8 @@ impl Gate<'_> {
         } else {
             vec![]
         };
+        let review_id = response.as_deref().map(crate::blob_id).transpose()?;
+        let measurement_id = proof.as_deref().map(crate::blob_id).transpose()?;
         let review_status = if let Some(bytes) = response {
             decision::validate(&bytes, &packet, &change)?["status"].clone()
         } else {
@@ -474,10 +487,13 @@ impl Gate<'_> {
             blockers.push(json!({"code":"open_review","outcome":review_status}));
         } else if review_status != "keep" && !packet["questions"].as_array().unwrap().is_empty() {
             blockers.push(json!({"code":"unresolved_questions"}));
-        } else if spec.require_review && review_status == "pending_review" {
+        } else if (spec.require_review || spec.policy.0.level >= 3)
+            && review_status == "pending_review"
+        {
             blockers.push(json!({"code":"missing_review"}));
         }
-        if let Some(bytes) = proof {
+        let prior = blockers.len();
+        let measurements = if let Some(bytes) = proof {
             let Named(proof): Named<Proof> =
                 serde_json::from_slice(&bytes).map_err(|e| format!("invalid PDD proof: {e}"))?;
             if proof.version != 1
@@ -490,9 +506,27 @@ impl Gate<'_> {
                 );
             }
             assess(&spec, proof, probes.len(), &mut blockers)?;
-        } else if !change.files.is_empty() {
-            blockers.push(json!({"code":"missing_proof"}));
-        }
+            if !change.files.is_empty()
+                && blockers.len() == prior
+                && !blockers.iter().any(|b| b["code"] == "out_of_scope")
+            {
+                "passed"
+            } else {
+                "failed"
+            }
+        } else {
+            if !change.files.is_empty() {
+                blockers.push(json!({"code":"missing_proof"}));
+            }
+            "missing"
+        };
+        let policy = spec.policy.0.assess(
+            verification.as_deref(),
+            self.pin,
+            &packet["evidenceId"],
+            matches!(review_status.as_str(), Some("keep" | "no_findings")),
+            &mut blockers,
+        )?;
         // Precedent and probe lookups follow collection. Blockers and review
         // packets must refer to the same selection just as a pass must.
         selection.recheck(&selected)?;
@@ -509,8 +543,9 @@ impl Gate<'_> {
             let mut report = json!({
                 "version":1, "status":status, "planId":self.pin, "evidenceId":packet["evidenceId"],
                 "scope":packet["scope"], "from":change.from, "to":change.to, "baseTip":change.base_tip,
-                "files":change.files, "blobs":change.blobs, "reviewStatus":review_status,
-                "probes":probes, "blockers":blockers,
+                "files":change.files, "blobs":change.blobs, "reviewStatus":review_status, "reviewId":review_id,
+                "probes":probes, "blockers":blockers, "policy":policy, "measurements":measurements,
+                "measurementId":measurement_id,
             });
             if handoff {
                 report["reviewPacket"] = packet;
@@ -521,6 +556,11 @@ impl Gate<'_> {
                 "PDD {status} · review: {} · not approval\nEvidence: {}",
                 review_status.as_str().unwrap(),
                 packet["evidenceId"].as_str().unwrap()
+            );
+            println!(
+                "Policy L{} · measurements: {measurements} · reported formal status: {}",
+                spec.policy.0.level,
+                policy["reported"].as_str().unwrap()
             );
             for blocker in blockers {
                 println!("- {}", review::terminal(reason(&blocker)));
@@ -566,6 +606,8 @@ fn reason(blocker: &Value) -> String {
         "out_of_scope" => format!("NS01: {} is outside the pinned scope.", blocker["path"]),
         "missing_proof" => "Supply --proof from the trusted harness for this selection (use --json for blob IDs).".into(),
         "missing_review" => "The plan requires a matching reviewer --result.".into(),
+        "formal_unproven" => format!("{}: supply a current independent replay with --verification.", blocker["obligation"]),
+        "formal_refuted" => format!("{}: investigate the reported counterexample.", blocker["obligation"]),
         "open_review" => format!("Resolve the review before proceeding: {}.", blocker["outcome"]),
         "unresolved_questions" => "Resolve the questions below. Retention needs a matching keep decision and measured alternatives.".into(),
         "wrong_baseline" => format!("{check}: the baseline does not reproduce the plan."),

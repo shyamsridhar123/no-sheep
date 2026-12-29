@@ -122,6 +122,67 @@ Use the same plan and independent measurement function to distinguish these [exe
 
 **Limits:** regular files or proof stdin, 1 MiB each. Git selection limits above apply. At most 32 contiguous edit groups (so the NS-508 question budget cannot hide an obligation) and 64 total probes; narrow the change rather than truncating it. Mode changes, nonregular paths and files without text edits are unsupported. Added or modified `.json` files must parse, have unique top-level keys for objects and fit the 2 MiB Git limit; new key names are limited to 1,024 UTF-8 bytes. The example adapter limits each blob to 2 MiB. Contiguous changes can mask unrelated work; preserve unrequested effects explicitly in the checks.
 
+<a id="proof-policy"></a>
+
+### Pin a proof policy · development CLI
+
+Choose the level **before** implementation. Add `policy` to the existing plan object before running `no-sheep plan PLAN`. A level change requires a new pin. The scope, baseline, expected change, preservation checks and every generated smaller variant remain mandatory at all levels. For a single edit the unmodified baseline already measures its omission.
+
+| Level | Owner use | Extra requirement |
+| --- | --- | --- |
+| 1 | Plain documentation | All allowed paths must end in `.md`, `.txt` or `.rst`. Check the contents too. A suffix alone cannot establish risk. |
+| 2 | Behavioral changes | Existing gate contract. This is the default for plans without `policy`. |
+| 3 | Refactoring, dependencies or compatibility | A matching `--result` decision is mandatory. Open questions still need an explicit keep decision and tested alternatives. |
+| 4 | A critical property with a frozen specification | L3 plus 1–16 unique formal obligations. Each needs reported proof and independent replay. |
+
+For levels 1–3 use a value such as `{"level":3}`. For level 4, a policy value and its separate verification record have the shapes below. Replace every placeholder with owner-held data. Keep raw records and results private.
+
+```json
+{
+  "level": 4,
+  "obligations": [{
+    "id": "history",
+    "claim": "Each open appends exactly one entry. Redrawing appends none.",
+    "contractSha256": "<digest of frozen specification, assumptions and toolchain>"
+  }]
+}
+```
+
+```json
+{
+  "version": 1,
+  "planId": "<original plan pin>",
+  "evidenceId": "<gate selection ID>",
+  "results": [{
+    "id": "history",
+    "status": "proved",
+    "artifactSha256": "<digest of the proof bundle and controls>",
+    "replaySha256": "<digest of the separate replay record>"
+  }]
+}
+```
+
+Use the gate's JSON request to obtain the evidence ID. Keep the original pin separately. In a trusted shell with an owner directory outside the target repository, check a staged selection with the development CLI.
+
+```sh
+no-sheep gate --staged --plan "$OWNER/plan.json" --pin "$PIN" --json
+no-sheep gate --staged --plan "$OWNER/plan.json" --pin "$PIN" --json \
+  --proof "$OWNER/proof.json" --result "$OWNER/review.json" \
+  --verification "$OWNER/verification.json"
+```
+
+The first call normally exits 3 with outstanding obligations. The second checks the selected revision and supplied records. `proof.json` holds the existing measured observations and reductions. `review.json` is the separate contextual reply. `verification.json` binds the formal results to this plan and evidence ID. Each SHA-256 is 64 lowercase hex digits. A refuted row uses `id`, `status` and `artifactSha256` for the counterexample. An unproven row uses only `id` and `status`. Omitted rows remain unproven. Unknown or duplicate rows, stale records and malformed inputs fail. Never turn verifier errors, timeouts or tests into proved rows.
+
+Read `measurements`, `reviewStatus`, `policy.reported`, `policy.obligations` and `blockers` separately. A refutation takes precedence in the summary. A reported proof never overrides a regression. Stop on every nonzero exit. The CLI validates the record format and binding, **not** the proof, author identity or independence. The external adapter also accepts `--result FILE` and `--verification FILE` after its records argument. Its compact summary retains `measurements`, `level` and `reported`.
+
+Once scope and review are settled, the adapter measures the change even when a formal result is missing or refuted. It preserves the formal blockers alongside any measured regression. The external adapter uses private copies of the selected reply and verification record for both gate calls and compares the originals again before returning a result.
+
+**Local protected rehearsal.** Use the [owner setup below](#protected-pdd). Before freezing, place each nonempty contract bundle in the private owner directory as `proof-<sha256>`. After review, put the decision in `review.json`, the result record in `verification.json` and each proof, counterexample and replay file under its own `proof-<sha256>` name. Files must be regular, singly linked and at most 1 MiB each. The controller registers the new attempt before checking contract files, includes the verification record in the job binding and repeats those checks during confirmation. Restoring a missing contract cannot revive a superseded job. Formal feedback uses a zero-based `obligation` index and prioritizes a refutation over a missing result. Any controller or pinned input change requires a fresh freeze. The owner must still establish provenance, check the underlying proof and assign a separate reviewer. No artifact is executed.
+
+**Reproduce the admission check.** On a trusted local installation outside CI, run `node scripts/verify-admission.mjs ABSOLUTE_TRUSTED_VERUS` with Verus `0.2026.09.20.aef82ed`, its matching Rust 1.98.1 sysroot, libraries and solver. The [driver](scripts/verify-admission.mjs) checks the source digest, enables the inline specifications in [the production predicate](src/gate/admission.rs), names its return value and checks the body and loop without compiling or running a target binary. It also requires seven altered copies to fail the postcondition. Check the verifier and solver installation independently on each replay.
+
+This check covers only the Boolean admission decision for already classified inputs. It excludes the parser, evidence origin, classification, the measurement evaluator and recommendation correctness. The [NS-702 experiment](docs/adr/006-verus-assess.md) and [NS-703 comparisons](docs/adr/007-recommendation-proofs.md) still need independent inputs and replay. No local result enables hosted execution.
+
 <a id="protected-pdd"></a>
 
 ### Protected PDD rehearsal · NS-513

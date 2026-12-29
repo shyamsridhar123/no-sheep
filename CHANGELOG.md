@@ -19,6 +19,7 @@ The [backlog](BACKLOG.md#roadmap) owns detailed acceptance. These checks track r
 
 **Experimental — comparative effectiveness unverified.** The homepage and brief now link to the verified v0.1.0 release. The brief remains available without installing the CLI.
 
+- Development [proof policies](CONTRIBUTING.md#proof-policy) bind levels and formal obligations to the plan. The CLI, local runner, external adapter and VS Code preview distinguish measurements from reported formal results. The new admission predicate has a local Verus check with seven negative controls. Hosted enforcement and independent verification of the full evaluator remain open.
 - The [CLI quickstart](src/content/docs/start.mdx), [offline guide](anti-slop-field-guide.md#first-review) and bundle README now share a staged review that works with both CLI versions. The [editor page](src/content/docs/editor.mdx) uses the local VS Code preview’s setup and removal instructions.
 - The [first review](README.md#try-the-local-cli) works with explicit arguments on the published CLI. In development builds, `review --help` explains selection, terminal and editor summaries suggest a next step, and reviewer previews show scope and byte count before the full input. Consent remains per invocation (NS-714–715, NS-717).
 - Run `no-sheep demo` outside Git to compare a regression, an unnecessary setting and a sufficient display change. The simulation checks built-in measurements only (NS-716).

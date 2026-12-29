@@ -25,4 +25,12 @@ If the smaller variant meets the plan, the gate stops. An unexpected failure als
 
 **What if a later commit adds that cache setting?** The local gate cannot force another run. In the [protected PDD rehearsal](https://github.com/shyamsridhar123/no-sheep/blob/main/CONTRIBUTING.md#protected-pdd), `confirm` must reject a successful `check` for the previous commit, even on the same branch. This is local validation in a disposable repository, not GitHub branch protection or release approval.
 
+## Choose the required evidence
+
+In **0.2.0-dev**, the owner can [pin a policy](https://github.com/shyamsridhar123/no-sheep/blob/main/CONTRIBUTING.md#proof-policy) before the author edits. Every level checks the baseline, candidate and smaller variants. L1 restricts the plan to plain documentation. L2 is the default behavior check. L3 adds mandatory contextual review. L4 also requires a formal record for each named property.
+
+For example, two successful redraws are observations. A claim about **every** sequence of opens and redraws needs a specification, a proof linked to the implementation and independent replay. Supply the record with `--verification FILE`. Missing results remain unproven and refutations block the gate.
+
+Inspect the separate measurement, review and formal results in the CLI or the [VS Code proof view](../editor/#inspect-a-proof-plan). The CLI checks supplied records. It cannot establish their origin or protect a remote branch by itself.
+
 <Guide from="evidence-budget" to="review" />
