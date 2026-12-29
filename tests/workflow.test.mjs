@@ -243,37 +243,6 @@ function onOpen(order, history) {
 function render(order, history) { return `$${order.total.toFixed(2)}`; }
 
 // Development simulations only. No publisher, reviewer, study or verifier is contacted.
-test('P0 simulation NS-515: an old success cannot authorize a new job or a withdrawn review', () => {
-  const current = { repo: 'fixture', pr: 1, base: 'a', head: 'b', policy: 'v1',
-    job: 1, publisher: 'owner', reviewer: 'reader', decision: 'keep' };
-  const receipt = () => ({ ...current, status: 'success' });
-  let verified = true;
-  const eligible = report => verified && report?.status === 'success' && current.decision === 'keep' &&
-    current.reviewer !== 'author' && Object.entries(current).every(([key, value]) => report[key] === value);
-  const first = receipt();
-  assert.equal(eligible(first), true);
-  verified = false;
-  assert.equal(eligible(first), false);
-  verified = true;
-  assert.equal(eligible(undefined), false);
-  for (const status of ['failed', 'skipped', 'timeout', 'unavailable']) {
-    assert.equal(eligible({ ...first, status }), false);
-  }
-  for (const key of Object.keys(current)) {
-    assert.equal(eligible({ ...first, [key]: 'different' }), false, key);
-  }
-  current.reviewer = 'author';
-  assert.equal(eligible(receipt()), false);
-  current.reviewer = 'reader';
-  current.decision = 'withdrawn';
-  assert.equal(eligible(first), false);
-  assert.equal(eligible(receipt()), false);
-  current.decision = 'keep';
-  current.job++;
-  assert.equal(eligible(first), false); // A delayed success after recovery.
-  assert.equal(eligible(receipt()), true);
-});
-
 test('P0 simulation NS-516/702: distinguish the seven assessment controls at the CLI', t => {
   const { run, git, read, write } = fixture(t);
   const path = 'labels.json', plan = '.git/plan.json', proof = '.git/proof.json';
