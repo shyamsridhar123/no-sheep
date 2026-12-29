@@ -26,6 +26,18 @@ test('NS-514: only exact output and a clean exit can complete a phase', () => {
   }
 });
 
+test('NS-514: formal obligation indices must be integers from 0 through 15', () => {
+  const invalid = { status: 'blocked', route: 'owner', blockers: [{ code: 'inconclusive' }] };
+  for (const code of ['formal_unproven', 'formal_refuted']) {
+    for (const obligation of [0, 15, 16, -1, 1.5, '0', null, false]) {
+      const report = { status: 'blocked', route: 'owner', blockers: [{ code, obligation }] };
+      const stdout = Buffer.from(JSON.stringify(report) + '\n');
+      const expected = obligation === 0 || obligation === 15 ? report : invalid;
+      assert.deepEqual(outcome({ ...pass, status: 3, stdout }), expected, JSON.stringify({ code, obligation }));
+    }
+  }
+});
+
 test('NS-514: completion never replaces an existing job or accepts malformed or linked records', t => {
   const dir = realpathSync.native(mkdtempSync(join(tmpdir(), 'no-sheep-receipt-')));
   t.after(() => {
