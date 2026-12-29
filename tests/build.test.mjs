@@ -33,10 +33,13 @@ test('the verification command requires each proof test exactly once in its own 
     assert.ifError(result.error);
     return { ...result, summary: readFileSync(summary, 'utf8') };
   }
-  const ok = exercise(normal);
+  const nested = normal.replace('() => {}', "t => t.test('inner', u => u.test('leaf', () => {}))");
+  const ok = exercise(nested + "test('unrelated', t => t.test('other', { skip: true }, () => {}));");
   assert.equal(ok.status, 0, ok.stderr);
   assert.match(ok.summary, /required PDD regression tests passed/);
   for (const variant of ['', normal + normal, normal.replace('test(', 'test.skip('),
+    nested.replace("'leaf',", "'leaf', { skip: true },"),
+    nested.replace('() => {}', "v => v.todo('')"),
     normal.replace('() => {}', "t => t.todo('')"), normal.replace('{}', "{ throw Error('failed') }")]) {
     const result = exercise(variant);
     assert.equal(result.status, 1, variant);

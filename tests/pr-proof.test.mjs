@@ -39,7 +39,8 @@ function fixture() {
   })) };
   const review = { id: 27, user: { id: 17, type: 'User' }, state: 'APPROVED', commit_id: head };
   const reviews = [review, { ...review, id: 28, state: 'COMMENTED' }];
-  const proof = { ...success, id: 47, name: 'No-Sheep PDD', head_sha: head, app: { id: 7 },
+  const suite = { ...success, id: 48, head_sha: head, app: { id: 7 }, repository: repo };
+  const proof = { ...success, id: 47, name: 'No-Sheep PDD', head_sha: head, app: { id: 7 }, check_suite: { id: 48 },
     external_id: '1abcb3a68c6d79c6dd5084809fbe03e24907c1faf69399f5a9e38f0f022fa9ff' };
   const checks = { total_count: 1, check_runs: [proof] };
   const responses = new Map([
@@ -48,11 +49,12 @@ function fixture() {
     ['actions/runs/37/jobs?filter=latest&per_page=100', jobs],
     ['pulls/57/reviews?per_page=100', reviews],
     ['commits/' + head + '/check-runs?check_name=No-Sheep%20PDD&filter=latest&per_page=100', checks],
+    ['check-suites/48', suite],
   ]);
   const current = () => Buffer.from(JSON.stringify(owner));
   const get = path => structuredClone(responses.get(path));
   const check = () => preflight(57, current, get);
-  return { owner, proposal, run, runs, jobs, review, reviews, proof, checks, responses, current, get, check };
+  return { owner, proposal, run, runs, jobs, review, reviews, proof, checks, suite, responses, current, get, check };
 }
 
 test('NS-515: another PR sharing the head cannot hide this PR’s newest run', async () => {
@@ -114,7 +116,7 @@ test('NS-515: require current verification, independent approval and a fresh pub
   const f = fixture();
   const matched = await f.check();
   assert.deepEqual(matched, { status: 'matched', pr: 57, baseRef: 'main', base: f.owner.base, head,
-    run: 37, attempt: 1, review: 27, check: 47 });
+    run: 37, attempt: 1, review: 27, check: 47, suite: 48 });
   assert.equal((await preflight(57, () => null, f.get)).code, 'owner_required');
   for (const change of [
     f => f.proposal.number++, f => f.proposal.base.repo.id++, f => f.proposal.draft = true,
@@ -131,6 +133,8 @@ test('NS-515: require current verification, independent approval and a fresh pub
     f => f.jobs.jobs[0].steps.shift(), f => f.jobs.jobs[0].steps.push(f.jobs.jobs[0].steps[0]),
     f => f.jobs.jobs[1].name = 'verify', f => f.jobs.total_count++, f => f.runs.total_count++,
     f => f.proof.app.id = 15368, f => f.proof.name = 'evidence', f => f.proof.head_sha = f.owner.base,
+    f => f.proof.check_suite = null, f => f.suite.app.id++, f => f.suite.id++, f => f.suite.head_sha = f.owner.base,
+    f => f.suite.repository = { id: 9 }, f => f.suite.status = 'queued',
     f => f.checks.check_runs.pop(), f => f.checks.check_runs.push(f.proof), f => f.proof.external_id = 'PRIVATE',
   ]) {
     const changed = fixture();
@@ -141,7 +145,7 @@ test('NS-515: require current verification, independent approval and a fresh pub
     assert.doesNotMatch(JSON.stringify(result), /PRIVATE|[a-f0-9]{32}/);
   }
   for (const conclusion of ['neutral', 'skipped', 'timed_out', 'cancelled', 'failure', null]) {
-    for (const target of [f.run, f.jobs.jobs[0], f.jobs.jobs[1].steps[0], f.proof]) {
+    for (const target of [f.run, f.jobs.jobs[0], f.jobs.jobs[1].steps[0], f.proof, f.suite]) {
       target.conclusion = conclusion;
       assert.equal((await f.check()).status, 'blocked', conclusion);
       target.conclusion = 'success';
@@ -155,11 +159,11 @@ test('NS-515: require current verification, independent approval and a fresh pub
 test('NS-515: resample both tips, review, check and owner registration before reporting a match', async () => {
   for (const update of [f => f.proposal.base.sha = 'e'.repeat(40), f => f.proposal.head.sha = 'f'.repeat(40),
     f => f.review.state = 'DISMISSED', f => f.proof.id++, f => f.owner.job = 'e'.repeat(32),
-    f => f.run.conclusion = 'cancelled']) {
+    f => f.run.conclusion = 'cancelled', f => f.suite.status = 'queued']) {
     const f = fixture();
     const result = await preflight(57, f.current, path => {
       const response = f.get(path);
-      if (path.startsWith('commits/')) update(f);
+      if (path.startsWith('check-suites/')) update(f);
       return response;
     });
     assert.equal(result.status, 'blocked', String(update));

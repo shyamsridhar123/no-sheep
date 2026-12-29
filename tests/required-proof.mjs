@@ -23,13 +23,22 @@ export const requiredProof = [
 
 export default async function* proofReporter(events) {
   const results = new Map();
+  const incomplete = new Set();
   for await (const { type, data } of events) {
     if (type !== 'test:pass' && type !== 'test:fail') continue;
+    // Descendants finish first. Test IDs are local to the entry file, even
+    // when a subtest is defined in a shared helper.
+    const key = id => data.entryFile + '\0' + id;
+    const passed = !incomplete.delete(key(data.testId)) && type === 'test:pass' &&
+      !Object.hasOwn(data, 'skip') && !Object.hasOwn(data, 'todo');
+    if (data.nesting > 0) {
+      if (!passed) incomplete.add(key(data.parentId));
+      continue;
+    }
     const test = requiredProof.find(([file, name]) => name === data.name &&
       data.file === resolve('tests', file + '.test.mjs') && data.nesting === 0);
     if (!test) continue;
-    results.set(test, !results.has(test) && type === 'test:pass' && data.details.type === 'test' &&
-      !Object.hasOwn(data, 'skip') && !Object.hasOwn(data, 'todo'));
+    results.set(test, !results.has(test) && passed && data.details.type === 'test');
   }
   const missing = requiredProof.find(test => !results.get(test));
   const { GITHUB_ACTIONS, GITHUB_STEP_SUMMARY } = process.env;

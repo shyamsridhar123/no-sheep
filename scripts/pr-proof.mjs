@@ -106,12 +106,17 @@ async function sample(pr, owner, get) {
   }
   const checks = await get('commits/' + head.sha + '/check-runs?check_name=No-Sheep%20PDD&filter=latest&per_page=100');
   const proof = checks.check_runs?.[0];
+  const missing = block('proof', 'Require a fresh confirmed check from the assigned proof publisher.');
   if (!complete(checks, checks.check_runs) || checks.total_count !== 1 || !passed(proof) ||
       proof.name !== 'No-Sheep PDD' || !positive(proof.id) || proof.head_sha !== head.sha ||
-      proof.app?.id !== owner.publisher || proof.external_id !== binding(owner, review, run)) {
-    return block('proof', 'Require a fresh confirmed check from the assigned proof publisher.');
-  }
-  return { status: 'matched', ...selection, run: run.id, attempt: run.run_attempt, review: review.id, check: proof.id };
+      proof.app?.id !== owner.publisher || !positive(proof.check_suite?.id) ||
+      proof.external_id !== binding(owner, review, run)) return missing;
+  // A rerequest queues the suite before the publisher replaces the old success.
+  const suite = await get('check-suites/' + proof.check_suite.id);
+  if (!passed(suite) || suite.id !== proof.check_suite.id || suite.repository?.id !== repositoryId ||
+      suite.head_sha !== head.sha || suite.app?.id !== owner.publisher) return missing;
+  return { status: 'matched', ...selection, run: run.id, attempt: run.run_attempt,
+    review: review.id, check: proof.id, suite: suite.id };
 }
 
 export async function preflight(pr, current, get) {
