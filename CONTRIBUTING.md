@@ -303,7 +303,7 @@ Only a trusted scheduler outside CI can supply the optional second argument, a p
 | `policy`, `job` | Owner's current frozen policy pin and fresh attempt ID, respectively 64 and 32 lowercase hex digits |
 | `publisher`, `reviewer` | Numeric GitHub App and independent maintainer user IDs selected by the owner |
 
-Require the latest full `Verify candidate` run for this PR and head. Its title records the original PR and base. Another PR can share the head. A newer run for this PR supersedes the previous one even when queued or based on a stale commit. Fork PRs intentionally skip packaging. The overall workflow, Linux and Windows verification jobs and their verification steps must all succeed on the same attempt.
+Require the latest full `Verify candidate` attempt for this PR and head. GitHub's PR association selects the runs. The title is an additional consistency check. A newer attempt supersedes the previous one even if it reruns a lower-numbered workflow, is queued or uses a stale base. Missing or ambiguous associations and uncertain attempt order block the check. This includes forks when GitHub omits the PR association. Fork PRs intentionally skip packaging. The overall workflow, Linux and Windows verification jobs and their verification steps must all succeed on the same attempt.
 
 The assigned reviewer's latest decision must approve this head. After successful independent confirmation the dedicated App would publish `No-Sheep PDD` on this head with the [binding](scripts/pr-proof.mjs) as its `external_id`. The binding includes the repository, selection, policy, job, publisher, reviewer, approval ID and verification run and attempt. Keep the inputs private. The digest alone cannot authenticate a publisher.
 

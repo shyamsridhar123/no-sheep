@@ -16,6 +16,7 @@ export const requiredProof = [
   ['pr-proof', 'NS-515: require current verification, independent approval and a fresh publisher check'],
   ['pr-proof', 'NS-515: resample both tips, review, check and owner registration before reporting a match'],
   ['pr-proof', 'NS-515: another PR sharing the head cannot hide this PR’s newest run'],
+  ['pr-proof', 'NS-515: a later attempt of an older run supersedes success and ambiguous ordering blocks'],
   ['pr-proof', 'NS-515: skipped fork packaging leaves both verification jobs and overall success mandatory'],
   ['pr-proof', 'NS-515: the offline CLI refuses paginated reviews, HTTP errors and untrusted owner files privately'],
 ];

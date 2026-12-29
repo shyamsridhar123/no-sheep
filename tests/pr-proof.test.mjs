@@ -26,8 +26,10 @@ function fixture() {
     job: 'd'.repeat(32), publisher: 7, reviewer: 17 };
   const repo = { id: 1498500765 };
   const proposal = { number: 57, state: 'open', draft: false, user: { id: 5 }, body: 'PRIVATE',
-    base: { repo, ref: 'main', sha: owner.base }, head: { sha: head } };
+    base: { repo, ref: 'main', sha: owner.base }, head: { repo, sha: head } };
   const run = { ...success, id: 37, run_number: 3, run_attempt: 1, repository: repo, workflow_id: 456729570,
+    pull_requests: [{ number: 57, base: proposal.base, head: proposal.head }],
+    created_at: '2026-12-29T12:00:00Z', run_started_at: '2026-12-29T12:00:00Z',
     path: '.github/workflows/verify.yml', event: 'pull_request', head_sha: head,
     display_title: 'Verify PR 57 at base ' + owner.base };
   const runs = { total_count: 1, workflow_runs: [run] };
@@ -55,16 +57,42 @@ function fixture() {
 
 test('NS-515: another PR sharing the head cannot hide this PR’s newest run', async () => {
   const f = fixture();
-  const newer = { ...f.run, id: 38, run_number: 4, display_title: 'Verify PR 570 at base ' + f.owner.base };
+  const association = f.run.pull_requests[0];
+  const newer = { ...f.run, id: 38, run_number: 4, run_started_at: '2026-12-29T12:01:00Z',
+    pull_requests: [{ ...association, number: 570 }], display_title: 'Verify PR 570 at base ' + f.owner.base };
   f.runs.workflow_runs.unshift(newer);
   f.runs.total_count++;
   assert.equal((await f.check()).status, 'matched');
+  newer.display_title = f.run.display_title;
+  assert.equal((await f.check()).status, 'matched');
+  for (const links of [[], [association, ...newer.pull_requests], undefined]) {
+    newer.pull_requests = links;
+    assert.equal((await f.check()).code, 'verification');
+  }
+  newer.pull_requests = [association];
+  newer.display_title = 'Verify PR 570 at base ' + f.owner.base;
+  assert.equal((await f.check()).code, 'verification');
   newer.display_title = 'Verify PR 57 at base ' + 'e'.repeat(40);
   assert.equal((await f.check()).code, 'verification');
   newer.display_title = f.run.display_title;
   newer.conclusion = 'failure';
   assert.equal((await f.check()).code, 'verification');
   newer.status = 'queued';
+  assert.equal((await f.check()).code, 'pending');
+});
+
+test('NS-515: a later attempt of an older run supersedes success and ambiguous ordering blocks', async () => {
+  const f = fixture();
+  const retry = { ...f.run, id: 30, run_number: 2, run_attempt: 2, conclusion: 'failure',
+    created_at: '2026-12-29T11:00:00Z', run_started_at: '2026-12-29T11:30:00Z' };
+  f.runs.workflow_runs.push(retry);
+  f.runs.total_count++;
+  assert.equal((await f.check()).status, 'matched');
+  for (const start of [undefined, null, 'invalid', retry.created_at, f.run.run_started_at, '2026-12-29T12:30:00Z']) {
+    retry.run_started_at = start;
+    assert.equal((await f.check()).code, 'verification', String(start));
+  }
+  retry.status = 'queued';
   assert.equal((await f.check()).code, 'pending');
 });
 
@@ -97,6 +125,8 @@ test('NS-515: require current verification, independent approval and a fresh pub
     f => f.reviews.splice(0), f => f.review.id++, f => f.review.state = 'DISMISSED',
     f => f.reviews.push({ ...f.review, state: 'CHANGES_REQUESTED' }),
     f => f.run.workflow_id++, f => f.run.display_title = 'other', f => f.run.event = 'push',
+    f => f.run.pull_requests[0].number++, f => f.run.pull_requests[0].base = { ...f.proposal.base, sha: head },
+    f => f.run.pull_requests[0].head = { ...f.proposal.head, sha: f.owner.base },
     f => f.run.head_sha = f.owner.base, f => f.run.run_attempt++, f => f.jobs.jobs[1].run_id++,
     f => f.jobs.jobs[0].steps.shift(), f => f.jobs.jobs[0].steps.push(f.jobs.jobs[0].steps[0]),
     f => f.jobs.jobs[1].name = 'verify', f => f.jobs.total_count++, f => f.runs.total_count++,
@@ -117,7 +147,7 @@ test('NS-515: require current verification, independent approval and a fresh pub
       target.conclusion = 'success';
     }
   }
-  f.runs.workflow_runs.push({ ...f.run, run_number: 4, status: 'queued' });
+  f.runs.workflow_runs.push({ ...f.run, id: 38, run_number: 4, status: 'queued', run_started_at: '2026-12-29T12:01:00Z' });
   f.runs.total_count++;
   assert.equal((await f.check()).code, 'pending');
 });

@@ -15,6 +15,19 @@ const passed = item => item?.status === 'completed' && item.conclusion === 'succ
 const complete = (list, items) => Array.isArray(items) && items.length === list.total_count && items.length <= 100;
 const block = (code, next) => ({ status: 'blocked', code, next });
 
+// GitHub gives each retry the same run number. Use the current attempt's
+// start, and refuse a rerun that still carries the original creation time.
+function attemptTime(run) {
+  function utc(value) {
+    const ms = Date.parse(value);
+    return Number.isFinite(ms) && new Date(ms).toISOString().replace('.000Z', 'Z') === value ? ms : null;
+  }
+  const created = utc(run.created_at), started = utc(run.run_started_at);
+  if (!positive(run.run_attempt) || created === null || started === null ||
+      started < created || (run.run_attempt > 1 && started === created)) return null;
+  return started;
+}
+
 // Only the dedicated publisher can attest to a confirmed job. The digest binds
 // that job to this review and verification attempt without publishing private IDs.
 export function binding({ pr, baseRef, base, head, policy, job, publisher, reviewer }, review, run) {
@@ -40,15 +53,27 @@ async function sample(pr, owner, get) {
   }
 
   const runs = await get('actions/workflows/' + workflowId + '/runs?event=pull_request&head_sha=' + head.sha + '&per_page=100');
-  // A head may be shared across PRs. Exclude only identifiable other PRs.
-  // A newer run with a stale base or unknown title must still block this PR.
+  // A workflow controls its display title. Use GitHub's PR association to
+  // scope the runs, then check the event title only for consistency.
   const verify = block('verification', 'Complete a full Verify candidate run for the current PR base and head.');
-  if (!complete(runs, runs.workflow_runs) || !runs.workflow_runs.every(r => positive(r.run_number))) return verify;
-  const [run, prior] = runs.workflow_runs.filter(candidate => {
-    const match = /^Verify PR ([1-9][0-9]*) at base [a-f0-9]{40}$/.exec(candidate.display_title);
-    return !match || match[1] === String(pr);
-  }).sort((a, b) => b.run_number - a.run_number);
-  if (!run || run.run_number === prior?.run_number || !positive(run.id) || !positive(run.run_attempt) ||
+  if (!complete(runs, runs.workflow_runs)) return verify;
+  const candidates = [];
+  for (const candidate of runs.workflow_runs) {
+    const links = candidate.pull_requests;
+    if (!Array.isArray(links) || links.length !== 1 || !positive(links[0]?.number) ||
+        links[0].base?.repo?.id !== repositoryId || links[0].head?.sha !== head.sha) {
+      return block('verification', 'Ask the owner to inspect missing or ambiguous GitHub PR associations.');
+    }
+    if (links[0].number !== pr) continue;
+    const start = attemptTime(candidate);
+    if (start === null || !positive(candidate.run_number)) return verify;
+    candidates.push({ candidate, start });
+  }
+  const [latest, prior] = candidates.sort((a, b) => b.start - a.start);
+  if (!latest || latest.start === prior?.start) return verify;
+  const run = latest.candidate;
+  if (!positive(run.id) ||
+      run.pull_requests[0].base.ref !== base.ref || run.pull_requests[0].base.sha !== base.sha ||
       run.repository?.id !== repositoryId || run.workflow_id !== workflowId || run.event !== 'pull_request' ||
       run.path !== '.github/workflows/verify.yml' || run.head_sha !== head.sha ||
       run.display_title !== 'Verify PR ' + pr + ' at base ' + base.sha) return verify;
